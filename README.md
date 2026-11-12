@@ -280,14 +280,21 @@ re-submitted to prove checksum deduplication, retrieved for an employee with kno
 `all` through the RLS-scoped `match_employee_knowledge` RPC, and then deleted. These runs used the
 deterministic demo provider; the configured gateway key is not spent by verification.
 
-**Not executed:** public employee chat and the embed surface against a deployed URL. Those paths
-are implemented and covered by unit/SQL tests and the fake-client Brain test, but have not been
-exercised end to end.
+The public surfaces were exercised locally: a temporary active employee accepted a session from an
+allowlisted third-party origin, answered a chat message on the demo provider, and served
+`/e/[publicId]`, `/embed/[publicId]` and `/api/widget`. The embed response carried
+`frame-ancestors 'self' http://localhost:4100`, a request from an unlisted origin was rejected with
+403, and the session cookie was issued. The test employee, its session, conversation and
+rate-limit rows were deleted afterwards.
+
+**Not executed:** the public surfaces against a deployed URL or from a real third-party host page.
+Those paths are implemented and covered by unit/SQL tests and the fake-client Brain test, but
+remain unverified on a live deployment.
 
 ## Limitations
 
-- **Remaining live checks:** the public chat and embed surfaces have not run end to end against a
-  deployed URL. [`/setup`](src/app/setup/page.tsx) is the intended path.
+- **Remaining live checks:** the public surfaces have not run against a deployed URL or a real
+  third-party host page. [`/setup`](src/app/setup/page.tsx) is the intended path.
 - No voice, phone or WhatsApp channels; no external tool integrations beyond internal handoff.
 - No leads, campaigns, analytics dashboards or billing.
 - No file/object storage: uploads are converted to text and discarded.
