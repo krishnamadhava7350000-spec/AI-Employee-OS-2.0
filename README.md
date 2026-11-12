@@ -272,17 +272,22 @@ protected routes redirect to `/setup`; configured but signed-out routes redirect
 **Live runs:** against the configured Supabase project this workspace has exercised a password
 sign-in, a completed Google sign-in (same email, landing in the existing workspace rather than
 creating another), organization creation through `/onboarding`, employee creation, and a
-playground chat through `/api/employees/[id]/chat`. The chat ran on the deterministic demo
-provider; no paid provider key is configured.
+playground chat through `/api/employees/[id]/chat`.
 
-**Not executed:** knowledge ingestion, public employee chat and the embed surface against a
-deployed URL. Those paths are implemented and covered by unit/SQL tests and the fake-client Brain
-test, but have not been exercised end to end.
+Knowledge ingestion was also exercised end to end against the project with the demo provider: a
+document was chunked, embedded, stored as `ready` with one `local-hash-v1` embedding per chunk,
+re-submitted to prove checksum deduplication, retrieved for an employee with knowledge access
+`all` through the RLS-scoped `match_employee_knowledge` RPC, and then deleted. These runs used the
+deterministic demo provider; the configured gateway key is not spent by verification.
+
+**Not executed:** public employee chat and the embed surface against a deployed URL. Those paths
+are implemented and covered by unit/SQL tests and the fake-client Brain test, but have not been
+exercised end to end.
 
 ## Limitations
 
-- **Remaining live checks:** knowledge ingestion and the public chat/embed surfaces have not run
-  end to end. [`/setup`](src/app/setup/page.tsx) is the intended path.
+- **Remaining live checks:** the public chat and embed surfaces have not run end to end against a
+  deployed URL. [`/setup`](src/app/setup/page.tsx) is the intended path.
 - No voice, phone or WhatsApp channels; no external tool integrations beyond internal handoff.
 - No leads, campaigns, analytics dashboards or billing.
 - No file/object storage: uploads are converted to text and discarded.
