@@ -1,0 +1,622 @@
+import "server-only";
+
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { AppError, isAppError } from "@/lib/errors";
+import { embedQuery } from "@/lib/knowledge/embed";
+import { recordAuditEvent } from "@/lib/data/audit";
+import {
+  searchEmployeeKnowledgeService,
+  searchPublicEmployeeKnowledge,
+  type KnowledgeMatch,
+} from "@/lib/data/knowledge";
+import { logger } from "@/lib/logging/logger";
+import { getAiProvider } from "@/lib/providers";
+import type { ChatCompletionResult, ChatMessage } from "@/lib/providers/types";
+import { guardAssistantOutput } from "@/lib/security/output";
+import { SAFE_INJECTION_REPLY, screenInput } from "@/lib/security/screen";
+import { buildConversationMessages, buildSystemPrompt } from "./prompt";
+import {
+  claimAction,
+  completeAction,
+  confirmAndClaimAction,
+  failAction,
+  getActionForConversation,
+  insertAction,
+  insertMessage,
+  listRecentMessages,
+  markActionUncertain,
+  touchConversation,
+  type ActionRecord,
+  type ConversationRecord,
+} from "./repository";
+import {
+  ToolOutcomeUnknownError,
+  getToolDefinition,
+  listToolsForEmployee,
+  type ToolDefinition,
+} from "./tools";
+import type {
+  BrainActionView,
+  BrainActor,
+  BrainInput,
+  BrainReply,
+  ConfirmActionInput,
+} from "./types";
+
+const CONFIRMATION_TTL_MS = 10 * 60 * 1000;
+
+const SAFE_PROVIDER_FAILURE =
+  "I'm having trouble reaching the assistant service right now. No action was taken. Please try again, or ask to speak with a teammate.";
+
+const SAFE_TOOL_DENIED =
+  "I can't do that from this chat. I can pass your request to a teammate instead.";
+
+const SAFE_INVALID_TOOL_ARGS =
+  "I need a little more detail before I can do that. Could you rephrase your request?";
+
+const SAFE_TOOL_FAILURE =
+  "That request didn't go through, and I don't have a confirmed result. No retry was attempted.";
+
+const SAFE_UNCERTAIN =
+  "I couldn't verify whether that request completed, so I won't retry it automatically. A teammate will need to check and follow up.";
+
+const SAFE_ACTION_CONFLICT =
+  "That confirmation has already been used or has expired. Please ask again if you still want it.";
+
+function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function uniqueTitles(matches: KnowledgeMatch[]): string[] {
+  return [...new Set(matches.map((match) => match.documentTitle))].slice(0, 4);
+}
+
+function actionView(
+  id: string,
+  status: BrainActionView["status"],
+  summary: string,
+  extra: { token?: string; reference?: string } = {},
+): BrainActionView {
+  return { id, status, summary, ...extra };
+}
+
+export async function runBrain(input: BrainInput): Promise<BrainReply> {
+  const {
+    service,
+    employee,
+    organizationName,
+    conversation,
+    channel,
+    actor,
+  } = input;
+
+  const requestId = randomUUID();
+  const userText = input.userText.trim().slice(0, channel === "web" ? 2000 : 4000);
+  const screen = screenInput(userText);
+
+  await insertMessage(service, {
+    organizationId: employee.organizationId,
+    conversationId: conversation.id,
+    role: "user",
+    content: userText,
+    metadata: { channel, risk: screen.risk },
+  });
+
+  const audit = async (
+    action: string,
+    metadata: Record<string, unknown> = {},
+  ) =>
+    recordAuditEvent(service, {
+      organizationId: employee.organizationId,
+      actorType: actor.type,
+      actorId: actor.id,
+      action,
+      targetType: "conversation",
+      targetId: conversation.id,
+      metadata: { channel, ...metadata },
+    });
+
+  const persist = async (
+    text: string,
+    citations: BrainReply["citations"],
+    metadata: Record<string, unknown> = {},
+    status?: ConversationRecord["status"],
+  ) => {
+    await insertMessage(service, {
+      organizationId: employee.organizationId,
+      conversationId: conversation.id,
+      role: "assistant",
+      content: text,
+      citations,
+      metadata,
+    });
+    await touchConversation(
+      service,
+      conversation.id,
+      employee.organizationId,
+      status,
+    );
+  };
+
+  if (screen.blocked) {
+    await persist(SAFE_INJECTION_REPLY, [], { blocked: true });
+    await audit("chat.injection_blocked", { reasons: screen.reasons });
+    return { text: SAFE_INJECTION_REPLY, citations: [], blocked: true };
+  }
+
+  const embedding = await embedQuery(userText, requestId);
+  let matches: KnowledgeMatch[] = [];
+
+  try {
+    matches =
+      channel === "web"
+        ? await searchPublicEmployeeKnowledge(
+            service,
+            employee.publicId,
+            embedding,
+            userText,
+          )
+        : await searchEmployeeKnowledgeService(
+            service,
+            employee.id,
+            embedding,
+            userText,
+          );
+  } catch (error) {
+    logger.warn("brain.retrieval_failed", {
+      requestId,
+      organizationId: employee.organizationId,
+      error,
+    });
+  }
+
+  const knowledge = matches.slice(0, 6).map((match) => ({
+    title: match.documentTitle,
+    content: match.content,
+  }));
+  const retrievedTitles = uniqueTitles(matches);
+
+  const history = await listRecentMessages(service, conversation.id, 18);
+  const provider = input.provider ?? getAiProvider();
+  const tools = listToolsForEmployee(employee.allowedTools, channel);
+
+  const messages: ChatMessage[] = [
+    {
+      role: "system",
+      content: buildSystemPrompt({ employee, organizationName, knowledge }),
+    },
+    ...buildConversationMessages(history),
+  ];
+
+  let completion: ChatCompletionResult;
+  try {
+    if (!provider.generateChat) {
+      throw new AppError(
+        "provider_unavailable",
+        `Provider ${provider.id} does not support chat`,
+      );
+    }
+    completion = await provider.generateChat({
+      messages,
+      tools: tools.length > 0 ? tools : undefined,
+      requestId,
+      temperature: 0.2,
+      maxOutputTokens: 600,
+    });
+  } catch (error) {
+    logger.error("brain.provider_failed", {
+      requestId,
+      provider: provider.id,
+      organizationId: employee.organizationId,
+      error,
+    });
+    await persist(SAFE_PROVIDER_FAILURE, [], { providerFailed: true });
+    await audit("chat.provider_failed");
+    return { text: SAFE_PROVIDER_FAILURE, citations: [] };
+  }
+
+  const toolCall = completion.toolCalls[0];
+
+  if (!toolCall) {
+    const guarded = guardAssistantOutput(completion.text, {
+      verifiedAction: false,
+      retrievedTitles,
+    });
+    await persist(guarded.text, guarded.citations, {
+      flagged: guarded.flagged,
+    });
+    await audit("chat.replied", {
+      citationCount: guarded.citations.length,
+      flagged: guarded.flagged,
+    });
+    return {
+      text: guarded.text,
+      citations: guarded.citations,
+      flagged: guarded.flagged,
+    };
+  }
+
+  const definition = getToolDefinition(toolCall.name);
+  if (
+    !definition ||
+    !employee.allowedTools.includes(definition.name) ||
+    (channel === "web" && !definition.public)
+  ) {
+    await persist(SAFE_TOOL_DENIED, []);
+    await audit("tool.denied", { toolName: toolCall.name.slice(0, 80) });
+    return { text: SAFE_TOOL_DENIED, citations: [] };
+  }
+
+  let args: Record<string, unknown>;
+  try {
+    const raw = JSON.parse(toolCall.arguments || "{}") as unknown;
+    const parsed = definition.schema.safeParse(raw);
+    if (!parsed.success) throw new Error("invalid tool arguments");
+    args = parsed.data;
+  } catch {
+    await persist(SAFE_INVALID_TOOL_ARGS, []);
+    await audit("tool.invalid_arguments", { toolName: definition.name });
+    return { text: SAFE_INVALID_TOOL_ARGS, citations: [] };
+  }
+
+  const idempotencyKey = randomUUID();
+
+  if (definition.requiresConfirmation) {
+    const token = randomBytes(32).toString("base64url");
+    const action = await insertAction(service, {
+      organizationId: employee.organizationId,
+      employeeId: employee.id,
+      conversationId: conversation.id,
+      toolName: definition.name,
+      args,
+      idempotencyKey,
+      status: "proposed",
+      confirmationTokenHash: hashToken(token),
+      confirmationExpiresAt: new Date(
+        Date.now() + CONFIRMATION_TTL_MS,
+      ).toISOString(),
+    });
+
+    const summary = definition.summarize(args);
+    const text = `Before I do that: ${summary} Confirm to proceed, or tell me what to change.`;
+
+    await persist(text, [], {
+      actionId: action.id,
+      toolName: definition.name,
+      summary,
+      requiresConfirmation: true,
+    });
+    await audit("action.proposed", {
+      actionId: action.id,
+      toolName: definition.name,
+    });
+
+    return {
+      text,
+      citations: [],
+      action: actionView(action.id, "awaiting_confirmation", summary, { token }),
+    };
+  }
+
+  const action = await insertAction(service, {
+    organizationId: employee.organizationId,
+    employeeId: employee.id,
+    conversationId: conversation.id,
+    toolName: definition.name,
+    args,
+    idempotencyKey,
+    status: "confirmed",
+  });
+
+  const leaseOwner = randomUUID();
+  const claimed = await claimAction(service, action.id, leaseOwner);
+  if (!claimed) {
+    await persist(SAFE_ACTION_CONFLICT, []);
+    await audit("action.claim_conflict", { actionId: action.id });
+    return { text: SAFE_ACTION_CONFLICT, citations: [] };
+  }
+
+  return executeClaimedAction({
+    service,
+    employee,
+    conversation,
+    action: claimed,
+    leaseOwner,
+    definition,
+    args,
+    channel,
+    actor,
+  });
+}
+
+async function executeClaimedAction(input: {
+  service: SupabaseClient;
+  employee: BrainInput["employee"];
+  conversation: ConversationRecord;
+  action: ActionRecord;
+  leaseOwner: string;
+  definition: ToolDefinition;
+  args: Record<string, unknown>;
+  channel: BrainInput["channel"];
+  actor: BrainActor;
+}): Promise<BrainReply> {
+  const {
+    service,
+    employee,
+    conversation,
+    action,
+    leaseOwner,
+    definition,
+    args,
+    channel,
+    actor,
+  } = input;
+
+  const audit = async (
+    event: string,
+    metadata: Record<string, unknown> = {},
+  ) =>
+    recordAuditEvent(service, {
+      organizationId: employee.organizationId,
+      actorType: actor.type,
+      actorId: actor.id,
+      action: event,
+      targetType: "brain_action",
+      targetId: action.id,
+      metadata: { channel, toolName: definition.name, ...metadata },
+    });
+
+  const persist = async (
+    text: string,
+    metadata: Record<string, unknown>,
+    status?: ConversationRecord["status"],
+  ) => {
+    await insertMessage(service, {
+      organizationId: employee.organizationId,
+      conversationId: conversation.id,
+      role: "assistant",
+      content: text,
+      citations: [],
+      metadata: { actionId: action.id, toolName: definition.name, ...metadata },
+    });
+    await touchConversation(
+      service,
+      conversation.id,
+      employee.organizationId,
+      status,
+    );
+  };
+
+  try {
+    const execution = await definition.execute(
+      {
+        service,
+        organizationId: employee.organizationId,
+        employeeId: employee.id,
+        conversationId: conversation.id,
+        idempotencyKey: action.idempotencyKey,
+        sessionId: conversation.sessionId ?? undefined,
+      },
+      args,
+    );
+
+    if (!execution.verified) {
+      throw new ToolOutcomeUnknownError("Tool returned an unverified result");
+    }
+
+    const completed = await completeAction(service, {
+      actionId: action.id,
+      leaseOwner,
+      fencingToken: action.fencingToken,
+      result: {
+        verified: true,
+        summary: execution.summary,
+        reference: execution.reference ?? null,
+      },
+    });
+
+    if (!completed) {
+      // The lease was lost between execution and persistence. The underlying
+      // effect may have happened, so the honest state is uncertain.
+      await markActionUncertain(service, {
+        actionId: action.id,
+        leaseOwner,
+        fencingToken: action.fencingToken,
+        reason: "lease lost before result persisted",
+      }).catch((error) =>
+        logger.error("brain.uncertain_persist_failed", {
+          actionId: action.id,
+          error,
+        }),
+      );
+      await persist(SAFE_UNCERTAIN, { verified: false, uncertain: true });
+      await audit("action.uncertain", { reason: "lease_lost" });
+      return {
+        text: SAFE_UNCERTAIN,
+        citations: [],
+        action: actionView(action.id, "uncertain", "Result could not be verified"),
+      };
+    }
+
+    const text = `${execution.summary}${
+      execution.reference ? ` Reference ${execution.reference}.` : ""
+    }`;
+    const guarded = guardAssistantOutput(text, {
+      verifiedAction: true,
+      retrievedTitles: [],
+    });
+
+    await persist(
+      guarded.text,
+      { verified: true, reference: execution.reference ?? null },
+      definition.name === "request_human_handoff" ? "handoff" : undefined,
+    );
+    await audit("action.executed", {
+      reference: execution.reference ?? null,
+    });
+
+    return {
+      text: guarded.text,
+      citations: [],
+      action: actionView(action.id, "executed", execution.summary, {
+        reference: execution.reference,
+      }),
+    };
+  } catch (error) {
+    if (error instanceof ToolOutcomeUnknownError) {
+      await markActionUncertain(service, {
+        actionId: action.id,
+        leaseOwner,
+        fencingToken: action.fencingToken,
+        reason: "tool outcome unknown",
+      }).catch((persistError) =>
+        logger.error("brain.uncertain_persist_failed", {
+          actionId: action.id,
+          error: persistError,
+        }),
+      );
+      await persist(SAFE_UNCERTAIN, { verified: false, uncertain: true });
+      await audit("action.uncertain", { reason: "tool_timeout" });
+      return {
+        text: SAFE_UNCERTAIN,
+        citations: [],
+        action: actionView(
+          action.id,
+          "uncertain",
+          "The outcome could not be confirmed",
+        ),
+      };
+    }
+
+    const safeReason = isAppError(error)
+      ? error.publicMessage
+      : "Tool execution failed";
+
+    await failAction(service, {
+      actionId: action.id,
+      leaseOwner,
+      fencingToken: action.fencingToken,
+      error: safeReason,
+    }).catch((persistError) =>
+      logger.error("brain.failure_persist_failed", {
+        actionId: action.id,
+        error: persistError,
+      }),
+    );
+
+    await persist(SAFE_TOOL_FAILURE, { verified: false, failed: true });
+    await audit("action.failed", { reason: "tool_error" });
+
+    return {
+      text: SAFE_TOOL_FAILURE,
+      citations: [],
+      action: actionView(action.id, "failed", "The request did not complete"),
+    };
+  }
+}
+
+export async function confirmBrainAction(
+  input: ConfirmActionInput,
+): Promise<BrainReply> {
+  const {
+    service,
+    employee,
+    conversation,
+    actionId,
+    token,
+    actor,
+  } = input;
+
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    throw new AppError("validation", "Invalid confirmation token", {
+      publicMessage: "That confirmation link is not valid.",
+    });
+  }
+
+  const action = await getActionForConversation(service, {
+    actionId,
+    conversationId: conversation.id,
+    employeeId: employee.id,
+    organizationId: employee.organizationId,
+  });
+
+  if (!action || action.status !== "proposed") {
+    throw new AppError("conflict", "Confirmation is no longer valid", {
+      publicMessage: SAFE_ACTION_CONFLICT,
+    });
+  }
+
+  const definition = getToolDefinition(action.toolName);
+  if (!definition) {
+    throw new AppError("validation", "Unknown tool in action", {
+      publicMessage: "That request is no longer supported.",
+    });
+  }
+
+  const leaseOwner = randomUUID();
+  const claimed = await confirmAndClaimAction(service, {
+    actionId,
+    tokenHash: hashToken(token),
+    leaseOwner,
+  });
+
+  if (!claimed) {
+    throw new AppError("conflict", "Confirmation was already consumed", {
+      publicMessage: SAFE_ACTION_CONFLICT,
+    });
+  }
+
+  const allowed =
+    employee.allowedTools.includes(definition.name) &&
+    (conversation.channel === "internal" || definition.public);
+
+  if (!allowed) {
+    await failAction(service, {
+      actionId,
+      leaseOwner,
+      fencingToken: claimed.fencingToken,
+      error: "Tool is no longer permitted for this employee",
+    }).catch(() => undefined);
+
+    throw new AppError("forbidden", "Tool no longer permitted", {
+      publicMessage:
+        "That action is no longer permitted. No side effect was performed.",
+    });
+  }
+
+  await insertMessage(service, {
+    organizationId: employee.organizationId,
+    conversationId: conversation.id,
+    role: "system",
+    content: "Customer confirmed the proposed action.",
+    metadata: { actionId, toolName: definition.name },
+  });
+
+  const parsed = definition.schema.safeParse(action.arguments);
+  if (!parsed.success) {
+    await failAction(service, {
+      actionId,
+      leaseOwner,
+      fencingToken: claimed.fencingToken,
+      error: "Stored action arguments failed validation",
+    }).catch(() => undefined);
+    throw new AppError("validation", "Stored action arguments are invalid", {
+      publicMessage: "That action could not be completed. No side effect was performed.",
+    });
+  }
+
+  return executeClaimedAction({
+    service,
+    employee,
+    conversation,
+    action: claimed,
+    leaseOwner,
+    definition,
+    args: parsed.data,
+    channel: conversation.channel,
+    actor,
+  });
+}
+
+export type { BrainInput, BrainReply } from "./types";

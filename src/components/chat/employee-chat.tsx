@@ -1,0 +1,357 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+type Citation = { title: string };
+
+type ReplyAction = {
+  id: string;
+  status: "awaiting_confirmation" | "executed" | "failed" | "uncertain";
+  summary: string;
+  token?: string;
+  reference?: string;
+};
+
+type Reply = {
+  text: string;
+  citations: Citation[];
+  action?: ReplyAction;
+  blocked?: boolean;
+};
+
+type UiMessage = {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  citations?: Citation[];
+};
+
+export function EmployeeChat({
+  mode,
+  publicId,
+  employeeId,
+  employeeName,
+  greeting,
+  compact = false,
+}: {
+  mode: "public" | "internal";
+  publicId?: string;
+  employeeId?: string;
+  employeeName: string;
+  greeting: string;
+  compact?: boolean;
+}) {
+  const [sessionState, setSessionState] = useState<
+    "starting" | "ready" | "unavailable"
+  >(mode === "internal" ? "ready" : "starting");
+  const [messages, setMessages] = useState<UiMessage[]>([]);
+  const [conversationId, setConversationId] = useState<string>();
+  const [sessionToken, setSessionToken] = useState<string>();
+  const [text, setText] = useState("");
+  const [error, setError] = useState<string>();
+  const [pending, setPending] = useState(false);
+  const [pendingAction, setPendingAction] = useState<ReplyAction>();
+  const formRef = useRef<HTMLFormElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (mode !== "public" || !publicId) return;
+
+    let cancelled = false;
+    const start = async () => {
+      try {
+        const response = await fetch(
+          `/api/public/employees/${encodeURIComponent(publicId)}/session`,
+          { method: "POST" },
+        );
+        if (!response.ok) {
+          const message = await readError(response);
+          throw new Error(message);
+        }
+        const data = (await response.json()) as { sessionToken?: unknown };
+        if (cancelled) return;
+        if (typeof data.sessionToken === "string") {
+          setSessionToken(data.sessionToken);
+        }
+        setSessionState("ready");
+      } catch (cause) {
+        if (cancelled) return;
+        setSessionState("unavailable");
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "This chat is not available right now.",
+        );
+      }
+    };
+
+    void start();
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, publicId]);
+
+  useEffect(() => {
+    logRef.current?.scrollTo({
+      top: logRef.current.scrollHeight,
+      behavior: "smooth",
+    });
+  }, [messages, pending]);
+
+  const appendReply = (reply: Reply) => {
+    setMessages((current) => [
+      ...current,
+      {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        text: reply.text,
+        citations: reply.citations,
+      },
+    ]);
+
+    if (reply.action) {
+      setPendingAction(
+        reply.action.status === "awaiting_confirmation" && reply.action.token
+          ? reply.action
+          : undefined,
+      );
+    } else {
+      setPendingAction(undefined);
+    }
+  };
+
+  const confirm = async (action: ReplyAction) => {
+    if (!publicId || !action.token) return;
+
+    setPending(true);
+    setError(undefined);
+    try {
+      const response = await fetch(
+        `/api/public/employees/${encodeURIComponent(publicId)}/confirm`,
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            ...(sessionToken ? { "x-chat-session": sessionToken } : {}),
+          },
+          body: JSON.stringify({ actionId: action.id, token: action.token }),
+        },
+      );
+
+      if (!response.ok) {
+        setPendingAction(undefined);
+        throw new Error(await readError(response));
+      }
+
+      const data = (await response.json()) as { reply: Reply };
+      setPendingAction(undefined);
+      appendReply(data.reply);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "That confirmation could not be completed.",
+      );
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const send = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const content = text.trim();
+
+    if (!content || pending || sessionState !== "ready") return;
+
+    if (pendingAction && /^confirm$/i.test(content)) {
+      setText("");
+      await confirm(pendingAction);
+      return;
+    }
+
+    setText("");
+    setError(undefined);
+    setPending(true);
+    setMessages((current) => [
+      ...current,
+      { id: crypto.randomUUID(), role: "user", text: content },
+    ]);
+
+    try {
+      const endpoint =
+        mode === "public"
+          ? `/api/public/employees/${encodeURIComponent(publicId ?? "")}/chat`
+          : `/api/employees/${encodeURIComponent(employeeId ?? "")}/chat`;
+
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...(mode === "public" && sessionToken
+            ? { "x-chat-session": sessionToken }
+            : {}),
+        },
+        body: JSON.stringify({
+          message: content,
+          ...(conversationId ? { conversationId } : {}),
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(await readError(response));
+      }
+
+      const data = (await response.json()) as {
+        conversationId?: string;
+        reply: Reply;
+      };
+
+      if (data.conversationId) setConversationId(data.conversationId);
+      appendReply(data.reply);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "The message could not be delivered.",
+      );
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const disabled = pending || sessionState !== "ready";
+
+  return (
+    <section
+      className={compact ? "chat-shell chat-shell-compact" : "chat-shell"}
+      aria-label={`Chat with ${employeeName}`}
+    >
+      <header className="chat-head">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2.5">
+            <span className="status-dot" aria-hidden="true" />
+            <h2 className="truncate text-[14px] font-medium">{employeeName}</h2>
+          </div>
+          <p className="mt-1 text-[11px] text-faint">
+            {mode === "public"
+              ? "AI assistant · actions require your confirmation"
+              : "Internal test · same Brain, no public exposure"}
+          </p>
+        </div>
+        <span
+          className={
+            sessionState === "ready" ? "badge badge-accent" : "badge badge-warn"
+          }
+        >
+          {sessionState === "starting"
+            ? "Connecting"
+            : sessionState === "ready"
+              ? mode === "public"
+                ? "Secure session"
+                : "Test mode"
+              : "Unavailable"}
+        </span>
+      </header>
+
+      <div className="chat-log" ref={logRef} aria-live="polite">
+        <div className="chat-row assistant">
+          <div className="chat-bubble">{greeting}</div>
+        </div>
+
+        {messages.map((message) => (
+          <div key={message.id} className={`chat-row ${message.role}`}>
+            <div className="chat-bubble">
+              <p className="whitespace-pre-wrap">{message.text}</p>
+              {message.citations && message.citations.length > 0 && (
+                <p className="chat-sources">
+                  Sources:{" "}
+                  {message.citations.map((citation) => citation.title).join(" · ")}
+                </p>
+              )}
+            </div>
+          </div>
+        ))}
+
+        {pending && (
+          <div className="chat-row assistant">
+            <div className="chat-typing">Thinking…</div>
+          </div>
+        )}
+      </div>
+
+      {pendingAction && (
+        <div className="chat-confirm" role="group" aria-label="Confirm action">
+          <div className="min-w-0">
+            <p className="eyebrow text-[8.5px]">Confirmation required</p>
+            <p className="mt-1 text-[12px] leading-relaxed text-muted">
+              {pendingAction.summary}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm shrink-0"
+            disabled={pending}
+            onClick={() => void confirm(pendingAction)}
+          >
+            {pending ? "Confirming…" : "Confirm"}
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <p className="chat-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <form ref={formRef} className="chat-form" onSubmit={send}>
+        <label className="sr-only" htmlFor={`chat-message-${mode}`}>
+          Message {employeeName}
+        </label>
+        <textarea
+          id={`chat-message-${mode}`}
+          className="chat-input"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              formRef.current?.requestSubmit();
+            }
+          }}
+          placeholder={
+            sessionState === "ready"
+              ? "Ask a question or request a teammate…"
+              : "Chat is unavailable"
+          }
+          rows={2}
+          maxLength={mode === "public" ? 2000 : 4000}
+          disabled={disabled}
+        />
+        <button
+          type="submit"
+          className="btn btn-primary btn-sm"
+          disabled={disabled || !text.trim()}
+        >
+          {pending ? "…" : "Send"}
+        </button>
+      </form>
+
+      <p className="chat-foot">
+        AI assistant. Never share passwords, card numbers or government ids.
+        Sensitive actions always ask for confirmation.
+      </p>
+    </section>
+  );
+}
+
+async function readError(response: Response): Promise<string> {
+  try {
+    const data = (await response.json()) as { error?: unknown };
+    return typeof data.error === "string"
+      ? data.error
+      : "The request could not be completed.";
+  } catch {
+    return "The request could not be completed.";
+  }
+}

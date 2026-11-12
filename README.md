@@ -1,0 +1,336 @@
+# AI Employee OS
+
+A working implementation of **Phases 1–5** of the *AI Employee OS Master Project Blueprint*, plus
+the deterministic security gates that Phase 6 depends on.
+
+This workspace began empty. It is **not** the repository referenced by baseline
+`453c525c415e39eea0e4e140962765dd8c39955f`; no existing repository was available to audit.
+
+You can create a workspace, build a grounded AI employee from your own documents, test it in a
+playground, publish it as a public chat page or embedded widget, and review the conversations and
+human handoffs it produces.
+
+## Status
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 1 | Foundation, auth, tenant isolation, RLS | **Implemented** |
+| 2 | AI employee creation, lifecycle, widget settings | **Implemented** |
+| 3 | Knowledge ingestion, chunking, embeddings, retrieval | **Implemented** |
+| 4 | Central Brain, tools, confirmations, audit trail | **Implemented** |
+| 5 | Public web employee and embeddable widget | **Implemented** |
+| 6 | Injection screening, output guards, rate limits, origin checks | **Implemented (deterministic gates)** |
+| 7 | Real-time browser voice | Not implemented |
+| 8 | Phone channel | Not implemented |
+| 9 | WhatsApp channel | Not implemented |
+| 10 | External business tools and integrations | Not implemented beyond internal handoff |
+| 11 | Leads and campaigns | Not implemented |
+| 12 | Analytics and billing | Not implemented |
+| 13 | Premium experience | Not implemented |
+| 14 | Production hardening and launch | Not implemented |
+
+No paid provider is configured by default, and no fallback is activated automatically.
+
+## Stack
+
+- **Next.js 15.5** App Router, React 19, TypeScript strict
+- **Tailwind CSS 4**, local Geist fonts
+- **Supabase** Postgres, Auth, RLS, pgvector
+- **Experiential Labs** OpenAI-compatible gateway for chat and embeddings, or the deterministic
+  local demo provider when no key is present outside production
+
+## Quick start
+
+Prerequisites: Node.js 20+ (verified on 24) and npm.
+
+1. **Install**
+
+   ```bash
+   npm install
+   ```
+
+2. **Create a Supabase project** and apply the migrations **in order**:
+
+   ```text
+   supabase/migrations/20261023120000_foundation.sql
+   supabase/migrations/20261023140000_employees.sql
+   supabase/migrations/20261023150000_knowledge.sql   -- creates the vector extension
+   supabase/migrations/20261023160000_brain.sql
+   supabase/migrations/20261023170000_public_chat.sql
+   ```
+
+   The knowledge migration requires the `vector` extension, which Supabase provides.
+
+   Or paste the whole schema at once: [supabase/apply-all.sql](supabase/apply-all.sql)
+   concatenates those five files in order inside a single `begin`/`commit`, so a
+   failure leaves the database empty and the file can be re-run from the start.
+   Regenerate it after editing any migration — do not edit it directly.
+
+3. **Allow auth callbacks** in Supabase → Authentication → URL Configuration:
+
+   ```text
+   http://localhost:3000/auth/callback
+   ```
+
+   Add the production callback when you deploy.
+
+   **Continue with Google** is optional. Create an OAuth client in Google Cloud
+   Console, set its authorized redirect URI to
+   `https://<project-ref>.supabase.co/auth/v1/callback`, then paste the client ID
+   and secret into Supabase → Authentication → Providers → Google. No Google
+   credentials belong in this project. Until the provider is enabled, the button
+   returns to sign-in with an error message.
+
+   Google and password sign-in for the same address resolve to one Supabase user
+   (automatic identity linking), so both open the same workspace: a signed-in
+   account that already has a membership goes straight to its workspace and
+   onboarding never creates a second one. If Supabase declines to link the
+   address, sign-in says so and points at the password route.
+
+   Settings → Account lists every identity with the address Supabase reports for
+   it and flags one that differs from the account email. **Link Google to this
+   account** attaches a Google identity to a signed-in password account through
+   Supabase manual linking, which must be enabled under Authentication →
+   Providers (Enable Manual Linking).
+
+4. **Set environment variables**
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+   | Variable | Required | Purpose |
+   | --- | --- | --- |
+   | `NEXT_PUBLIC_SUPABASE_URL` | Yes | `https://<project-ref>.supabase.co` |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Publishable/anon key (public by design) |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Public chat / Brain | Server-only key. Never expose or prefix with `NEXT_PUBLIC`. |
+   | `NEXT_PUBLIC_SITE_URL` | Production | Canonical origin used for auth redirects, links and origin checks |
+   | `EXPLABS_API_KEY` | No | Enables the approved chat/embedding gateway |
+   | `EXPLABS_BASE_URL`, `EXPLABS_MODEL`, `EXPLABS_EMBEDDING_MODEL` | No | Provider overrides; defaults match the 1536-dimension schema |
+   | `EMBEDDING_DIMENSIONS` | No | Must be `1536` for the stored vector column |
+   | `ALLOW_DEMO_PROVIDER` | No | Explicitly allow the local demo provider in production |
+   | `CHAT_IP_SALT` | Production | Salt for hashed rate-limit IP buckets |
+   | `LOG_LEVEL` | No | `debug`, `info` (default), `warn`, `error` |
+
+5. **Run**
+
+   ```bash
+   npm run dev
+   ```
+
+   If configuration is missing, [`/setup`](src/app/setup/page.tsx) explains it. Otherwise sign up,
+   create a workspace, then build an employee.
+
+> If email confirmation is enabled, confirm the address before signing in. For local development
+> you may disable confirmation under Authentication → Providers → Email.
+
+### If confirmation emails stop arriving
+
+Supabase's built-in email service is meant for testing, and it explains almost every "the first
+mail arrived, later ones never do" case:
+
+- It **only delivers to addresses on the project's team** (Organization → Team). Other addresses
+  fail with `email_address_not_authorized`, which retrying cannot fix.
+- It allows **2 emails per hour** per project. Further requests are rate limited until the hour
+  passes.
+- Signing up again with an address that **already has an account sends nothing** — Supabase hides
+  whether the account exists. Use **Resend confirmation email** on the login page, or
+  resend/confirm the user in Supabase → Authentication → Users.
+
+For dependable delivery, configure custom SMTP under Authentication → Emails → SMTP Settings. For
+local development, turning off **Confirm email** under Authentication → Providers → Email skips
+the mail round trip entirely. Sign-up and resend report these causes directly instead of asking
+you to retry.
+
+## What the product does
+
+### Workspace
+
+- Email/password sign-up, sign-in, confirmation callback, Google sign-in and sign-out.
+- First-workspace onboarding; multiple memberships with an organization switcher.
+- Dashboard with employee, knowledge, conversation, handoff and audit summaries.
+- Team directory read from a membership-scoped RPC.
+- Organization settings, gated by role and enforced again by policy.
+
+### AI employees
+
+- Create and edit name, role, persona, tone, languages, goals, greeting and escalation message.
+- Lifecycle `draft → active → paused/archived`, with only active employees serving customers.
+- Knowledge access mode: all documents, selected documents, or none.
+- Tool allowlist from a reviewed registry (currently one internal tool: human handoff).
+- Public widget settings: enablement, allowed origins, and a stable public id.
+- Internal playground that exercises the same Brain, without customer exposure.
+
+### Knowledge
+
+- Paste text or upload `.txt`, `.md`, `.csv`, `.json` or text-based `.pdf` (5 MB limit).
+- Text extraction, normalization, overlapping chunking and per-document duplicate detection.
+- Embeddings stored in pgvector; retrieval is hybrid vector + keyword, tenant-scoped and limited to
+  the documents the employee may use.
+- Document status is `processing → ready | failed`; failures store a safe message rather than
+  leaving a half-indexed document.
+- Original uploads are **not** retained; only extracted text and chunks.
+
+### The Brain
+
+- One orchestration path for public web chat and the internal playground.
+- System prompt is built from the employee, organization and retrieved chunks; history is bounded.
+- Input screening blocks instruction-override, prompt/secret exfiltration and role-hijack attempts
+  before any provider call.
+- Output guards deterministically replace confident success claims with no verified action behind
+  them, and strip leaked prompt text.
+- Tool calls are validated against strict schemas and the employee's allowlist.
+- Side-effecting tools require **single-use confirmation** with an expiring hashed token.
+- Action state machine: `proposed → confirmed → executing → executed | failed | uncertain`.
+  Database functions enforce transitions, leases, fencing tokens and terminal-state protection.
+- Timeouts are recorded as `uncertain`, never retried automatically.
+- Audit events are append-only and contain no message content or credentials.
+
+### Public employee and widget
+
+- Public page at `/e/<publicId>` and an iframe surface at `/embed/<publicId>`.
+- Script embed at `/api/widget` renders a launcher and iframe for an allowed origin.
+- Sessions use an opaque token; only a SHA-256 hash is stored, with expiry and status. The hosted
+  page uses an `httpOnly` cookie; embedded chat also receives the token and sends it as
+  `x-chat-session`, because browsers may block cookies in a third-party iframe.
+- Per-session, per-IP and per-session-message limits are enforced in the database, so parallel
+  serverless instances cannot bypass them.
+- The embed surface is restricted by a per-employee CSP `frame-ancestors` allowlist, enforced by
+  middleware before the page is served. Unknown, disabled or archived employees are not frameable.
+- Public chat can be viewed by organization members but never written directly from the browser.
+
+## Security model
+
+**Trust boundaries**
+
+- Middleware refreshes Supabase cookies but is **not** the authorization boundary. Every page,
+  layout and server action re-verifies the user with `auth.getUser()` and resolves membership
+  server-side.
+- The active-organization cookie is a preference only; it is validated against the user's own
+  membership rows on every use.
+- The service-role key exists only in server modules. It is used for anonymous customer sessions,
+  public chat persistence and Brain execution; those routes derive tenant and employee ids from
+  validated records, never from client-supplied fields.
+
+**Database**
+
+- RLS on every tenant table. Members may read their organization's employees, documents,
+  conversations, messages, actions and handoffs; only managers may read audit events.
+- No client write policy exists for tenant content. Anonymous users have no table privileges.
+- Service-role grants are explicit and least-privilege. `brain_actions` has no direct `UPDATE`
+  grant: state changes go through `SECURITY DEFINER` RPCs.
+- Confirmation and execution RPCs check status, token hash, lease ownership, fencing token and
+  expiry. A second confirmation finds no `proposed` row.
+- `audit_events` rejects updates and deletes with a trigger.
+- Public ids are separate from internal employee ids, so a customer surface cannot confer
+  organization authority.
+
+**Application**
+
+- Zod schemas validate every mutation and tool argument.
+- Environment values are validated at startup; logs redact sensitive keys recursively and never
+  include secret values, raw IPs or message content in audit metadata.
+- Auth email redirects reject open-redirect paths (`//`, schemes, backslashes).
+- `X-Frame-Options` is deliberately omitted: it cannot express an allowlist. Framing is controlled
+  by CSP `frame-ancestors` (`'self'` everywhere, plus the employee's origins on `/embed/<publicId>`).
+  Baseline headers add `nosniff`, strict-origin referrer policy and a restricted permissions policy;
+  `X-Powered-By` is disabled.
+- Provider registry: any capability request without an explicitly registered adapter throws
+  `provider_unavailable`. No automatic paid fallback.
+
+## Verification
+
+Executed in this workspace:
+
+```bash
+npm run typecheck   # passes
+npm run lint        # passes
+npm test            # 96 checks across 10 files
+npm run build       # passes (Next.js production build)
+```
+
+Coverage highlights:
+
+- **RLS / Postgres** (`tests/rls.test.ts`): the real foundation migration is applied to isolated
+  compiled Postgres (`@electric-sql/pglite`) with a stubbed `auth` schema, then exercised for
+  tenant filtering, cross-tenant updates, denied direct writes, column grants and RPC access.
+- **Schema** (`tests/schema.test.ts`): all five migrations apply in order and key constraints,
+  indexes, triggers and functions exist.
+- **Brain lifecycle** (`tests/brain.test.ts`): injection is blocked before the provider is called;
+  a handoff is proposed, confirmed, executed exactly once, and a reused token is rejected; an
+  unverified success claim is replaced; disallowed tools and invalid arguments create no action.
+  Uses an in-memory Supabase-compatible harness, not a live project.
+- **Security gates** (`tests/security.test.ts`): input screening, output guards, origin allowlists,
+  frame-ancestor policies, cookie parsing and token hashing.
+- **Chunking / providers** (`tests/chunk.test.ts`, `tests/providers.test.ts`): overlap and size
+  invariants, provider capability gates and deterministic demo behavior.
+
+Route behavior was exercised with and without placeholder Supabase configuration: unconfigured
+protected routes redirect to `/setup`; configured but signed-out routes redirect to `/login`;
+`/api/health` returns `503` when the database is unreachable.
+
+**Live runs:** against the configured Supabase project this workspace has exercised a password
+sign-in, a completed Google sign-in (same email, landing in the existing workspace rather than
+creating another), organization creation through `/onboarding`, employee creation, and a
+playground chat through `/api/employees/[id]/chat`. The chat ran on the deterministic demo
+provider; no paid provider key is configured.
+
+**Not executed:** knowledge ingestion, public employee chat and the embed surface against a
+deployed URL. Those paths are implemented and covered by unit/SQL tests and the fake-client Brain
+test, but have not been exercised end to end.
+
+## Limitations
+
+- **Remaining live checks:** knowledge ingestion and the public chat/embed surfaces have not run
+  end to end. [`/setup`](src/app/setup/page.tsx) is the intended path.
+- No voice, phone or WhatsApp channels; no external tool integrations beyond internal handoff.
+- No leads, campaigns, analytics dashboards or billing.
+- No file/object storage: uploads are converted to text and discarded.
+- Member invitations, role changes and organization deletion are not implemented.
+- Public widget is iframe-based; there is no hosted CDN bundle or versioned widget release.
+- The local demo provider is deterministic and suitable only for development and tests.
+- CSP is limited to `frame-ancestors`; no script/style/connect policy is defined. Deployment
+  configuration is not included.
+
+## Project structure
+
+```text
+src/
+  app/
+    (auth)/                 sign-in, sign-up, auth actions
+    (workspace)/            dashboard, employees, knowledge, conversations, team, settings
+    api/
+      employees/[id]/chat/  internal playground endpoint
+      public/employees/     session, chat and confirm endpoints
+      widget/               embeddable script
+      health/               safe operational probe
+    auth/callback/          PKCE code exchange
+    auth/google/            starts Google OAuth sign-in
+    auth/link-google/       links Google to a signed-in account
+    e/[publicId]/           public employee page
+    embed/[publicId]/       iframe surface
+    onboarding/             first organization (RPC)
+    setup/                  configuration guide
+  components/               chat, employee form, workspace nav, primitives
+  lib/
+    auth/                   roles, session and tenant context
+    brain/                  prompt, orchestration, tools, repository
+    data/                   tenant-scoped read/write layer
+    knowledge/              extraction, chunking, embeddings, ingestion
+    providers/              provider interface, gateway adapter, demo provider, registry
+    public-chat/            anonymous session cookies and verification
+    security/               screening, output guards, origin checks, rate limits
+    supabase/               request-scoped client, service client, middleware refresh
+    validation/             Zod schemas and safe redirects
+  middleware.ts             session refresh + route gating
+supabase/migrations/        schema, RLS, grants, RPCs (apply in filename order)
+tests/                      Postgres/RLS, schema, Brain lifecycle and unit suites
+```
+
+## Next steps
+
+1. Apply the migrations and exercise a live sign-in, ingestion and public chat with real
+   credentials.
+2. Add the remaining channels (voice, phone, WhatsApp) behind the same Brain and action lifecycle.
+3. Add external tools one at a time, each with a verified effect and an idempotency key.
+4. Add analytics and billing only after usage and action data are trustworthy.

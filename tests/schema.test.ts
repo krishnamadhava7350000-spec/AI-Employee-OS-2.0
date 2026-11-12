@@ -1,0 +1,549 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { PGlite } from "@electric-sql/pglite";
+import {
+  asService,
+  asUser,
+  createOrg,
+  createTestDb,
+  TEST_USERS,
+} from "./helpers/db";
+
+let db: PGlite;
+let acmeId: string;
+let employeeId: string;
+let employeePublicId: string;
+let otherDocId: string;
+
+const EMBEDDING_MODEL = "test-embed";
+const vector = (axis: number): string =>
+  JSON.stringify(Array.from({ length: 1536 }, (_, index) => (index === axis ? 1 : 0)));
+
+async function addMember(userId: string, role: "admin" | "member") {
+  await db.query(
+    "insert into public.memberships (organization_id, user_id, role) values ($1, $2, $3)",
+    [acmeId, userId, role],
+  );
+}
+
+async function createEmployee(
+  organizationId: string,
+  name = "Ava",
+  status = "active",
+) {
+  const result = await db.query<{ id: string; public_id: string }>(
+    `insert into public.ai_employees
+       (organization_id, name, role_title, persona, status)
+     values ($1, $2, 'Front desk assistant', 'Warm, accurate and concise.', $3)
+     returning id, public_id`,
+    [organizationId, name, status],
+  );
+  return result.rows[0]!;
+}
+
+async function createDocument(
+  organizationId: string,
+  title: string,
+  content: string,
+  axis = 0,
+) {
+  const result = await db.query<{ id: string }>(
+    `insert into public.knowledge_documents
+       (organization_id, title, source_type, content)
+     values ($1, $2, 'text', $3)
+     returning id`,
+    [organizationId, title, content],
+  );
+  const id = result.rows[0]!.id;
+
+  await db.query(
+    `insert into public.knowledge_chunks
+       (organization_id, document_id, chunk_index, content, token_count, embedding, embedding_model)
+     values ($1, $2, 0, $3, 12, $4::vector, $5)`,
+    [organizationId, id, content, vector(axis), EMBEDDING_MODEL],
+  );
+
+  await db.query(
+    `update public.knowledge_documents
+     set status = 'ready', chunk_count = 1, embedding_model = $2
+     where id = $1`,
+    [id, EMBEDDING_MODEL],
+  );
+
+  return id;
+}
+
+describe("Phase 2-6 schema and security", () => {
+  beforeAll(async () => {
+    db = await createTestDb();
+
+    acmeId = await asUser(db, TEST_USERS.alice, () =>
+      createOrg(db, "Acme Studio", "acme-studio"),
+    );
+    await asUser(db, TEST_USERS.carol, () =>
+      createOrg(db, "Beta Labs", "beta-labs"),
+    );
+
+    await addMember(TEST_USERS.bob, "member");
+
+    const employee = await asUser(db, TEST_USERS.alice, () =>
+      createEmployee(acmeId),
+    );
+    employeeId = employee.id;
+    employeePublicId = employee.public_id;
+
+    await asUser(db, TEST_USERS.alice, () =>
+      createDocument(
+        acmeId,
+        "Refund policy",
+        "Refunds are available within 30 days of purchase with a receipt.",
+      ),
+    );
+    otherDocId = await asUser(db, TEST_USERS.alice, () =>
+      createDocument(
+        acmeId,
+        "Opening hours",
+        "The studio is open Monday to Friday from 9am to 5pm.",
+        1,
+      ),
+    );
+  }, 120_000);
+
+  afterAll(async () => {
+    await db.close();
+  });
+
+  it("lets an owner create an employee with a distinct public id", async () => {
+    expect(employeeId).toBeTruthy();
+    expect(employeePublicId).toBeTruthy();
+    expect(employeePublicId).not.toBe(employeeId);
+
+    const row = await db.query<{ created_by: string; status: string }>(
+      "select created_by, status from public.ai_employees where id = $1",
+      [employeeId],
+    );
+    expect(row.rows[0]).toMatchObject({
+      created_by: TEST_USERS.alice,
+      status: "active",
+    });
+  });
+
+  it("shows employees only to organization members", async () => {
+    const memberView = await asUser(db, TEST_USERS.bob, () =>
+      db.query("select id from public.ai_employees where id = $1", [employeeId]),
+    );
+    expect(memberView.rows).toHaveLength(1);
+
+    const outsiderView = await asUser(db, TEST_USERS.carol, () =>
+      db.query("select id from public.ai_employees where id = $1", [employeeId]),
+    );
+    expect(outsiderView.rows).toHaveLength(0);
+  });
+
+  it("denies employee creation to members and non-members", async () => {
+    await expect(
+      asUser(db, TEST_USERS.bob, () => createEmployee(acmeId, "Sneaky")),
+    ).rejects.toThrow(/row-level security|permission denied/i);
+
+    await expect(
+      asUser(db, TEST_USERS.carol, () => createEmployee(acmeId, "Sneaky")),
+    ).rejects.toThrow(/row-level security|permission denied/i);
+  });
+
+  it("prevents a member from changing an employee", async () => {
+    const result = await asUser(db, TEST_USERS.bob, () =>
+      db.query(
+        "update public.ai_employees set name = 'Hijacked' where id = $1",
+        [employeeId],
+      ),
+    );
+    expect(result.affectedRows).toBe(0);
+  });
+
+  it("prevents editing an archived employee", async () => {
+    const draft = await asUser(db, TEST_USERS.alice, () =>
+      createEmployee(acmeId, "Retired", "draft"),
+    );
+
+    await asUser(db, TEST_USERS.alice, () =>
+      db.query(
+        "update public.ai_employees set status = 'archived' where id = $1",
+        [draft.id],
+      ),
+    );
+
+    await expect(
+      asUser(db, TEST_USERS.alice, () =>
+        db.query(
+          "update public.ai_employees set name = 'Renamed' where id = $1",
+          [draft.id],
+        ),
+      ),
+    ).rejects.toThrow(/archived employees cannot be modified/i);
+  });
+
+  it("retrieves ready knowledge with hybrid ranking", async () => {
+    const result = await asUser(db, TEST_USERS.alice, () =>
+      db.query<{ document_title: string; similarity: number }>(
+        `select * from public.match_employee_knowledge($1, $2::vector, $3, $4, 6)`,
+        [employeeId, vector(0), EMBEDDING_MODEL, "refund policy"],
+      ),
+    );
+    expect(result.rows[0]?.document_title).toBe("Refund policy");
+    expect(result.rows[0]?.similarity).toBeGreaterThan(0);
+  });
+
+  it("returns keyword matches when no embedding is supplied", async () => {
+    const result = await asUser(db, TEST_USERS.alice, () =>
+      db.query<{ document_title: string }>(
+        `select * from public.match_employee_knowledge($1, null, null, $2, 6)`,
+        [employeeId, "opening hours"],
+      ),
+    );
+    expect(result.rows.map((row) => row.document_title)).toContain(
+      "Opening hours",
+    );
+  });
+
+  it("honours selected and none knowledge access", async () => {
+    await asUser(db, TEST_USERS.alice, async () => {
+      await db.query(
+        `insert into public.employee_knowledge_scopes
+           (employee_id, document_id, organization_id)
+         values ($1, $2, $3)`,
+        [employeeId, otherDocId, acmeId],
+      );
+      await db.query(
+        "update public.ai_employees set knowledge_access = 'selected' where id = $1",
+        [employeeId],
+      );
+    });
+
+    const selected = await asUser(db, TEST_USERS.alice, () =>
+      db.query<{ document_title: string }>(
+        `select * from public.match_employee_knowledge($1, $2::vector, $3, $4, 6)`,
+        [employeeId, vector(0), EMBEDDING_MODEL, ""],
+      ),
+    );
+    expect(selected.rows.map((row) => row.document_title)).toEqual([
+      "Opening hours",
+    ]);
+
+    await asUser(db, TEST_USERS.alice, () =>
+      db.query(
+        "update public.ai_employees set knowledge_access = 'none' where id = $1",
+        [employeeId],
+      ),
+    );
+
+    const none = await asUser(db, TEST_USERS.alice, () =>
+      db.query(
+        `select * from public.match_employee_knowledge($1, $2::vector, $3, $4, 6)`,
+        [employeeId, vector(0), EMBEDDING_MODEL, "refund"],
+      ),
+    );
+    expect(none.rows).toHaveLength(0);
+
+    await asUser(db, TEST_USERS.alice, () =>
+      db.query(
+        "update public.ai_employees set knowledge_access = 'all' where id = $1",
+        [employeeId],
+      ),
+    );
+  });
+
+  it("denies cross-tenant knowledge retrieval", async () => {
+    const result = await asUser(db, TEST_USERS.carol, () =>
+      db.query(
+        `select * from public.match_employee_knowledge($1, $2::vector, $3, $4, 6)`,
+        [employeeId, vector(0), EMBEDDING_MODEL, "refund"],
+      ),
+    );
+    expect(result.rows).toHaveLength(0);
+  });
+
+  it("lets only the service role read public knowledge for an active employee", async () => {
+    const publicRows = await asService(db, () =>
+      db.query<{ document_title: string }>(
+        `select * from public.match_public_employee_knowledge($1, $2::vector, $3, $4, 6)`,
+        [employeePublicId, vector(0), EMBEDDING_MODEL, "refund"],
+      ),
+    );
+    expect(publicRows.rows[0]?.document_title).toBe("Refund policy");
+    expect(publicRows.rows.length).toBeGreaterThan(0);
+
+    await asUser(db, TEST_USERS.alice, () =>
+      db.query(
+        "update public.ai_employees set status = 'paused' where id = $1",
+        [employeeId],
+      ),
+    );
+    const pausedRows = await asService(db, () =>
+      db.query(
+        `select * from public.match_public_employee_knowledge($1, $2::vector, $3, $4, 6)`,
+        [employeePublicId, vector(0), EMBEDDING_MODEL, "refund"],
+      ),
+    );
+    expect(pausedRows.rows).toHaveLength(0);
+
+    await asUser(db, TEST_USERS.alice, () =>
+      db.query(
+        "update public.ai_employees set status = 'active' where id = $1",
+        [employeeId],
+      ),
+    );
+  });
+
+  it("keeps conversations and messages tenant-scoped", async () => {
+    const session = await asService(db, () =>
+      db.query<{ id: string }>(
+        `insert into public.employee_sessions
+           (organization_id, employee_id, token_hash)
+         values ($1, $2, $3) returning id`,
+        [acmeId, employeeId, "a".repeat(64)],
+      ),
+    );
+    const sessionId = session.rows[0]!.id;
+
+    const conversation = await asService(db, () =>
+      db.query<{ id: string }>(
+        `insert into public.conversations
+           (organization_id, employee_id, session_id, channel)
+         values ($1, $2, $3, 'web') returning id`,
+        [acmeId, employeeId, sessionId],
+      ),
+    );
+    const conversationId = conversation.rows[0]!.id;
+
+    await asService(db, () =>
+      db.query(
+        `insert into public.messages
+           (organization_id, conversation_id, role, content)
+         values ($1, $2, 'user', 'Do you refund?')`,
+        [acmeId, conversationId],
+      ),
+    );
+
+    const memberRows = await asUser(db, TEST_USERS.bob, () =>
+      db.query("select id from public.messages where conversation_id = $1", [
+        conversationId,
+      ]),
+    );
+    expect(memberRows.rows).toHaveLength(1);
+
+    const outsiderRows = await asUser(db, TEST_USERS.carol, () =>
+      db.query("select id from public.messages where conversation_id = $1", [
+        conversationId,
+      ]),
+    );
+    expect(outsiderRows.rows).toHaveLength(0);
+
+    // Public sessions are invisible to browser clients.
+    await expect(
+      asUser(db, TEST_USERS.alice, () =>
+        db.query("select id from public.employee_sessions"),
+      ),
+    ).rejects.toThrow(/permission denied/i);
+  });
+
+  it("enforces RFC-BRAIN-001 action guards and single-use confirmation", async () => {
+    const fixture = await asService(db, async () => {
+      const session = await db.query<{ id: string }>(
+        `insert into public.employee_sessions
+           (organization_id, employee_id, token_hash)
+         values ($1, $2, $3) returning id`,
+        [acmeId, employeeId, "b".repeat(64)],
+      );
+      const conversation = await db.query<{ id: string }>(
+        `insert into public.conversations
+           (organization_id, employee_id, session_id, channel)
+         values ($1, $2, $3, 'web') returning id`,
+        [acmeId, employeeId, session.rows[0]!.id],
+      );
+      return { conversationId: conversation.rows[0]!.id };
+    });
+
+    const tokenHash = "c".repeat(64);
+    const action = await asService(db, () =>
+      db.query<{ id: string }>(
+        `insert into public.brain_actions
+           (organization_id, employee_id, conversation_id, tool_name,
+            arguments, status, confirmation_token_hash, confirmation_expires_at)
+         values ($1, $2, $3, 'request_human_handoff', '{"reason":"Customer asked"}',
+                 'proposed', $4, now() + interval '10 minutes')
+         returning id`,
+        [acmeId, employeeId, fixture.conversationId, tokenHash],
+      ),
+    );
+    const actionId = action.rows[0]!.id;
+
+    const first = await asService(db, () =>
+      db.query<{ status: string; fencing_token: number }>(
+        "select * from public.confirm_and_claim_brain_action($1, $2, $3, 30)",
+        [actionId, tokenHash, TEST_USERS.alice],
+      ),
+    );
+    expect(first.rows[0]).toMatchObject({
+      status: "executing",
+      fencing_token: 1,
+    });
+
+    const second = await asService(db, () =>
+      db.query(
+        "select * from public.confirm_and_claim_brain_action($1, $2, $3, 30)",
+        [actionId, tokenHash, TEST_USERS.alice],
+      ),
+    );
+    expect(second.rows).toHaveLength(0);
+
+    const wrongFence = await asService(db, () =>
+      db.query("select public.complete_brain_action($1, $2, $3, $4::jsonb)", [
+        actionId,
+        TEST_USERS.alice,
+        99,
+        JSON.stringify({ verified: true }),
+      ]),
+    );
+    expect(wrongFence.rows[0]).toMatchObject({ complete_brain_action: false });
+
+    const completed = await asService(db, () =>
+      db.query("select public.complete_brain_action($1, $2, $3, $4::jsonb)", [
+        actionId,
+        TEST_USERS.alice,
+        1,
+        JSON.stringify({ verified: true }),
+      ]),
+    );
+    expect(completed.rows[0]).toMatchObject({ complete_brain_action: true });
+
+    // Service role has no direct UPDATE grant; the trigger is exercised at
+    // owner level as the second, database-level guard.
+    await expect(
+      db.query(
+        "update public.brain_actions set status = 'failed' where id = $1",
+        [actionId],
+      ),
+    ).rejects.toThrow(/invalid brain action transition/i);
+
+    await expect(
+      asService(db, () =>
+        db.query(
+          `insert into public.brain_actions
+             (organization_id, employee_id, conversation_id, tool_name, arguments, status)
+           values ($1, $2, $3, 'request_human_handoff', '{}', 'proposed')`,
+          [acmeId, employeeId, fixture.conversationId],
+        ),
+      ),
+    ).rejects.toThrow(/proposed_has_token/i);
+  });
+
+  it("keeps audit events append-only and manager-visible", async () => {
+    await asService(db, () =>
+      db.query(
+        `insert into public.audit_events
+           (organization_id, actor_type, action, target_type, metadata)
+         values ($1, 'system', 'test.event', 'employee', '{"safe":true}')`,
+        [acmeId],
+      ),
+    );
+
+    const ownerView = await asUser(db, TEST_USERS.alice, () =>
+      db.query("select id from public.audit_events where organization_id = $1", [
+        acmeId,
+      ]),
+    );
+    expect(ownerView.rows.length).toBeGreaterThan(0);
+
+    const memberView = await asUser(db, TEST_USERS.bob, () =>
+      db.query("select id from public.audit_events where organization_id = $1", [
+        acmeId,
+      ]),
+    );
+    expect(memberView.rows).toHaveLength(0);
+
+    // The service role has no UPDATE grant; the trigger is the second guard
+    // and is exercised here at owner level.
+    await expect(
+      db.query("update public.audit_events set action = 'tampered'"),
+    ).rejects.toThrow(/append-only/i);
+  });
+
+  it("consumes rate limits atomically and resets after the window", async () => {
+    const bucket = "test:bucket";
+    const first = await asService(db, () =>
+      db.query<{ consume_rate_limit: boolean }>(
+        "select public.consume_rate_limit($1, 2, 60)",
+        [bucket],
+      ),
+    );
+    const second = await asService(db, () =>
+      db.query<{ consume_rate_limit: boolean }>(
+        "select public.consume_rate_limit($1, 2, 60)",
+        [bucket],
+      ),
+    );
+    const third = await asService(db, () =>
+      db.query<{ consume_rate_limit: boolean }>(
+        "select public.consume_rate_limit($1, 2, 60)",
+        [bucket],
+      ),
+    );
+
+    expect([
+      first.rows[0]?.consume_rate_limit,
+      second.rows[0]?.consume_rate_limit,
+      third.rows[0]?.consume_rate_limit,
+    ]).toEqual([true, true, false]);
+
+    await db.query(
+      "update public.rate_limit_windows set window_started_at = now() - interval '2 minutes' where bucket = $1",
+      [bucket],
+    );
+
+    const afterWindow = await asService(db, () =>
+      db.query<{ consume_rate_limit: boolean }>(
+        "select public.consume_rate_limit($1, 2, 60)",
+        [bucket],
+      ),
+    );
+    expect(afterWindow.rows[0]?.consume_rate_limit).toBe(true);
+  });
+
+  it("deduplicates handoffs by idempotency key", async () => {
+    const fixture = await asService(db, async () => {
+      const session = await db.query<{ id: string }>(
+        `insert into public.employee_sessions
+           (organization_id, employee_id, token_hash)
+         values ($1, $2, $3) returning id`,
+        [acmeId, employeeId, "d".repeat(64)],
+      );
+      const conversation = await db.query<{ id: string }>(
+        `insert into public.conversations
+           (organization_id, employee_id, session_id, channel)
+         values ($1, $2, $3, 'web') returning id`,
+        [acmeId, employeeId, session.rows[0]!.id],
+      );
+      return conversation.rows[0]!.id;
+    });
+
+    const key = "00000000-0000-4000-8000-000000000001";
+    await asService(db, () =>
+      db.query(
+        `insert into public.handoffs
+           (organization_id, employee_id, conversation_id, reason, idempotency_key)
+         values ($1, $2, $3, 'Customer requested a person', $4)`,
+        [acmeId, employeeId, fixture, key],
+      ),
+    );
+
+    await expect(
+      asService(db, () =>
+        db.query(
+          `insert into public.handoffs
+             (organization_id, employee_id, conversation_id, reason, idempotency_key)
+           values ($1, $2, $3, 'Customer requested a person', $4)`,
+          [acmeId, employeeId, fixture, key],
+        ),
+      ),
+    ).rejects.toThrow(/duplicate key/i);
+  });
+});

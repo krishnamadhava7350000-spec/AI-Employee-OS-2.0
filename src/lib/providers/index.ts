@@ -1,0 +1,106 @@
+import "server-only";
+
+import { AppError } from "@/lib/errors";
+import { createExperientialProvider } from "./experiential";
+import { createLocalProvider } from "./local";
+import type { AiProvider } from "./types";
+
+export type ProviderMode = "experiential" | "demo" | "disabled";
+
+export type ProviderStatus = {
+  mode: ProviderMode;
+  label: string;
+  model: string;
+  embeddingModel: string;
+  dimensions: number;
+  detail: string;
+};
+
+let cached: AiProvider | undefined;
+
+function readSettings() {
+  const apiKey = process.env.EXPLABS_API_KEY?.trim();
+  const allowDemo =
+    process.env.NODE_ENV !== "production" ||
+    process.env.ALLOW_DEMO_PROVIDER === "true";
+
+  return {
+    apiKey,
+    allowDemo,
+    baseUrl: process.env.EXPLABS_BASE_URL?.trim() || undefined,
+    model: process.env.EXPLABS_MODEL?.trim() || "qwen3.8-27b",
+    embeddingModel:
+      process.env.EXPLABS_EMBEDDING_MODEL?.trim() || "text-embedding-3-small",
+    dimensions: Number(process.env.EMBEDDING_DIMENSIONS || 1536),
+  };
+}
+
+export function getProviderStatus(): ProviderStatus {
+  const settings = readSettings();
+
+  if (settings.apiKey) {
+    return {
+      mode: "experiential",
+      label: "Experiential Labs",
+      model: settings.model,
+      embeddingModel: settings.embeddingModel,
+      dimensions: settings.dimensions,
+      detail:
+        "Chat and embeddings are routed through the approved Experiential Labs gateway. No fallback provider is activated automatically.",
+    };
+  }
+
+  if (settings.allowDemo) {
+    return {
+      mode: "demo",
+      label: "Local demo provider",
+      model: "local-demo",
+      embeddingModel: "local-hash-v1",
+      dimensions: 1536,
+      detail:
+        "No provider key is configured. Deterministic local responses and hash embeddings are enabled for development only.",
+    };
+  }
+
+  return {
+    mode: "disabled",
+    label: "No provider",
+    model: "—",
+    embeddingModel: "—",
+    dimensions: settings.dimensions,
+    detail:
+      "No approved AI provider is configured. Paid fallbacks are never activated automatically.",
+  };
+}
+
+export function getAiProvider(): AiProvider {
+  if (cached) return cached;
+
+  const settings = readSettings();
+
+  if (settings.apiKey) {
+    cached = createExperientialProvider({
+      apiKey: settings.apiKey,
+      baseUrl: settings.baseUrl,
+      model: settings.model,
+      embeddingModel: settings.embeddingModel,
+      dimensions: settings.dimensions,
+    });
+    return cached;
+  }
+
+  if (settings.allowDemo) {
+    cached = createLocalProvider();
+    return cached;
+  }
+
+  throw new AppError("provider_unavailable", "No AI provider is configured", {
+    publicMessage:
+      "No approved AI provider is configured. Add EXPERIENTIAL_LABS credentials to enable employee conversations.",
+  });
+}
+
+/** Tests only: clears the memoized provider. */
+export function resetProviderCache(): void {
+  cached = undefined;
+}
