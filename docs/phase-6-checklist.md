@@ -6,7 +6,8 @@ deployment. It does not cover Phase 7 or later.
 
 Last verified locally (12 Nov 2026): an allowlisted third-party page framed the embed and
 started a session, an unlisted origin was blocked by CSP, and a production build with no
-provider key returned `503 provider_unavailable` instead of demo mode.
+provider key returned `503 provider_unavailable` instead of demo mode. The evidence for
+the fail-closed run is recorded at the end of this file.
 
 ## Before deploying
 
@@ -73,6 +74,26 @@ provider key returned `503 provider_unavailable` instead of demo mode.
 - [ ] `/api/health` returns 200 with `database: reachable` (its `providers` field is
       registry-based and reads `not_configured` even with a working provider — ignore it).
 - [ ] Production with no key fails closed: public chat returns `503` "No approved AI provider is
-      configured", never a demo reply.
+      configured", never a demo reply; Settings shows `Public chat: Blocked — no provider` and
+      `/api/health` reports `providers: not_configured`.
 - [ ] No untracked files; the deployment commit is recorded; README status matches what was
       actually exercised.
+
+## Verified evidence — production fail-closed (12 Nov 2026)
+
+Run against `next start` on port 3001 with `NODE_ENV=production` and an empty `EXPLABS_API_KEY`,
+using a fresh magic-link session for the owner account:
+
+- `POST /api/public/employees/<publicId>/session` → **200** with a session token, so the failure is
+  the provider rather than the chat plumbing.
+- `POST /api/public/employees/<publicId>/chat` → **503**
+  `{"error":"No approved AI provider is configured. Add EXPERIENTIAL_LABS credentials to enable employee conversations."}`
+  No demo reply was produced.
+- Settings → Runtime capabilities → badge **DISABLED**, `AI provider: No provider`,
+  `Chat model: —`, `Embedding model: —`.
+- `Public chat: Blocked — no provider` (service-role key present, provider absent).
+- `/api/health` → `providers: not_configured` with `database: reachable`, i.e. the app is healthy
+  but the provider path is not configured.
+- Restarting without the key after stopping the production server leaves the dev server on the
+  deterministic demo provider, where `/api/health` reports `providers: demo` — the two states are
+  now distinguishable rather than both reading `not_configured`.

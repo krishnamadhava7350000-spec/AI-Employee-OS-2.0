@@ -40,6 +40,9 @@ export default async function SettingsPage({
   const canManage = canManageOrganization(context.role);
   const provider = getProviderStatus();
   const serviceRole = isServiceRoleConfigured();
+  // Public chat needs both the service-role key and a usable provider; the
+  // transport alone is not enough to answer a message.
+  const publicChatAvailable = serviceRole && provider.mode !== "disabled";
   const accountEmail = context.user.email ?? null;
   const methods = signInMethods(context.user);
   const linked = params.linked === "google";
@@ -169,7 +172,14 @@ export default async function SettingsPage({
                 "Server-only service key",
                 serviceRole ? "Configured" : "Not configured",
               ],
-              ["Public chat", serviceRole ? "Available" : "Disabled"],
+              [
+                "Public chat",
+                publicChatAvailable
+                  ? "Available"
+                  : serviceRole
+                    ? "Blocked — no provider"
+                    : "Disabled",
+              ],
             ].map(([label, value]) => (
               <div
                 key={label}
@@ -178,7 +188,9 @@ export default async function SettingsPage({
                 <dt className="text-[11.5px] text-faint">{label}</dt>
                 <dd
                   className={
-                    value === "Not configured" || value === "Disabled"
+                    value === "Not configured" ||
+                    value === "Disabled" ||
+                    value === "Blocked — no provider"
                       ? "font-mono text-[10.5px] text-[#f7c896]"
                       : "font-mono text-[10.5px] text-muted"
                   }
