@@ -248,7 +248,7 @@ Executed in this workspace:
 ```bash
 npm run typecheck   # passes
 npm run lint        # passes
-npm test            # 96 checks across 10 files
+npm test            # 102 checks across 11 files
 npm run build       # passes (Next.js production build)
 ```
 

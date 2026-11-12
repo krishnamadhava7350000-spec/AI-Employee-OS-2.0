@@ -6,7 +6,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { emailDiffers, signInMethods } from "@/lib/auth/methods";
 import { canManageOrganization, roleLabel } from "@/lib/auth/roles";
 import { requireOrganizationContext } from "@/lib/auth/session";
-import { getProviderStatus } from "@/lib/providers";
+import { getProviderStatus, publicChatLabel } from "@/lib/providers";
 import { isServiceRoleConfigured } from "@/lib/supabase/service";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -40,9 +40,7 @@ export default async function SettingsPage({
   const canManage = canManageOrganization(context.role);
   const provider = getProviderStatus();
   const serviceRole = isServiceRoleConfigured();
-  // Public chat needs both the service-role key and a usable provider; the
-  // transport alone is not enough to answer a message.
-  const publicChatAvailable = serviceRole && provider.mode !== "disabled";
+  const publicChat = publicChatLabel(serviceRole, provider.mode);
   const accountEmail = context.user.email ?? null;
   const methods = signInMethods(context.user);
   const linked = params.linked === "google";
@@ -172,14 +170,7 @@ export default async function SettingsPage({
                 "Server-only service key",
                 serviceRole ? "Configured" : "Not configured",
               ],
-              [
-                "Public chat",
-                publicChatAvailable
-                  ? "Available"
-                  : serviceRole
-                    ? "Blocked — no provider"
-                    : "Disabled",
-              ],
+              ["Public chat", publicChat],
             ].map(([label, value]) => (
               <div
                 key={label}

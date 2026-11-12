@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { logger } from "@/lib/logging/logger";
-import { getProviderStatus } from "@/lib/providers";
+import { getProviderStatus, providerHealthStatus } from "@/lib/providers";
 import { getSupabaseEnvStatus } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -8,15 +8,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const env = getSupabaseEnvStatus();
-  const provider = getProviderStatus();
-  // Report the provider the request path would actually use: "demo" is a
-  // deterministic local fallback for development, not an approved provider.
-  const providers =
-    provider.mode === "experiential"
-      ? "available"
-      : provider.mode === "demo"
-        ? "demo"
-        : "not_configured";
+  const providers = providerHealthStatus(getProviderStatus().mode);
 
   if (!env.configured) {
     return NextResponse.json(

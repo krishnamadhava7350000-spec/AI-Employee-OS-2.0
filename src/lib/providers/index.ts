@@ -16,6 +16,35 @@ export type ProviderStatus = {
   detail: string;
 };
 
+export type ProviderHealthStatus = "available" | "demo" | "not_configured";
+
+/**
+ * Single source of truth for the health probe's provider field. It mirrors the
+ * provider the request path would actually use, so demo mode cannot masquerade
+ * as either an approved provider or a missing one.
+ */
+export function providerHealthStatus(
+  mode: ProviderMode,
+): ProviderHealthStatus {
+  if (mode === "experiential") return "available";
+  if (mode === "demo") return "demo";
+  return "not_configured";
+}
+
+export type PublicChatLabel =
+  | "Available"
+  | "Blocked — no provider"
+  | "Disabled";
+
+/** Public chat needs the service-role key and a usable provider together. */
+export function publicChatLabel(
+  serviceRole: boolean,
+  mode: ProviderMode,
+): PublicChatLabel {
+  if (!serviceRole) return "Disabled";
+  return mode === "disabled" ? "Blocked — no provider" : "Available";
+}
+
 let cached: AiProvider | undefined;
 
 function readSettings() {
