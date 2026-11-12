@@ -31,6 +31,9 @@ human handoffs it produces.
 
 No paid provider is configured by default, and no fallback is activated automatically.
 
+Deployment and live-verification steps for these gates are tracked in the
+[Phase 6 checklist](docs/phase-6-checklist.md).
+
 ## Stack
 
 - **Next.js 15.5** App Router, React 19, TypeScript strict

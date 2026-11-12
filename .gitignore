@@ -16,6 +16,9 @@ coverage/
 .env.*
 !.env.example
 
+# screenshots captured during verification (repo root only)
+/*.png
+
 # local logs and attachments
 .dev-server.log
 .dev.log
