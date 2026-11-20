@@ -346,6 +346,7 @@ tests/                      Postgres/RLS, schema, Brain lifecycle and unit suite
 
 Handing this project to another machine, developer or AI agent (GitHub, Codex CLI, or an uploaded
 bundle with no repository at all) is documented in [`docs/HANDOVER-CONNECT.md`](docs/HANDOVER-CONNECT.md).
+The canonical remote is <https://github.com/krishnamadhava7350000-spec/AI-Employee-OS-2.0> (`origin`, branch `main`).
 `bash scripts/export-handover.sh` writes a portable source archive plus a single-file text bundle of
 the whole codebase into `handover/` (git-ignored). Runtime secrets are never part of it.
 

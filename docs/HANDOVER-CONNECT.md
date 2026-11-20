@@ -1,8 +1,9 @@
 # Handover — connecting this project to GitHub, Codex, or neither
 
-This document answers one question: **this project is sitting in a folder on a Windows machine,
-with no GitHub remote and no credentials configured. How does someone else (or Codex) get it, and
-how does it actually run once they have it?**
+This document answers one question: **this project started in a folder on a Windows machine, with no
+GitHub remote and no credentials configured. How does someone else (or Codex) get it, and how does it
+actually run once they have it?** Route A was taken on 2026-11-20 (§0, §2); routes B and C remain
+available for anyone who cannot reach the repository.
 
 Read §1 to choose a route, then follow that route. §5 onwards is the part people forget: the code
 travels, the credentials and the database do not.
@@ -13,16 +14,18 @@ travels, the credentials and the database do not.
 
 | Item | Status |
 | --- | --- |
-| Local git repository | Yes — branch `main`, 10 commits, clean working tree |
-| GitHub remote | **None configured** — `git remote -v` is empty |
-| Credentials on this machine (PAT / SSH key / `gh` CLI) | **None** — a push cannot succeed from here without you adding auth |
+| Local git repository | Yes — branch `main`, 11 commits, clean working tree |
+| GitHub remote | `origin` → https://github.com/krishnamadhava7350000-spec/AI-Employee-OS-2.0.git, `main` tracking `origin/main` |
+| Pushed | Yes — first push 2026-11-20, remote `main` matches local `main` |
+| Credentials on this machine | No PAT, SSH key or `gh` CLI in the repository; the push authenticated through the Windows Git Credential Manager already configured for this machine. Nothing was written into the project. |
 | GitHub CLI (`gh`) | Not installed |
 | Node.js / npm on this machine | Not on `PATH` (Bun is available) — this does not affect the target machine |
 | Supabase project | Live, in the cloud, schema already migrated |
 | Secrets in the repository | None. `.env.local` is git-ignored and was never committed. |
 
-So: nothing can be pushed today without you. Everything else — the source, the schema, the docs —
-is already portable, and §3/§4 give you a path that needs no repository at all.
+The source, the schema and the docs are now on GitHub, and §3/§4 still give a path that needs no
+repository at all. What never travelled, and still has to be handed over separately, is §5: the six
+runtime values.
 
 ---
 
@@ -42,22 +45,25 @@ by looking at the code.** The connection is four environment variables. §5 cove
 
 ## 2. Route A — push to GitHub, then let Codex clone it
 
-### 2.1 Create the empty repository
+### 2.1 Create the empty repository — done
 
-On github.com: **New repository** → name it (e.g. `ai-employee-os`) → **Private** → do **not** add a
-README, `.gitignore` or licence (this project already has them, and an initialised repo causes a
-merge conflict on first push).
+Created empty (no README, `.gitignore` or licence, so the first push had nothing to conflict with)
+at https://github.com/krishnamadhava7350000-spec/AI-Employee-OS-2.0. An initialised repository is
+worth avoiding: an auto-generated README makes the first push a merge.
 
-### 2.2 Add the remote and push (only after you approve it)
+### 2.2 Add the remote and push — done, keep for a second machine
+
+What was actually run on this machine:
 
 ```bash
 cd "C:/Users/krish/.config/freebuff-desktop/local-projects/428176c8-60ca-461b-916e-1abf281f2f5b/threads/093446abf0345dacd95f95475a5ed2c1c0f3a42d1d6688f2feeb4aa3b6b99097"
 
-git remote add origin https://github.com/<your-user>/ai-employee-os.git
-git remote -v                       # confirm it points where you expect
-git branch -M main
-git push -u origin main
+git remote add origin https://github.com/krishnamadhava7350000-spec/AI-Employee-OS-2.0.git
+git ls-remote --heads origin        # empty output = empty repo, nothing to merge
+git push -u origin main             # branch was already named main
 ```
+
+The same sequence for a fresh clone on another machine is `git clone <url>`, then §9.
 
 Authentication, pick one:
 
@@ -99,6 +105,8 @@ git ls-files | grep -i env   # must show only .env.example
 ---
 
 ## 3. Route B — no repository: point the agent at the folder
+
+(Still valid even though Route A is done: it is the fallback when the agent has no GitHub access.)
 
 If the goal is "someone works on this code", a repo is optional. Codex CLI (or any agent with
 filesystem access) reads the folder directly:
