@@ -80,11 +80,13 @@ describe("GET /api/health", () => {
     expect(body.checks.providers).not.toBe("available");
   });
 
-  it("reports a missing provider as not_configured", async () => {
+  it("degrades readiness when no provider can answer chat", async () => {
     state.mode = "disabled";
     const { status, body } = await health();
 
-    expect(status).toBe(200);
+    expect(status).toBe(503);
+    expect(body.status).toBe("degraded");
+    expect(body.checks.database).toBe("reachable");
     expect(body.checks.providers).toBe("not_configured");
   });
 

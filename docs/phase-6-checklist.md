@@ -75,7 +75,7 @@ the fail-closed run is recorded at the end of this file.
       registry-based and reads `not_configured` even with a working provider — ignore it).
 - [ ] Production with no key fails closed: public chat returns `503` "No approved AI provider is
       configured", never a demo reply; Settings shows `Public chat: Blocked — no provider` and
-      `/api/health` reports `providers: not_configured`.
+      `/api/health` returns `503 degraded` with `providers: not_configured`.
 - [ ] No untracked files; the deployment commit is recorded; README status matches what was
       actually exercised.
 
@@ -92,8 +92,8 @@ using a fresh magic-link session for the owner account:
 - Settings → Runtime capabilities → badge **DISABLED**, `AI provider: No provider`,
   `Chat model: —`, `Embedding model: —`.
 - `Public chat: Blocked — no provider` (service-role key present, provider absent).
-- `/api/health` → `providers: not_configured` with `database: reachable`, i.e. the app is healthy
-  but the provider path is not configured.
+- `/api/health` → **503 `degraded`** with `database: reachable` and `providers: not_configured`,
+  so monitoring cannot mistake a reachable database for a chat that can answer.
 - Restarting without the key after stopping the production server leaves the dev server on the
   deterministic demo provider, where `/api/health` reports `providers: demo` — the two states are
   now distinguishable rather than both reading `not_configured`.

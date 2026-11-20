@@ -32,14 +32,22 @@ export async function GET() {
       throw error ?? new Error("health_check returned unexpected data");
     }
 
-    return NextResponse.json({
-      status: "ok",
-      checks: {
-        environment: "ok",
-        database: "reachable",
-        providers: providers,
+    // A reachable database is not enough: without a provider the chat cannot
+    // answer, so readiness is degraded rather than ok. Demo mode still answers
+    // and is reported explicitly as "demo".
+    const providerReady = providers !== "not_configured";
+
+    return NextResponse.json(
+      {
+        status: providerReady ? "ok" : "degraded",
+        checks: {
+          environment: "ok",
+          database: "reachable",
+          providers: providers,
+        },
       },
-    });
+      { status: providerReady ? 200 : 503 },
+    );
   } catch (error) {
     logger.error("health.database_check_failed", { error });
     return NextResponse.json(
