@@ -18,6 +18,9 @@ coverage/
 
 # screenshots captured during verification (repo root only)
 /*.png
+# generated handover bundles and PDFs (run scripts/export-handover.sh)
+/handover/
+/*.pdf
 
 # local logs and attachments
 .dev-server.log

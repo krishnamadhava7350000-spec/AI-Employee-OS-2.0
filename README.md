@@ -342,6 +342,13 @@ supabase/migrations/        schema, RLS, grants, RPCs (apply in filename order)
 tests/                      Postgres/RLS, schema, Brain lifecycle and unit suites
 ```
 
+## Handover
+
+Handing this project to another machine, developer or AI agent (GitHub, Codex CLI, or an uploaded
+bundle with no repository at all) is documented in [`docs/HANDOVER-CONNECT.md`](docs/HANDOVER-CONNECT.md).
+`bash scripts/export-handover.sh` writes a portable source archive plus a single-file text bundle of
+the whole codebase into `handover/` (git-ignored). Runtime secrets are never part of it.
+
 ## Next steps
 
 1. Apply the migrations and exercise a live sign-in, ingestion and public chat with real
