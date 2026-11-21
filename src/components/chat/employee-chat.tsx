@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { PlaygroundVoice } from "./playground-voice";
 
 type Citation = { title: string };
 
@@ -48,6 +49,7 @@ export function EmployeeChat({
   const [conversationId, setConversationId] = useState<string>();
   const [sessionToken, setSessionToken] = useState<string>();
   const [text, setText] = useState("");
+  const [dictatedDraft, setDictatedDraft] = useState(false);
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
   const [pendingAction, setPendingAction] = useState<ReplyAction>();
@@ -164,12 +166,17 @@ export function EmployeeChat({
     if (!content || pending || sessionState !== "ready") return;
 
     if (pendingAction && /^confirm$/i.test(content)) {
+      if (dictatedDraft) {
+        setError("Use the Confirm button to approve this action.");
+        return;
+      }
       setText("");
       await confirm(pendingAction);
       return;
     }
 
     setText("");
+    setDictatedDraft(false);
     setError(undefined);
     setPending(true);
     setMessages((current) => [
@@ -312,7 +319,10 @@ export function EmployeeChat({
           id={`chat-message-${mode}`}
           className="chat-input"
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            if (!event.target.value.trim()) setDictatedDraft(false);
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
@@ -336,6 +346,17 @@ export function EmployeeChat({
           {pending ? "…" : "Send"}
         </button>
       </form>
+
+      {mode === "internal" && (
+        <PlaygroundVoice
+          disabled={disabled}
+          reply={messages.findLast((message) => message.role === "assistant")?.text}
+          onTranscript={(transcript) => {
+            setDictatedDraft(true);
+            setText((draft) => [draft.trimEnd(), transcript].filter(Boolean).join(" ").slice(0, 4000));
+          }}
+        />
+      )}
 
       <p className="chat-foot">
         AI assistant. Never share passwords, card numbers or government ids.
