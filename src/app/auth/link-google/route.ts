@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { resolveAuthOrigin } from "@/lib/auth/origin";
 import { getSessionContext } from "@/lib/auth/session";
 import { getSupabaseEnvStatus } from "@/lib/env";
 import { logger } from "@/lib/logging/logger";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
  * setting for this call.
  */
 export async function GET(request: NextRequest) {
-  const { origin } = new URL(request.url);
+  const origin = resolveAuthOrigin(request.url);
 
   if (!getSupabaseEnvStatus().configured) {
     return NextResponse.redirect(new URL("/setup", origin));

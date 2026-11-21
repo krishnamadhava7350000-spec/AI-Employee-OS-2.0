@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { callbackErrorCode } from "@/lib/auth/errors";
+import { resolveAuthOrigin } from "@/lib/auth/origin";
 import { listMemberships } from "@/lib/data/orgs";
 import { getSupabaseEnvStatus } from "@/lib/env";
 import { logger } from "@/lib/logging/logger";
@@ -38,7 +39,8 @@ async function landingPath(
 }
 
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
+  const origin = resolveAuthOrigin(request.url);
   const code = searchParams.get("code");
   const next = safeInternalPath(searchParams.get("next"), "/dashboard");
   const oauthError = searchParams.get("error");
