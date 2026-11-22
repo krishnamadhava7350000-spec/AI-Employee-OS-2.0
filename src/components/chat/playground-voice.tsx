@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 type Recognition = {
   continuous: boolean;
@@ -20,10 +20,14 @@ type RecognitionConstructor = new () => Recognition;
 export function PlaygroundVoice({
   disabled,
   reply,
+  playbackLabel,
+  sendButton,
   onTranscript,
 }: {
   disabled: boolean;
   reply?: string;
+  playbackLabel: string;
+  sendButton: ReactNode;
   onTranscript: (text: string) => void;
 }) {
   const [recognitionType, setRecognitionType] = useState<RecognitionConstructor>();
@@ -150,26 +154,41 @@ export function PlaygroundVoice({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-xs text-muted">
+    <div className="space-y-2 text-xs text-muted">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+      {canPlay && (reply || playing) && (
+        <button type="button" className="btn btn-ghost btn-sm mr-auto" disabled={listening} onClick={togglePlayback}>
+          {playing ? "Stop playback" : playbackLabel}
+        </button>
+      )}
       {recognitionType && (listening ? (
         <>
+          {!stopping && (
+            <span aria-hidden="true" className="flex h-5 items-center gap-0.5 text-accent">
+              {[6, 13, 9, 17, 8].map((height, index) => (
+                <span key={height} className="w-0.5 rounded-full bg-current motion-safe:animate-pulse" style={{ height, animationDelay: `${index * 120}ms` }} />
+              ))}
+            </span>
+          )}
+          <button type="button" className="btn btn-ghost btn-sm" aria-label="Cancel dictation" title="Cancel dictation" onClick={cancelRecognition}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
           <button type="button" className="btn btn-ghost btn-sm" disabled={stopping} onClick={stopRecognition}>
             Stop dictation
           </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={cancelRecognition}>
-            Cancel dictation
-          </button>
         </>
       ) : (
-        <button type="button" className="btn btn-ghost btn-sm" disabled={disabled} onClick={startRecognition}>
-          Dictate
+        <button type="button" className="btn btn-ghost btn-sm" aria-label="Dictate" title="Dictate" disabled={disabled} onClick={startRecognition}>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <rect x="9" y="3" width="6" height="12" rx="3" />
+            <path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6" />
+          </svg>
         </button>
       ))}
-      {canPlay && (reply || playing) && (
-        <button type="button" className="btn btn-ghost btn-sm" disabled={listening} onClick={togglePlayback}>
-          {playing ? "Stop playback" : "Read latest reply"}
-        </button>
-      )}
+      {sendButton}
+      </div>
       <p>{recognitionType ? "Dictation may send audio to your browser’s speech service." : "Dictation is unavailable in this browser."}</p>
       <p role="status">{status}</p>
     </div>

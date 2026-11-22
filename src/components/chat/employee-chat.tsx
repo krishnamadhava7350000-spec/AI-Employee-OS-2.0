@@ -227,6 +227,22 @@ export function EmployeeChat({
   };
 
   const disabled = pending || sessionState !== "ready";
+  const latestReply = messages.findLast((message) => message.role === "assistant")?.text;
+  const sendButton = (
+    <button
+      type="submit"
+      className="btn btn-primary btn-sm"
+      disabled={disabled || !text.trim()}
+      aria-label="Send message"
+      title="Send message"
+    >
+      {pending ? "…" : mode === "internal" ? (
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M12 19V5m-6 6 6-6 6 6" />
+        </svg>
+      ) : "Send"}
+    </button>
+  );
 
   return (
     <section
@@ -311,7 +327,7 @@ export function EmployeeChat({
         </p>
       )}
 
-      <form ref={formRef} className="chat-form" onSubmit={send}>
+      <form ref={formRef} className={mode === "internal" ? "chat-form flex-col !items-stretch" : "chat-form"} onSubmit={send}>
         <label className="sr-only" htmlFor={`chat-message-${mode}`}>
           Message {employeeName}
         </label>
@@ -338,25 +354,19 @@ export function EmployeeChat({
           maxLength={mode === "public" ? 2000 : 4000}
           disabled={disabled}
         />
-        <button
-          type="submit"
-          className="btn btn-primary btn-sm"
-          disabled={disabled || !text.trim()}
-        >
-          {pending ? "…" : "Send"}
-        </button>
+        {mode === "internal" ? (
+          <PlaygroundVoice
+            disabled={disabled}
+            reply={latestReply ?? greeting}
+            playbackLabel={latestReply ? "Read latest reply" : "Read greeting"}
+            sendButton={sendButton}
+            onTranscript={(transcript) => {
+              setDictatedDraft(true);
+              setText((draft) => [draft.trimEnd(), transcript].filter(Boolean).join(" ").slice(0, 4000));
+            }}
+          />
+        ) : sendButton}
       </form>
-
-      {mode === "internal" && (
-        <PlaygroundVoice
-          disabled={disabled}
-          reply={messages.findLast((message) => message.role === "assistant")?.text}
-          onTranscript={(transcript) => {
-            setDictatedDraft(true);
-            setText((draft) => [draft.trimEnd(), transcript].filter(Boolean).join(" ").slice(0, 4000));
-          }}
-        />
-      )}
 
       <p className="chat-foot">
         AI assistant. Never share passwords, card numbers or government ids.
