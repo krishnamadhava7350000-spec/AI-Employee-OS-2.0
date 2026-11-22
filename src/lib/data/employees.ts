@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "@/lib/errors";
 import {
   canTransitionEmployee,
+  employeeIdSchema,
   type EmployeeFormInput,
   type EmployeeStatus,
   type KnowledgeAccess,
@@ -120,6 +121,8 @@ export async function getEmployeeByPublicId(
   supabase: SupabaseClient,
   publicId: string,
 ): Promise<EmployeeRecord | null> {
+  if (!employeeIdSchema.safeParse(publicId).success) return null;
+
   const { data, error } = await supabase
     .from("ai_employees")
     .select(EMPLOYEE_COLUMNS)
