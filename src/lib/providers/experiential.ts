@@ -22,7 +22,10 @@ const GATEWAY_CHAT_MODELS = new Set([
   "claude-haiku-5.5",
   "clef",
   "deepseek-v4.1-flash",
+  "deepseek-v4.1-flash-1017",
+  "deepseek-v4-flash",
   "gpt-6-luna",
+  "qwen3.8-27b",
 ]);
 const SUPPORTED_DIMENSIONS = 1536;
 

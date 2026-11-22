@@ -103,7 +103,15 @@ describe("Experiential Labs adapter", () => {
     dimensions: 1536,
   };
 
-  it.each(["claude-haiku-5.5", "clef", "deepseek-v4.1-flash", "gpt-6-luna"])("routes %s and maps tool calls and usage", async (model) => {
+  it.each([
+    "claude-haiku-5.5",
+    "clef",
+    "deepseek-v4.1-flash",
+    "deepseek-v4.1-flash-1017",
+    "deepseek-v4-flash",
+    "gpt-6-luna",
+    "qwen3.8-27b",
+  ])("routes %s and maps tool calls and usage", async (model) => {
     const fetchMock = vi.fn(async () =>
       new Response(
         JSON.stringify({
