@@ -103,11 +103,11 @@ describe("Experiential Labs adapter", () => {
     dimensions: 1536,
   };
 
-  it("maps OpenAI-compatible tool calls and usage", async () => {
+  it.each(["clef", "deepseek-v4.1-flash", "gpt-6-luna"])("routes %s and maps tool calls and usage", async (model) => {
     const fetchMock = vi.fn(async () =>
       new Response(
         JSON.stringify({
-          model: "deepseek-v4.1-flash",
+          model,
           choices: [
             {
               finish_reason: "tool_calls",
@@ -135,6 +135,7 @@ describe("Experiential Labs adapter", () => {
 
     const provider = createExperientialProvider({
       ...config,
+      model,
       baseUrl: "https://alternate.example/v1",
     });
     const result = await provider.generateChat!({
@@ -153,7 +154,7 @@ describe("Experiential Labs adapter", () => {
       "https://api.experientiallabs.ai/v1/chat/completions",
       expect.objectContaining({
         method: "POST",
-        body: expect.stringContaining('"model":"deepseek-v4.1-flash"'),
+        body: expect.stringContaining(JSON.stringify({ model }).slice(1, -1)),
         headers: expect.objectContaining({
           authorization: `Bearer ${config.apiKey}`,
         }),

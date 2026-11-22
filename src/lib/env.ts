@@ -75,7 +75,7 @@ const serverEnvSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: optionalSecret,
   EXPLABS_API_KEY: optionalSecret,
   EXPLABS_BASE_URL: optionalHttpUrl,
-  EXPLABS_MODEL: z.string().trim().min(1).default("deepseek-v4.1-flash"),
+  EXPLABS_MODEL: z.string().trim().min(1).default("clef"),
   EXPLABS_EMBEDDING_MODEL: z
     .string()
     .trim()
