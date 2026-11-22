@@ -79,10 +79,21 @@ export function createLocalProvider(): AiProvider {
         };
       }
 
+      const lastAssistant = input.messages.findLast((message) => message.role === "assistant");
+      let reply =
+        "This workspace is running in local demo mode, so no external model was called. " +
+        "The governed handoff flow still works: ask to speak to a person and I will request your confirmation before recording it.";
+      if (/^\s*(hi|hello|hey)[.!?\s]*$/i.test(text)) {
+        reply = "Hi! How can I help you today?";
+      } else if (
+        /\bhow are you\b/i.test(lastAssistant?.content ?? "") &&
+        /^\s*(?:(?:i'm|i’m|i am)\s+)?(?:fine|good|well|okay|doing well)(?:[, ]+thank(?:s| you))?[.!\s]*$/i.test(text)
+      ) {
+        reply = "Glad to hear it. What can I help you with next?";
+      }
+
       return {
-        text:
-          "This workspace is running in local demo mode, so no external model was called. " +
-          "The governed handoff flow still works: ask to speak to a person and I will request your confirmation before recording it.",
+        text: reply,
         toolCalls: [],
         finishReason: "stop",
         providerId: "local-demo",

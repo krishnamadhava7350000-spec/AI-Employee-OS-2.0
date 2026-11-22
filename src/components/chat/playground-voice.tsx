@@ -23,6 +23,7 @@ export type PlaybackControl = { toggle: (id: string, text: string) => void };
 export function PlaygroundVoice({
   disabled,
   greeting,
+  hasConversation,
   reply,
   replyId,
   playbackControl,
@@ -34,6 +35,7 @@ export function PlaygroundVoice({
 }: {
   disabled: boolean;
   greeting: string;
+  hasConversation: boolean;
   reply?: string;
   replyId?: string;
   playbackControl: Ref<PlaybackControl>;
@@ -57,6 +59,7 @@ export function PlaygroundVoice({
   const recognition = useRef<Recognition | null>(null);
   const playback = useRef<SpeechSynthesisUtterance | null>(null);
   const lastReplyId = useRef(replyId);
+  const greetedInVoice = useRef(false);
   const submitVoiceTurn = useRef(onVoiceTurn);
   const listenForTurn = useRef<() => void>(() => {});
 
@@ -233,8 +236,12 @@ export function PlaygroundVoice({
       setStatus("Voice session ended.");
     } else {
       setVoiceSession(true);
-      if (greeting.trim()) playReply("greeting", greeting, true);
-      else startRecognition(true);
+      if (!hasConversation && !greetedInVoice.current && greeting.trim()) {
+        greetedInVoice.current = true;
+        playReply("greeting", greeting, true);
+      } else {
+        startRecognition(true);
+      }
     }
   }
 

@@ -180,13 +180,21 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   const history = await listRecentMessages(service, conversation.id, 18);
   const provider = input.provider ?? getAiProvider();
   const tools = listToolsForEmployee(employee.allowedTools, channel);
+  const conversationMessages = buildConversationMessages(history);
+  // The playground displays the greeting before the first stored message.
+  if (channel === "internal" && history.length === 1 && employee.greeting.trim()) {
+    conversationMessages.unshift({
+      role: "assistant",
+      content: employee.greeting.slice(0, 2400),
+    });
+  }
 
   const messages: ChatMessage[] = [
     {
       role: "system",
       content: buildSystemPrompt({ employee, organizationName, knowledge }),
     },
-    ...buildConversationMessages(history),
+    ...conversationMessages,
   ];
 
   let completion: ChatCompletionResult;

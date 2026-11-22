@@ -404,6 +404,7 @@ export function EmployeeChat({
           <PlaygroundVoice
             disabled={disabled}
             greeting={greeting}
+            hasConversation={Boolean(conversationId || messages.length)}
             reply={latestReply?.text ?? greeting}
             replyId={latestReply?.id}
             playbackControl={playbackControl}

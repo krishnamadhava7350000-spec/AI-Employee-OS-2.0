@@ -18,6 +18,18 @@ function cosine(left: number[], right: number[]): number {
 }
 
 describe("local provider", () => {
+  it("responds to a short answer in the context of a preceding greeting", async () => {
+    const reply = await createLocalProvider().generateChat!({
+      messages: [
+        { role: "assistant", content: "Hi, how are you?" },
+        { role: "user", content: "Fine, thanks." },
+      ],
+      requestId: "test",
+    });
+    expect(reply.text).toBe("Glad to hear it. What can I help you with next?");
+    expect(reply.toolCalls).toEqual([]);
+  });
+
   it("produces normalized deterministic vectors", () => {
     const first = localEmbedding("refund policy thirty days");
     const second = localEmbedding("refund policy thirty days");

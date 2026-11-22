@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { confirmBrainAction, runBrain } from "@/lib/brain";
 import type { ConversationRecord } from "@/lib/brain/repository";
@@ -85,6 +85,38 @@ function setup() {
 }
 
 describe("Brain lifecycle", () => {
+  it("includes the visible playground greeting on the first turn and uses saved history thereafter", async () => {
+    const { fake, service } = setup();
+    const { provider } = fakeProvider("What can I help you with next?");
+    const generateChat = vi.fn(provider.generateChat!);
+    const input = {
+      service,
+      employee: { ...employee, greeting: "Hi, how are you?" },
+      organizationName: "Acme",
+      conversation: { ...conversation, channel: "internal" as const },
+      channel: "internal" as const,
+      actor: { type: "user" as const, id: "owner-1" },
+      provider: { ...provider, generateChat },
+    };
+
+    await runBrain({ ...input, userText: "Fine, thanks." });
+    expect(generateChat.mock.calls[0]?.[0].messages.slice(1)).toEqual([
+      { role: "assistant", content: "Hi, how are you?" },
+      { role: "user", content: "Fine, thanks." },
+    ]);
+    expect(fake.table("messages")).toHaveLength(2);
+
+    fake.table("messages").forEach((row, index) => {
+      row.created_at = new Date(index).toISOString();
+    });
+    await runBrain({ ...input, userText: "I have a question." });
+    expect(generateChat.mock.calls[1]?.[0].messages.slice(1)).toEqual([
+      { role: "user", content: "Fine, thanks." },
+      { role: "assistant", content: "What can I help you with next?" },
+      { role: "user", content: "I have a question." },
+    ]);
+  });
+
   it("blocks prompt injection before the provider is called", async () => {
     const { fake, service } = setup();
     const { provider, calls } = fakeProvider("Should never be used");
