@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 type Recognition = {
   continuous: boolean;
+  lang: string;
   start(): void;
   stop(): void;
   abort(): void;
@@ -22,15 +23,19 @@ export function PlaygroundVoice({
   reply,
   playbackLabel,
   sendButton,
+  onCaptureChange,
   onTranscript,
 }: {
   disabled: boolean;
   reply?: string;
   playbackLabel: string;
   sendButton: ReactNode;
+  onCaptureChange: (active: boolean) => void;
   onTranscript: (text: string) => void;
 }) {
   const [recognitionType, setRecognitionType] = useState<RecognitionConstructor>();
+  const [languages, setLanguages] = useState<string[]>([]);
+  const [language, setLanguage] = useState("");
   const [canPlay, setCanPlay] = useState(false);
   const [listening, setListening] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -46,6 +51,7 @@ export function PlaygroundVoice({
     };
     const constructor = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
     setRecognitionType(() => constructor);
+    setLanguages([...new Set([...navigator.languages, "en-IN", "en-US", "hi-IN", "te-IN"])]);
     setCanPlay(Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance));
 
     return () => {
@@ -70,6 +76,7 @@ export function PlaygroundVoice({
 
     const capture = new recognitionType();
     capture.continuous = true;
+    if (language) capture.lang = language;
     let hasTranscript = false;
     recognition.current = capture;
     capture.onresult = ({ resultIndex, results }) => {
@@ -96,6 +103,7 @@ export function PlaygroundVoice({
       recognition.current = null;
       setListening(false);
       setStopping(false);
+      onCaptureChange(false);
       setStatus((current) => {
         if (current !== "Listening…" && current !== "Finishing dictation…") return current;
         return hasTranscript ? "Review your transcript before sending." : "Dictation ended.";
@@ -104,6 +112,7 @@ export function PlaygroundVoice({
     try {
       capture.start();
       setListening(true);
+      onCaptureChange(true);
       setStatus("Listening…");
     } catch {
       recognition.current = null;
@@ -126,6 +135,7 @@ export function PlaygroundVoice({
     active.abort();
     setListening(false);
     setStopping(false);
+    onCaptureChange(false);
     setStatus("Dictation cancelled.");
   }
 
@@ -190,6 +200,24 @@ export function PlaygroundVoice({
       {sendButton}
       </div>
       <p>{recognitionType ? "Dictation may send audio to your browser’s speech service." : "Dictation is unavailable in this browser."}</p>
+      {recognitionType && (
+        <label className="inline-flex items-center gap-2">
+          Dictation language
+          <select
+            className="rounded border border-line bg-raised px-2 py-1 text-ink"
+            value={language}
+            disabled={listening}
+            onChange={(event) => setLanguage(event.target.value)}
+          >
+            <option value="">Browser default</option>
+            {languages.map((code) => (
+              <option key={code} value={code}>
+                {new Intl.DisplayNames(["en"], { type: "language" }).of(code)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <p role="status">{status}</p>
     </div>
   );

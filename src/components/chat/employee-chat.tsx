@@ -50,6 +50,7 @@ export function EmployeeChat({
   const [sessionToken, setSessionToken] = useState<string>();
   const [text, setText] = useState("");
   const [dictatedDraft, setDictatedDraft] = useState(false);
+  const [dictationActive, setDictationActive] = useState(false);
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
   const [pendingAction, setPendingAction] = useState<ReplyAction>();
@@ -163,7 +164,7 @@ export function EmployeeChat({
     event.preventDefault();
     const content = text.trim();
 
-    if (!content || pending || sessionState !== "ready") return;
+    if (!content || pending || dictationActive || sessionState !== "ready") return;
 
     if (pendingAction && /^confirm$/i.test(content)) {
       if (dictatedDraft) {
@@ -232,7 +233,7 @@ export function EmployeeChat({
     <button
       type="submit"
       className="btn btn-primary btn-sm"
-      disabled={disabled || !text.trim()}
+      disabled={disabled || dictationActive || !text.trim()}
       aria-label="Send message"
       title="Send message"
     >
@@ -360,6 +361,7 @@ export function EmployeeChat({
             reply={latestReply ?? greeting}
             playbackLabel={latestReply ? "Read latest reply" : "Read greeting"}
             sendButton={sendButton}
+            onCaptureChange={setDictationActive}
             onTranscript={(transcript) => {
               setDictatedDraft(true);
               setText((draft) => [draft.trimEnd(), transcript].filter(Boolean).join(" ").slice(0, 4000));
