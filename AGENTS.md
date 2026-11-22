@@ -26,3 +26,18 @@ These apply to every change in this repository.
   exists. Do not claim a phase, integration or check is complete when it is not.
 - Analytics and billing stay out until Phase 12 is started on purpose, after
   usage and action data are trustworthy.
+
+## Optional Jev decision review
+
+- Keep the coding agent's chat model. For an optional decision review, ask the
+  user before each potentially charged live request. With approval, run
+  `node scripts/jev.ts < request.json` on Node 24 with
+  `EXPERIENTIAL_API_KEY` supplied locally.
+- Send a concise diff and test summary in `state`, plus independent
+  `questions` keyed by ID. Each question has `type` and `instructions`.
+  Choice criteria map options to descriptions, noul criteria optionally
+  describe `true` and `false`, and score criteria list levels in order.
+  Budget approximately 32,000 input tokens across state and questions.
+- Report the decisions by question ID and any usage returned. Treat confidence
+  and probabilities as signals for review. Keep decisions, merges, and
+  execution subject to the normal human approval workflow.
