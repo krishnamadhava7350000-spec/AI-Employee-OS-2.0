@@ -20,7 +20,7 @@ human handoffs it produces.
 | 4 | Central Brain, tools, confirmations, audit trail | **Implemented** |
 | 5 | Public web employee and embeddable widget | **Implemented** |
 | 6 | Injection screening, output guards, rate limits, origin checks | **Implemented (deterministic gates)** |
-| 7 | Real-time browser voice | Not implemented |
+| 7 | Browser voice | Private playground dictation, sending, and reply playback verified in Chrome. Continuous voice conversation and live public-widget QA are pending. |
 | 8 | Phone channel | Not implemented |
 | 9 | WhatsApp channel | Not implemented |
 | 10 | External business tools and integrations | Not implemented beyond internal handoff |
@@ -298,7 +298,7 @@ remain unverified on a live deployment.
 
 - **Remaining live checks:** the public surfaces have not run against a deployed URL or a real
   third-party host page. [`/setup`](src/app/setup/page.tsx) is the intended path.
-- No voice, phone or WhatsApp channels; no external tool integrations beyond internal handoff.
+- Browser voice is turn-based and available in the private employee playground. Phone and WhatsApp channels are pending. External tool integrations are limited to internal handoff.
 - No leads, campaigns, analytics dashboards or billing.
 - No file/object storage: uploads are converted to text and discarded.
 - Member invitations, role changes and organization deletion are not implemented.
@@ -354,6 +354,6 @@ the whole codebase into `handover/` (git-ignored). Runtime secrets are never par
 
 1. Apply the migrations and exercise a live sign-in, ingestion and public chat with real
    credentials.
-2. Add the remaining channels (voice, phone, WhatsApp) behind the same Brain and action lifecycle.
+2. Continue Phase 7 with continuous voice in the private playground and live public-widget QA. Add phone and WhatsApp in their respective phases behind the same Brain and action lifecycle.
 3. Add external tools one at a time, each with a verified effect and an idempotency key.
 4. Add analytics and billing only after usage and action data are trustworthy.
