@@ -18,7 +18,12 @@ export type ExperientialConfig = {
 };
 
 const DEFAULT_BASE_URL = "https://api.experientiallabs.ai/v1";
-const GATEWAY_CHAT_MODELS = new Set(["clef", "deepseek-v4.1-flash", "gpt-6-luna"]);
+const GATEWAY_CHAT_MODELS = new Set([
+  "claude-haiku-5.5",
+  "clef",
+  "deepseek-v4.1-flash",
+  "gpt-6-luna",
+]);
 const SUPPORTED_DIMENSIONS = 1536;
 
 function resolveBaseUrl(config: ExperientialConfig): string {
