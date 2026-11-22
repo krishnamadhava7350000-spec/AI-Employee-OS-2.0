@@ -447,6 +447,95 @@
     border-radius: 0;
   }
 
+  .playground-chat {
+    --voice-glow: #7fe6f5;
+    max-height: none;
+    border-color: #2f4654;
+    background: #0c141c;
+    box-shadow: 0 22px 65px #0006;
+  }
+
+  .playground-chat .chat-head {
+    background: #121e29;
+  }
+
+  .playground-chat .chat-log {
+    min-height: 210px;
+    max-height: 42vh;
+    background: radial-gradient(ellipse at 15% 0%, #19333d, transparent 65%), #0d151e;
+  }
+
+  .playground-reply {
+    max-width: 84%;
+    min-width: 0;
+  }
+
+  .playground-reply .chat-bubble {
+    max-width: none;
+    overflow-wrap: anywhere;
+    background: #13222c;
+  }
+
+  .playground-speaker {
+    display: inline-grid;
+    min-width: 34px;
+    min-height: 34px;
+    margin-top: 4px;
+    place-items: center;
+    border-radius: 8px;
+    color: var(--voice-glow);
+  }
+
+  .playground-speaker:hover:not(:disabled),
+  .playground-speaker:focus-visible {
+    background: #233d49;
+  }
+
+  .playground-speaker:disabled {
+    opacity: 0.45;
+  }
+
+  .playground-voice-console {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(12px, 3vw, 28px);
+    padding: 14px;
+    border: 1px solid #32505d;
+    border-radius: 18px;
+    background: linear-gradient(125deg, #142b36, #111824 75%);
+  }
+
+  .playground-voice-stage {
+    position: relative;
+    display: grid;
+    width: clamp(54px, 14vw, 112px);
+    aspect-ratio: 1;
+    place-items: center;
+    perspective: 160px;
+  }
+
+  .playground-voice-orb {
+    width: 65%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 31% 25%, #effcff, #7fe6f5 18%, #387f9e 51%, #111c3a 80%);
+    box-shadow: inset -4px -8px 12px #04071d99, 0 0 22px #64d4f174;
+  }
+
+  .playground-voice-orbit {
+    position: absolute;
+    inset: 8%;
+    transform: rotateZ(-30deg) rotateX(64deg);
+    border: 2px solid #b9f6ffbd;
+    border-radius: 50%;
+    box-shadow: 0 0 12px #65d9ff88;
+  }
+
+  .playground-voice-console[data-active="true"] .playground-voice-orb {
+    box-shadow: inset -4px -8px 12px #04071d99, 0 0 35px #65d9ffb8;
+  }
+
   .chat-head {
     display: flex;
     align-items: flex-start;

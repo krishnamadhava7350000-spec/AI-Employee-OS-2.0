@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { PlaygroundVoice } from "./playground-voice";
+import { PlaygroundVoice, type PlaybackControl } from "./playground-voice";
 
 type Citation = { title: string };
 
@@ -56,6 +56,8 @@ export function EmployeeChat({
   const [pendingAction, setPendingAction] = useState<ReplyAction>();
   const formRef = useRef<HTMLFormElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
+  const playbackControl = useRef<PlaybackControl>(null);
+  const [playingMessageId, setPlayingMessageId] = useState<string | null>(null);
 
   useEffect(() => {
     if (mode !== "public" || !publicId) return;
@@ -238,6 +240,27 @@ export function EmployeeChat({
 
   const disabled = pending || sessionState !== "ready";
   const latestReply = messages.findLast((message) => message.role === "assistant");
+  const speakerButton = (id: string, content: string, label: string) => {
+    if (mode !== "internal" || !content.trim()) return null;
+    const playing = playingMessageId === id;
+    const action = playing ? "Stop playback" : label;
+    return (
+      <button
+        type="button"
+        className="playground-speaker"
+        aria-label={action}
+        title={action}
+        disabled={dictationActive}
+        onClick={() => playbackControl.current?.toggle(id, content)}
+      >
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          {playing ? <rect x="7" y="7" width="10" height="10" rx="1" /> : (
+            <path d="M3 9h4l5-4v14l-5-4H3zm12-1a5 5 0 0 1 0 8m3-11a9 9 0 0 1 0 14" />
+          )}
+        </svg>
+      </button>
+    );
+  };
   const sendButton = (
     <button
       type="submit"
@@ -256,7 +279,7 @@ export function EmployeeChat({
 
   return (
     <section
-      className={compact ? "chat-shell chat-shell-compact" : "chat-shell"}
+      className={mode === "internal" ? "chat-shell playground-chat" : compact ? "chat-shell chat-shell-compact" : "chat-shell"}
       aria-label={`Chat with ${employeeName}`}
     >
       <header className="chat-head">
@@ -288,11 +311,14 @@ export function EmployeeChat({
 
       <div className="chat-log" ref={logRef} aria-live="polite">
         <div className="chat-row assistant">
-          <div className="chat-bubble">{greeting}</div>
+          {mode === "internal" ? <div className="playground-reply">
+            <div className="chat-bubble">{greeting}</div>
+            {speakerButton("greeting", greeting, "Read greeting aloud")}
+          </div> : <div className="chat-bubble">{greeting}</div>}
         </div>
 
-        {messages.map((message) => (
-          <div key={message.id} className={`chat-row ${message.role}`}>
+        {messages.map((message) => {
+          const bubble = (
             <div className="chat-bubble">
               <p className="whitespace-pre-wrap">{message.text}</p>
               {message.citations && message.citations.length > 0 && (
@@ -302,8 +328,18 @@ export function EmployeeChat({
                 </p>
               )}
             </div>
-          </div>
-        ))}
+          );
+          return (
+            <div key={message.id} className={`chat-row ${message.role}`}>
+              {mode === "internal" && message.role === "assistant" ? (
+                <div className="playground-reply">
+                  {bubble}
+                  {speakerButton(message.id, message.text, "Read reply aloud")}
+                </div>
+              ) : bubble}
+            </div>
+          );
+        })}
 
         {pending && (
           <div className="chat-row assistant">
@@ -370,7 +406,8 @@ export function EmployeeChat({
             greeting={greeting}
             reply={latestReply?.text ?? greeting}
             replyId={latestReply?.id}
-            playbackLabel={latestReply ? "Read latest reply" : "Read greeting"}
+            playbackControl={playbackControl}
+            onPlaybackChange={setPlayingMessageId}
             sendButton={sendButton}
             onCaptureChange={setDictationActive}
             onVoiceTurn={(transcript) => {

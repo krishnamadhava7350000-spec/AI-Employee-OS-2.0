@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 
 type Recognition = {
   continuous: boolean;
@@ -18,13 +18,15 @@ type Recognition = {
 };
 
 type RecognitionConstructor = new () => Recognition;
+export type PlaybackControl = { toggle: (id: string, text: string) => void };
 
 export function PlaygroundVoice({
   disabled,
   greeting,
   reply,
   replyId,
-  playbackLabel,
+  playbackControl,
+  onPlaybackChange,
   sendButton,
   onCaptureChange,
   onTranscript,
@@ -34,7 +36,8 @@ export function PlaygroundVoice({
   greeting: string;
   reply?: string;
   replyId?: string;
-  playbackLabel: string;
+  playbackControl: Ref<PlaybackControl>;
+  onPlaybackChange: (id: string | null) => void;
   sendButton: ReactNode;
   onCaptureChange: (active: boolean) => void;
   onTranscript: (text: string) => void;
@@ -46,7 +49,8 @@ export function PlaygroundVoice({
   const [canPlay, setCanPlay] = useState(false);
   const [listening, setListening] = useState(false);
   const [stopping, setStopping] = useState(false);
-  const [playing, setPlaying] = useState(false);
+  const [playingId, setPlayingId] = useState<string | null>(null);
+  const playing = playingId !== null;
   const [voiceSession, setVoiceSession] = useState(false);
   const [liveTranscript, setLiveTranscript] = useState("");
   const [status, setStatus] = useState("");
@@ -179,10 +183,11 @@ export function PlaygroundVoice({
     if (!playback.current) return;
     playback.current = null;
     window.speechSynthesis.cancel();
-    setPlaying(false);
-  }, []);
+    setPlayingId(null);
+    onPlaybackChange(null);
+  }, [onPlaybackChange]);
 
-  const playReply = useCallback((text: string, resumeListening = false) => {
+  const playReply = useCallback((id: string, text: string, resumeListening = false) => {
     if (!text.trim() || recognition.current) return;
     stopPlayback();
     const utterance = new SpeechSynthesisUtterance(text);
@@ -190,27 +195,35 @@ export function PlaygroundVoice({
     const finish = (event: Event) => {
       if (playback.current !== utterance) return;
       playback.current = null;
-      setPlaying(false);
+      setPlayingId(null);
+      onPlaybackChange(null);
       if (event.type === "error") setStatus("Playback is unavailable. You can still read the reply.");
       else if (resumeListening) listenForTurn.current();
     };
     utterance.onend = finish;
     utterance.onerror = finish;
     setStatus("");
-    setPlaying(true);
+    setPlayingId(id);
+    onPlaybackChange(id);
     window.speechSynthesis.speak(utterance);
-  }, [stopPlayback]);
+  }, [onPlaybackChange, stopPlayback]);
 
   useEffect(() => {
     if (lastReplyId.current === replyId) return;
     lastReplyId.current = replyId;
-    if (voiceSession && canPlay && replyId && reply) playReply(reply, true);
+    if (voiceSession && canPlay && replyId && reply) playReply(replyId, reply, true);
   }, [canPlay, playReply, reply, replyId, voiceSession]);
 
-  function togglePlayback() {
-    if (playback.current) stopPlayback();
-    else if (reply) playReply(reply);
-  }
+  useImperativeHandle(playbackControl, () => ({
+    toggle(id, text) {
+      if (!canPlay) {
+        setStatus("Audio playback is unavailable in this browser.");
+        return;
+      }
+      if (playingId === id) stopPlayback();
+      else playReply(id, text);
+    },
+  }), [canPlay, playReply, playingId, stopPlayback]);
 
   function toggleVoiceSession() {
     if (voiceSession) {
@@ -220,7 +233,7 @@ export function PlaygroundVoice({
       setStatus("Voice session ended.");
     } else {
       setVoiceSession(true);
-      if (greeting.trim()) playReply(greeting, true);
+      if (greeting.trim()) playReply("greeting", greeting, true);
       else startRecognition(true);
     }
   }
@@ -228,7 +241,13 @@ export function PlaygroundVoice({
   return (
     <div className="space-y-2 text-xs text-muted">
       {recognitionType && canPlay && (
-        <section aria-label="Voice conversation" className="rounded-xl border border-line bg-raised p-3">
+        <section aria-label="Voice conversation" className="playground-voice-console" data-active={voiceSession}>
+          <div className="playground-voice-stage" aria-hidden="true">
+            <span className="playground-voice-orb" />
+            <span className="playground-voice-orbit" />
+          </div>
+          <div className="min-w-0">
+          <h3 className="mb-2 text-sm font-semibold text-ink">Voice conversation</h3>
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
@@ -252,14 +271,10 @@ export function PlaygroundVoice({
           {voiceSession && liveTranscript && (
             <p className="mt-2 break-words text-sm text-ink">You’re saying: {liveTranscript}</p>
           )}
+          </div>
         </section>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2">
-      {canPlay && (reply || playing) && (
-        <button type="button" className="btn btn-ghost btn-sm mr-auto" disabled={listening} onClick={togglePlayback}>
-          {playing ? "Stop playback" : playbackLabel}
-        </button>
-      )}
       {recognitionType && (listening ? (
         <>
           {!stopping && (
