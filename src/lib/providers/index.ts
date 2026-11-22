@@ -57,7 +57,7 @@ function readSettings() {
     apiKey,
     allowDemo,
     baseUrl: process.env.EXPLABS_BASE_URL?.trim() || undefined,
-    model: process.env.EXPLABS_MODEL?.trim() || "qwen3.8-27b",
+    model: process.env.EXPLABS_MODEL?.trim() || "deepseek-v4.1-flash",
     embeddingModel:
       process.env.EXPLABS_EMBEDDING_MODEL?.trim() || "text-embedding-3-small",
     dimensions: Number(process.env.EMBEDDING_DIMENSIONS || 1536),

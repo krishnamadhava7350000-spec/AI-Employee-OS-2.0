@@ -98,7 +98,7 @@ describe("Experiential Labs adapter", () => {
   const config = {
     apiKey: "xpl_test_key_1234567890",
     baseUrl: "https://api.experientiallabs.ai/v1",
-    model: "qwen3.8-27b",
+    model: "deepseek-v4.1-flash",
     embeddingModel: "text-embedding-3-small",
     dimensions: 1536,
   };
@@ -107,7 +107,7 @@ describe("Experiential Labs adapter", () => {
     const fetchMock = vi.fn(async () =>
       new Response(
         JSON.stringify({
-          model: "qwen3.8-27b",
+          model: "deepseek-v4.1-flash",
           choices: [
             {
               finish_reason: "tool_calls",
@@ -133,7 +133,10 @@ describe("Experiential Labs adapter", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const provider = createExperientialProvider(config);
+    const provider = createExperientialProvider({
+      ...config,
+      baseUrl: "https://alternate.example/v1",
+    });
     const result = await provider.generateChat!({
       messages: [{ role: "user", content: "A person please" }],
       requestId: "req-1",
@@ -145,10 +148,12 @@ describe("Experiential Labs adapter", () => {
     });
     expect(result.usage).toEqual({ inputTokens: 42, outputTokens: 7 });
 
+    expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock).toHaveBeenCalledWith(
       "https://api.experientiallabs.ai/v1/chat/completions",
       expect.objectContaining({
         method: "POST",
+        body: expect.stringContaining('"model":"deepseek-v4.1-flash"'),
         headers: expect.objectContaining({
           authorization: `Bearer ${config.apiKey}`,
         }),

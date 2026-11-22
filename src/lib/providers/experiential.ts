@@ -285,7 +285,10 @@ export function createExperientialProvider(config: ExperientialConfig): AiProvid
         body.tool_choice = "auto";
       }
 
-      const raw = await postJson(config, "/chat/completions", body);
+      const chatConfig = config.model === "deepseek-v4.1-flash"
+        ? { ...config, baseUrl: DEFAULT_BASE_URL }
+        : config;
+      const raw = await postJson(chatConfig, "/chat/completions", body);
       return parseChatResponse(raw, "experiential-labs", config.model);
     },
 
