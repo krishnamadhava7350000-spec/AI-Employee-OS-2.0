@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PlaygroundVoice, type PlaybackControl } from "./playground-voice";
 
 type Citation = { title: string };
@@ -312,8 +312,11 @@ export function EmployeeChat({
       <div className="chat-log" ref={logRef} aria-live="polite">
         <div className="chat-row assistant">
           {mode === "internal" ? <div className="playground-reply">
-            <div className="chat-bubble">{greeting}</div>
-            {speakerButton("greeting", greeting, "Read greeting aloud")}
+            <PlaygroundGreeting
+              greeting={greeting}
+              showImmediately={Boolean(pending || messages.length || playingMessageId)}
+              speaker={speakerButton("greeting", greeting, "Read greeting aloud")}
+            />
           </div> : <div className="chat-bubble">{greeting}</div>}
         </div>
 
@@ -433,6 +436,75 @@ export function EmployeeChat({
         Sensitive actions always ask for confirmation.
       </p>
     </section>
+  );
+}
+
+function PlaygroundGreeting({
+  greeting,
+  showImmediately,
+  speaker,
+}: {
+  greeting: string;
+  showImmediately: boolean;
+  speaker: ReactNode;
+}) {
+  const [visible, setVisible] = useState("");
+  const [typing, setTyping] = useState(false);
+  const [finished, setFinished] = useState(false);
+
+  useEffect(() => {
+    if (finished) return;
+    if (
+      showImmediately ||
+      typeof Intl.Segmenter !== "function" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setFinished(true);
+      return;
+    }
+
+    const letters = Array.from(new Intl.Segmenter().segment(greeting), ({ segment }) => segment);
+    const duration = Math.min(letters.length * 28, 1600);
+    const typingAt = performance.now() + 800;
+    const started = typingAt + 300;
+    let frame: number;
+    let previousCount = 0;
+    let typingShown = false;
+
+    const reveal = (now: number) => {
+      if (!typingShown && now >= typingAt) {
+        setTyping(true);
+        typingShown = true;
+      }
+      const progress = duration ? Math.max(0, Math.min(1, (now - started) / duration)) : 1;
+      const count = Math.floor(progress * letters.length);
+      if (count !== previousCount) {
+        setVisible(letters.slice(0, count).join(""));
+        previousCount = count;
+      }
+      if (progress < 1) frame = requestAnimationFrame(reveal);
+      else setFinished(true);
+    };
+
+    frame = requestAnimationFrame(reveal);
+    return () => cancelAnimationFrame(frame);
+  }, [finished, greeting, showImmediately]);
+
+  if (!greeting.trim()) return null;
+  const complete = finished || showImmediately;
+  return (
+    <>
+      <span className="sr-only">{greeting}</span>
+      {(typing || complete) && (
+        <div className="chat-bubble whitespace-pre-wrap" aria-hidden="true">
+          {complete ? greeting : visible || "Typing…"}
+          {!complete && visible && (
+            <span className="ml-0.5 inline-block h-[1em] w-px translate-y-[0.1em] bg-current motion-safe:animate-pulse" />
+          )}
+        </div>
+      )}
+      {complete && speaker}
+    </>
   );
 }
 
