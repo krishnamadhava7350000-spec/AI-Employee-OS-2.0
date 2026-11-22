@@ -207,6 +207,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     }
     completion = await provider.generateChat({
       messages,
+      channel,
       tools: tools.length > 0 ? tools : undefined,
       requestId,
       temperature: 0.2,

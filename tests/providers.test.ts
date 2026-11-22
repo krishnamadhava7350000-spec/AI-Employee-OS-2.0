@@ -18,6 +18,19 @@ function cosine(left: number[], right: number[]): number {
 }
 
 describe("local provider", () => {
+  it("reflects the current playground message and provides a longer interruption test reply", async () => {
+    const provider = createLocalProvider();
+    const send = (content: string) => provider.generateChat!({
+      messages: [{ role: "user", content: "Previous question" }, { role: "user", content }],
+      channel: "internal",
+      requestId: "test",
+    });
+
+    expect((await send("Tell me about the first task")).text).toBe("I heard: “Tell me about the first task”");
+    expect((await send("Second question")).text).toBe("I heard: “Second question”");
+    expect((await send("Test interruption")).text).toContain("quiet garden");
+  });
+
   it("responds to a short answer in the context of a preceding greeting", async () => {
     const reply = await createLocalProvider().generateChat!({
       messages: [

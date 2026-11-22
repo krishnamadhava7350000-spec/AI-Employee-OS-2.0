@@ -34,6 +34,7 @@ export type ChatTool = {
 
 export type ChatCompletionInput = {
   messages: ChatMessage[];
+  channel?: "web" | "internal";
   tools?: ChatTool[];
   maxOutputTokens?: number;
   temperature?: number;

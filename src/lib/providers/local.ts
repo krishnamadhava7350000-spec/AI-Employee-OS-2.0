@@ -90,6 +90,15 @@ export function createLocalProvider(): AiProvider {
         /^\s*(?:(?:i'm|i’m|i am)\s+)?(?:fine|good|well|okay|doing well)(?:[, ]+thank(?:s| you))?[.!\s]*$/i.test(text)
       ) {
         reply = "Glad to hear it. What can I help you with next?";
+      } else if (input.channel === "internal" && /\btest (?:the )?interruption\b/i.test(text)) {
+        reply = "Here is a longer reply for the interruption test. " +
+          "Imagine we are planning a visit to a quiet garden. " +
+          "First we would choose a path, then stop beside the pond and look for birds. " +
+          "You can start speaking anywhere in this reply to switch back to your microphone.";
+      } else if (input.channel === "internal" && text.trim()) {
+        const excerpt = Array.from(text.replace(/\s+/g, " ").trim());
+        const preview = excerpt.slice(0, 140).join("") + (excerpt.length > 140 ? "…" : "");
+        reply = `I heard: “${preview}”`;
       }
 
       return {
