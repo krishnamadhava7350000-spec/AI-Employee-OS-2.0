@@ -178,6 +178,10 @@ export function EmployeeChat({
 
     setText("");
     setDictatedDraft(false);
+    await sendMessage(content);
+  };
+
+  const sendMessage = async (content: string) => {
     setError(undefined);
     setPending(true);
     setMessages((current) => [
@@ -225,6 +229,11 @@ export function EmployeeChat({
     } finally {
       setPending(false);
     }
+  };
+
+  const addTranscript = (transcript: string) => {
+    setDictatedDraft(true);
+    setText((draft) => [draft.trimEnd(), transcript].filter(Boolean).join(" ").slice(0, 4000));
   };
 
   const disabled = pending || sessionState !== "ready";
@@ -358,15 +367,25 @@ export function EmployeeChat({
         {mode === "internal" ? (
           <PlaygroundVoice
             disabled={disabled}
+            greeting={greeting}
             reply={latestReply?.text ?? greeting}
             replyId={latestReply?.id}
             playbackLabel={latestReply ? "Read latest reply" : "Read greeting"}
             sendButton={sendButton}
             onCaptureChange={setDictationActive}
-            onTranscript={(transcript) => {
-              setDictatedDraft(true);
-              setText((draft) => [draft.trimEnd(), transcript].filter(Boolean).join(" ").slice(0, 4000));
+            onVoiceTurn={(transcript) => {
+              const content = transcript.slice(0, 4000).trim();
+              if (!content) return;
+              if (text.trim() || disabled || (pendingAction && /^confirm$/i.test(content))) {
+                addTranscript(content);
+                if (pendingAction && /^confirm$/i.test(content)) {
+                  setError("Use the Confirm button to approve this action.");
+                }
+                return;
+              }
+              void sendMessage(content);
             }}
+            onTranscript={addTranscript}
           />
         ) : sendButton}
       </form>

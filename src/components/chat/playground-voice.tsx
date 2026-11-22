@@ -20,20 +20,24 @@ type RecognitionConstructor = new () => Recognition;
 
 export function PlaygroundVoice({
   disabled,
+  greeting,
   reply,
   replyId,
   playbackLabel,
   sendButton,
   onCaptureChange,
   onTranscript,
+  onVoiceTurn,
 }: {
   disabled: boolean;
+  greeting: string;
   reply?: string;
   replyId?: string;
   playbackLabel: string;
   sendButton: ReactNode;
   onCaptureChange: (active: boolean) => void;
   onTranscript: (text: string) => void;
+  onVoiceTurn: (text: string) => void;
 }) {
   const [recognitionType, setRecognitionType] = useState<RecognitionConstructor>();
   const [languages, setLanguages] = useState<string[]>([]);
@@ -47,6 +51,12 @@ export function PlaygroundVoice({
   const recognition = useRef<Recognition | null>(null);
   const playback = useRef<SpeechSynthesisUtterance | null>(null);
   const lastReplyId = useRef(replyId);
+  const submitVoiceTurn = useRef(onVoiceTurn);
+  const listenForTurn = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    submitVoiceTurn.current = onVoiceTurn;
+  }, [onVoiceTurn]);
 
   useEffect(() => {
     const browser = window as Window & {
@@ -69,15 +79,16 @@ export function PlaygroundVoice({
     };
   }, []);
 
-  function startRecognition() {
+  function startRecognition(automatic = voiceSession) {
     if (!recognitionType || disabled || recognition.current) return;
 
     stopPlayback();
 
     const capture = new recognitionType();
-    capture.continuous = true;
+    capture.continuous = !automatic;
     if (language) capture.lang = language;
-    let hasTranscript = false;
+    let finalTranscript = "";
+    let failed = false;
     recognition.current = capture;
     capture.onresult = ({ resultIndex, results }) => {
       if (recognition.current !== capture) return;
@@ -88,14 +99,17 @@ export function PlaygroundVoice({
         .filter(Boolean)
         .join(" ");
       if (transcript) {
-        hasTranscript = true;
-        onTranscript(transcript);
+        finalTranscript = [finalTranscript, transcript].filter(Boolean).join(" ");
+        if (!automatic) onTranscript(transcript);
       }
     };
     capture.onerror = ({ error }) => {
       if (recognition.current !== capture) return;
+      failed = true;
       setStatus(error === "not-allowed"
         ? "Microphone permission was denied. You can still type."
+        : error === "no-speech"
+        ? "No speech detected. Click the microphone to try again."
         : "Dictation is unavailable. You can still type.");
     };
     capture.onend = () => {
@@ -104,9 +118,17 @@ export function PlaygroundVoice({
       setListening(false);
       setStopping(false);
       onCaptureChange(false);
+      if (automatic && finalTranscript) {
+        if (failed) onTranscript(finalTranscript);
+        else {
+          setStatus("Voice turn captured.");
+          submitVoiceTurn.current(finalTranscript);
+        }
+        return;
+      }
       setStatus((current) => {
         if (current !== "Listening…" && current !== "Finishing dictation…") return current;
-        return hasTranscript ? "Review your transcript before sending." : "Dictation ended.";
+        return finalTranscript ? "Review your transcript before sending." : "Dictation ended.";
       });
     };
     try {
@@ -119,6 +141,10 @@ export function PlaygroundVoice({
       setStatus("Couldn't start dictation. You can still type.");
     }
   }
+
+  useEffect(() => {
+    listenForTurn.current = () => startRecognition(true);
+  });
 
   function stopRecognition() {
     const active = recognition.current;
@@ -146,8 +172,8 @@ export function PlaygroundVoice({
     setPlaying(false);
   }, []);
 
-  const playReply = useCallback((text: string) => {
-    if (recognition.current) return;
+  const playReply = useCallback((text: string, resumeListening = false) => {
+    if (!text.trim() || recognition.current) return;
     stopPlayback();
     const utterance = new SpeechSynthesisUtterance(text);
     playback.current = utterance;
@@ -156,6 +182,7 @@ export function PlaygroundVoice({
       playback.current = null;
       setPlaying(false);
       if (event.type === "error") setStatus("Playback is unavailable. You can still read the reply.");
+      else if (resumeListening) listenForTurn.current();
     };
     utterance.onend = finish;
     utterance.onerror = finish;
@@ -167,7 +194,7 @@ export function PlaygroundVoice({
   useEffect(() => {
     if (lastReplyId.current === replyId) return;
     lastReplyId.current = replyId;
-    if (voiceSession && canPlay && replyId && reply) playReply(reply);
+    if (voiceSession && canPlay && replyId && reply) playReply(reply, true);
   }, [canPlay, playReply, reply, replyId, voiceSession]);
 
   function togglePlayback() {
@@ -183,7 +210,8 @@ export function PlaygroundVoice({
       setStatus("Voice session ended.");
     } else {
       setVoiceSession(true);
-      setStatus("Voice session started. New replies will play aloud.");
+      if (greeting.trim()) playReply(greeting, true);
+      else startRecognition(true);
     }
   }
 
@@ -224,7 +252,7 @@ export function PlaygroundVoice({
           </button>
         </>
       ) : (
-        <button type="button" className="btn btn-ghost btn-sm" aria-label="Dictate" title="Dictate" disabled={disabled} onClick={startRecognition}>
+        <button type="button" className="btn btn-ghost btn-sm" aria-label="Dictate" title="Dictate" disabled={disabled} onClick={() => startRecognition()}>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <rect x="9" y="3" width="6" height="12" rx="3" />
             <path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6" />
@@ -233,6 +261,7 @@ export function PlaygroundVoice({
       ))}
       {sendButton}
       </div>
+      {voiceSession && <p>Voice turns send automatically. You can also type a draft and send it when listening stops.</p>}
       <p>{recognitionType ? "Dictation may send audio to your browser’s speech service." : "Dictation is unavailable in this browser."}</p>
       {recognitionType && (
         <label className="inline-flex items-center gap-2">
