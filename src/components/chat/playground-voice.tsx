@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { watchForSpeech } from "./speech-interruption";
 
 type Recognition = {
   continuous: boolean;
@@ -54,6 +55,7 @@ export function PlaygroundVoice({
   const [status, setStatus] = useState("");
   const recognition = useRef<Recognition | null>(null);
   const playback = useRef<SpeechSynthesisUtterance | null>(null);
+  const stopInterruption = useRef<(() => void) | undefined>(undefined);
   const lastReplyId = useRef(replyId);
   const submitVoiceTurn = useRef(onVoiceTurn);
   const listenForTurn = useRef<() => void>(() => {});
@@ -73,6 +75,7 @@ export function PlaygroundVoice({
     setCanPlay(Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance));
 
     return () => {
+      stopInterruption.current?.();
       const active = recognition.current;
       recognition.current = null;
       active?.abort();
@@ -178,6 +181,8 @@ export function PlaygroundVoice({
   }
 
   const stopPlayback = useCallback(() => {
+    stopInterruption.current?.();
+    stopInterruption.current = undefined;
     if (!playback.current) return;
     playback.current = null;
     window.speechSynthesis.cancel();
@@ -192,6 +197,8 @@ export function PlaygroundVoice({
     playback.current = utterance;
     const finish = (event: Event) => {
       if (playback.current !== utterance) return;
+      stopInterruption.current?.();
+      stopInterruption.current = undefined;
       playback.current = null;
       setPlayingId(null);
       onPlaybackChange(null);
@@ -204,6 +211,11 @@ export function PlaygroundVoice({
     setPlayingId(id);
     onPlaybackChange(id);
     window.speechSynthesis.speak(utterance);
+    if (resumeListening) {
+      stopInterruption.current = watchForSpeech(() => {
+        if (playback.current === utterance) listenForTurn.current();
+      });
+    }
   }, [onPlaybackChange, stopPlayback]);
 
   useEffect(() => {
@@ -263,7 +275,7 @@ export function PlaygroundVoice({
               </button>
             )}
           </div>
-          <p className="mt-2">Spoken messages send automatically. Aria’s replies appear in chat and play aloud.</p>
+          <p className="mt-2">Spoken messages send automatically. Speak during a reply to interrupt, or use Interrupt and speak.</p>
           {voiceSession && playing && <p role="status" className="mt-2">Aria is speaking…</p>}
           {voiceSession && liveTranscript && (
             <p className="mt-2 break-words text-sm text-ink">You’re saying: {liveTranscript}</p>
