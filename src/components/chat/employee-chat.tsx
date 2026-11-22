@@ -228,7 +228,7 @@ export function EmployeeChat({
   };
 
   const disabled = pending || sessionState !== "ready";
-  const latestReply = messages.findLast((message) => message.role === "assistant")?.text;
+  const latestReply = messages.findLast((message) => message.role === "assistant");
   const sendButton = (
     <button
       type="submit"
@@ -358,7 +358,8 @@ export function EmployeeChat({
         {mode === "internal" ? (
           <PlaygroundVoice
             disabled={disabled}
-            reply={latestReply ?? greeting}
+            reply={latestReply?.text ?? greeting}
+            replyId={latestReply?.id}
             playbackLabel={latestReply ? "Read latest reply" : "Read greeting"}
             sendButton={sendButton}
             onCaptureChange={setDictationActive}
