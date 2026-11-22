@@ -20,6 +20,7 @@ type Recognition = {
 
 type RecognitionConstructor = new () => Recognition;
 export type PlaybackControl = { toggle: (id: string, text: string) => void };
+export type PlaybackPosition = { id: string; start: number; end: number };
 
 export function PlaygroundVoice({
   disabled,
@@ -27,6 +28,7 @@ export function PlaygroundVoice({
   replyId,
   playbackControl,
   onPlaybackChange,
+  onPlaybackPosition,
   sendButton,
   onCaptureChange,
   onTranscript,
@@ -37,6 +39,7 @@ export function PlaygroundVoice({
   replyId?: string;
   playbackControl: Ref<PlaybackControl>;
   onPlaybackChange: (id: string | null) => void;
+  onPlaybackPosition: (position: PlaybackPosition | null) => void;
   sendButton: ReactNode;
   onCaptureChange: (active: boolean) => void;
   onTranscript: (text: string) => void;
@@ -188,7 +191,8 @@ export function PlaygroundVoice({
     window.speechSynthesis.cancel();
     setPlayingId(null);
     onPlaybackChange(null);
-  }, [onPlaybackChange]);
+    onPlaybackPosition(null);
+  }, [onPlaybackChange, onPlaybackPosition]);
 
   const playReply = useCallback((id: string, text: string, resumeListening = false) => {
     if (!text.trim() || recognition.current) return;
@@ -202,21 +206,35 @@ export function PlaygroundVoice({
       playback.current = null;
       setPlayingId(null);
       onPlaybackChange(null);
+      onPlaybackPosition(null);
       if (event.type === "error") setStatus("Playback is unavailable. You can still read the reply.");
       else if (resumeListening) listenForTurn.current();
     };
     utterance.onend = finish;
     utterance.onerror = finish;
+    utterance.onboundary = ({ name, charIndex, charLength }) => {
+      if (playback.current !== utterance || name !== "word" || charIndex >= text.length) return;
+      const word = text.slice(charIndex).match(/^\S+/)?.[0];
+      const end = Math.min(text.length, charIndex + (charLength || word?.length || 1));
+      onPlaybackPosition({ id, start: charIndex, end });
+    };
     setStatus("");
     setPlayingId(id);
     onPlaybackChange(id);
     window.speechSynthesis.speak(utterance);
     if (resumeListening) {
-      stopInterruption.current = watchForSpeech(() => {
-        if (playback.current === utterance) listenForTurn.current();
-      });
+      stopInterruption.current = watchForSpeech(
+        () => {
+          if (playback.current === utterance) listenForTurn.current();
+        },
+        () => {
+          if (playback.current === utterance) {
+            setStatus("Automatic interruption is unavailable. Use Interrupt and speak.");
+          }
+        },
+      );
     }
-  }, [onPlaybackChange, stopPlayback]);
+  }, [onPlaybackChange, onPlaybackPosition, stopPlayback]);
 
   useEffect(() => {
     if (lastReplyId.current === replyId) return;

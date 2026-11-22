@@ -1,6 +1,6 @@
-const CALIBRATION_MS = 250;
-const SUSTAINED_SOUND_MS = 140;
-const MIN_VOLUME = 0.025;
+const CALIBRATION_MS = 160;
+const SUSTAINED_SOUND_MS = 125;
+const MIN_VOLUME = 0.012;
 
 export function createInterruptionDetector() {
   let startedAt: number | undefined;
@@ -14,8 +14,9 @@ export function createInterruptionDetector() {
     }
 
     const calibrating = now - startedAt < CALIBRATION_MS;
-    if (calibrating || volume < Math.max(MIN_VOLUME, background * 3)) {
-      background += (volume - background) * 0.08;
+    if (calibrating || volume < Math.max(MIN_VOLUME, background * 2.5, background + 0.008)) {
+      // A syllable or playback leakage during startup should not set the floor.
+      if (!calibrating || volume < background) background += (volume - background) * 0.18;
       louderSince = undefined;
       return false;
     }
@@ -25,9 +26,10 @@ export function createInterruptionDetector() {
   };
 }
 
-export function watchForSpeech(onSpeech: () => void): () => void {
+export function watchForSpeech(onSpeech: () => void, onUnavailable: () => void): () => void {
   const mediaDevices = navigator.mediaDevices;
   if (!mediaDevices?.getSupportedConstraints().echoCancellation || !window.AudioContext) {
+    onUnavailable();
     return () => {};
   }
 
@@ -47,18 +49,24 @@ export function watchForSpeech(onSpeech: () => void): () => void {
 
   async function monitor() {
     const media = await mediaDevices.getUserMedia({
-      audio: { echoCancellation: { exact: true }, noiseSuppression: true, autoGainControl: false },
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
     if (!active) {
       media.getTracks().forEach((track) => track.stop());
       return;
     }
     stream = media;
+    if (media.getAudioTracks()[0]?.getSettings().echoCancellation === false) {
+      throw new Error("Echo cancellation is unavailable");
+    }
     context = new AudioContext();
     const analyser = context.createAnalyser();
     analyser.fftSize = 1024;
     const samples = new Float32Array(analyser.fftSize);
     context.createMediaStreamSource(stream).connect(analyser);
+    const silentOutput = context.createGain();
+    silentOutput.gain.value = 0;
+    analyser.connect(silentOutput).connect(context.destination);
     await context.resume();
     if (!active) return;
 
@@ -77,6 +85,10 @@ export function watchForSpeech(onSpeech: () => void): () => void {
     frame = requestAnimationFrame(sample);
   }
 
-  void monitor().catch(stop);
+  void monitor().catch(() => {
+    if (!active) return;
+    stop();
+    onUnavailable();
+  });
   return stop;
 }

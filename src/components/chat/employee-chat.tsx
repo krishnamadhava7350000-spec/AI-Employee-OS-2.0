@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { PlaygroundVoice, type PlaybackControl } from "./playground-voice";
+import { PlaygroundVoice, type PlaybackControl, type PlaybackPosition } from "./playground-voice";
 
 type Citation = { title: string };
 
@@ -58,6 +58,7 @@ export function EmployeeChat({
   const logRef = useRef<HTMLDivElement>(null);
   const playbackControl = useRef<PlaybackControl>(null);
   const [playingMessageId, setPlayingMessageId] = useState<string | null>(null);
+  const [playbackPosition, setPlaybackPosition] = useState<PlaybackPosition | null>(null);
 
   useEffect(() => {
     if (mode !== "public" || !publicId) return;
@@ -315,6 +316,7 @@ export function EmployeeChat({
             <PlaygroundGreeting
               greeting={greeting}
               showImmediately={Boolean(pending || messages.length || playingMessageId)}
+              playbackPosition={playbackPosition?.id === "greeting" ? playbackPosition : null}
               speaker={speakerButton("greeting", greeting, "Read greeting aloud")}
             />
           </div> : <div className="chat-bubble">{greeting}</div>}
@@ -323,7 +325,12 @@ export function EmployeeChat({
         {messages.map((message) => {
           const bubble = (
             <div className="chat-bubble">
-              <p className="whitespace-pre-wrap">{message.text}</p>
+              <p className="whitespace-pre-wrap">
+                <SpokenText
+                  text={message.text}
+                  position={playbackPosition?.id === message.id ? playbackPosition : null}
+                />
+              </p>
               {message.citations && message.citations.length > 0 && (
                 <p className="chat-sources">
                   Sources:{" "}
@@ -410,6 +417,7 @@ export function EmployeeChat({
             replyId={latestReply?.id}
             playbackControl={playbackControl}
             onPlaybackChange={setPlayingMessageId}
+            onPlaybackPosition={setPlaybackPosition}
             sendButton={sendButton}
             onCaptureChange={setDictationActive}
             onVoiceTurn={(transcript) => {
@@ -441,10 +449,12 @@ function PlaygroundGreeting({
   greeting,
   showImmediately,
   speaker,
+  playbackPosition,
 }: {
   greeting: string;
   showImmediately: boolean;
   speaker: ReactNode;
+  playbackPosition: PlaybackPosition | null;
 }) {
   const [visible, setVisible] = useState("");
   const [typing, setTyping] = useState(false);
@@ -495,13 +505,29 @@ function PlaygroundGreeting({
       <span className="sr-only">{greeting}</span>
       {(typing || complete) && (
         <div className="chat-bubble whitespace-pre-wrap" aria-hidden="true">
-          {complete ? greeting : visible || "Typing…"}
+          {complete ? <SpokenText text={greeting} position={playbackPosition} /> : visible || "Typing…"}
           {!complete && visible && (
             <span className="ml-0.5 inline-block h-[1em] w-px translate-y-[0.1em] bg-current motion-safe:animate-pulse" />
           )}
         </div>
       )}
       {complete && speaker}
+    </>
+  );
+}
+
+function SpokenText({ text, position }: { text: string; position: PlaybackPosition | null }) {
+  if (!position) return text;
+  return (
+    <>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">
+        {text.slice(0, position.start)}
+        <mark className="rounded-sm bg-cyan-300/20 text-cyan-100">
+          {text.slice(position.start, position.end)}
+        </mark>
+        <span className="invisible">{text.slice(position.end)}</span>
+      </span>
     </>
   );
 }
