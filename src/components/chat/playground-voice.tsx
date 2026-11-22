@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 
 type Recognition = {
+  continuous: boolean;
   start(): void;
+  stop(): void;
   abort(): void;
   onresult: ((event: {
     resultIndex: number;
@@ -27,6 +29,7 @@ export function PlaygroundVoice({
   const [recognitionType, setRecognitionType] = useState<RecognitionConstructor>();
   const [canPlay, setCanPlay] = useState(false);
   const [listening, setListening] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [status, setStatus] = useState("");
   const recognition = useRef<Recognition | null>(null);
@@ -52,16 +55,8 @@ export function PlaygroundVoice({
     };
   }, []);
 
-  function toggleRecognition() {
-    const active = recognition.current;
-    if (active) {
-      recognition.current = null;
-      active.abort();
-      setListening(false);
-      setStatus("Dictation cancelled.");
-      return;
-    }
-    if (!recognitionType || disabled) return;
+  function startRecognition() {
+    if (!recognitionType || disabled || recognition.current) return;
 
     if (playback.current) {
       playback.current = null;
@@ -70,6 +65,8 @@ export function PlaygroundVoice({
     }
 
     const capture = new recognitionType();
+    capture.continuous = true;
+    let hasTranscript = false;
     recognition.current = capture;
     capture.onresult = ({ resultIndex, results }) => {
       if (recognition.current !== capture) return;
@@ -80,8 +77,8 @@ export function PlaygroundVoice({
         .filter(Boolean)
         .join(" ");
       if (transcript) {
+        hasTranscript = true;
         onTranscript(transcript);
-        setStatus("Review your transcript before sending.");
       }
     };
     capture.onerror = ({ error }) => {
@@ -94,7 +91,11 @@ export function PlaygroundVoice({
       if (recognition.current !== capture) return;
       recognition.current = null;
       setListening(false);
-      setStatus((current) => current === "Listening…" ? "Dictation ended." : current);
+      setStopping(false);
+      setStatus((current) => {
+        if (current !== "Listening…" && current !== "Finishing dictation…") return current;
+        return hasTranscript ? "Review your transcript before sending." : "Dictation ended.";
+      });
     };
     try {
       capture.start();
@@ -104,6 +105,24 @@ export function PlaygroundVoice({
       recognition.current = null;
       setStatus("Couldn't start dictation. You can still type.");
     }
+  }
+
+  function stopRecognition() {
+    const active = recognition.current;
+    if (!active || stopping) return;
+    setStopping(true);
+    setStatus("Finishing dictation…");
+    active.stop();
+  }
+
+  function cancelRecognition() {
+    const active = recognition.current;
+    if (!active) return;
+    recognition.current = null;
+    active.abort();
+    setListening(false);
+    setStopping(false);
+    setStatus("Dictation cancelled.");
   }
 
   function togglePlayback() {
@@ -132,11 +151,20 @@ export function PlaygroundVoice({
 
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-xs text-muted">
-      {recognitionType && (
-        <button type="button" className="btn btn-ghost btn-sm" disabled={disabled && !listening} onClick={toggleRecognition}>
-          {listening ? "Cancel dictation" : "Dictate"}
+      {recognitionType && (listening ? (
+        <>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={stopping} onClick={stopRecognition}>
+            Stop dictation
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={cancelRecognition}>
+            Cancel dictation
+          </button>
+        </>
+      ) : (
+        <button type="button" className="btn btn-ghost btn-sm" disabled={disabled} onClick={startRecognition}>
+          Dictate
         </button>
-      )}
+      ))}
       {canPlay && (reply || playing) && (
         <button type="button" className="btn btn-ghost btn-sm" disabled={listening} onClick={togglePlayback}>
           {playing ? "Stop playback" : "Read latest reply"}
