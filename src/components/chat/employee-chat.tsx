@@ -406,9 +406,7 @@ export function EmployeeChat({
         {mode === "internal" ? (
           <PlaygroundVoice
             disabled={disabled}
-            greeting={greeting}
-            hasConversation={Boolean(conversationId || messages.length)}
-            reply={latestReply?.text ?? greeting}
+            reply={latestReply?.text}
             replyId={latestReply?.id}
             playbackControl={playbackControl}
             onPlaybackChange={setPlayingMessageId}
