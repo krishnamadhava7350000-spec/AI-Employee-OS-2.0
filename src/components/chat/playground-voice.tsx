@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 type Recognition = {
   continuous: boolean;
+  interimResults: boolean;
   lang: string;
   start(): void;
   stop(): void;
@@ -47,6 +48,7 @@ export function PlaygroundVoice({
   const [stopping, setStopping] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [voiceSession, setVoiceSession] = useState(false);
+  const [liveTranscript, setLiveTranscript] = useState("");
   const [status, setStatus] = useState("");
   const recognition = useRef<Recognition | null>(null);
   const playback = useRef<SpeechSynthesisUtterance | null>(null);
@@ -86,13 +88,19 @@ export function PlaygroundVoice({
 
     const capture = new recognitionType();
     capture.continuous = !automatic;
+    capture.interimResults = automatic;
+    setLiveTranscript("");
     if (language) capture.lang = language;
     let finalTranscript = "";
     let failed = false;
     recognition.current = capture;
     capture.onresult = ({ resultIndex, results }) => {
       if (recognition.current !== capture) return;
-      const transcript = Array.from(results)
+      const segments = Array.from(results);
+      if (automatic) {
+        setLiveTranscript(segments.map((result) => result[0]?.transcript.trim()).filter(Boolean).join(" "));
+      }
+      const transcript = segments
         .slice(resultIndex)
         .filter((result) => result.isFinal)
         .map((result) => result[0]?.transcript.trim())
@@ -117,6 +125,7 @@ export function PlaygroundVoice({
       recognition.current = null;
       setListening(false);
       setStopping(false);
+      setLiveTranscript("");
       onCaptureChange(false);
       if (automatic && finalTranscript) {
         if (failed) onTranscript(finalTranscript);
@@ -161,6 +170,7 @@ export function PlaygroundVoice({
     active.abort();
     setListening(false);
     setStopping(false);
+    setLiveTranscript("");
     onCaptureChange(false);
     setStatus("Dictation cancelled.");
   }
@@ -218,14 +228,31 @@ export function PlaygroundVoice({
   return (
     <div className="space-y-2 text-xs text-muted">
       {recognitionType && canPlay && (
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          disabled={!voiceSession && (disabled || listening)}
-          onClick={toggleVoiceSession}
-        >
-          {voiceSession ? "End voice session" : "Start voice session"}
-        </button>
+        <section aria-label="Voice conversation" className="rounded-xl border border-line bg-raised p-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              className="btn btn-primary min-h-12 gap-2"
+              disabled={disabled || listening}
+              onClick={voiceSession ? () => startRecognition(true) : toggleVoiceSession}
+            >
+              <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M3 10v4m4-7v10m5-14v18m5-14v10m4-7v4" />
+              </svg>
+              {voiceSession ? playing ? "Interrupt and speak" : "Speak" : "Start voice conversation"}
+            </button>
+            {voiceSession && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={toggleVoiceSession}>
+                End voice session
+              </button>
+            )}
+          </div>
+          <p className="mt-2">Spoken messages send automatically. Aria’s replies appear in chat and play aloud.</p>
+          {voiceSession && playing && <p role="status" className="mt-2">Aria is speaking…</p>}
+          {voiceSession && liveTranscript && (
+            <p className="mt-2 break-words text-sm text-ink">You’re saying: {liveTranscript}</p>
+          )}
+        </section>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2">
       {canPlay && (reply || playing) && (
@@ -251,7 +278,7 @@ export function PlaygroundVoice({
             Stop dictation
           </button>
         </>
-      ) : (
+      ) : !voiceSession && (
         <button type="button" className="btn btn-ghost btn-sm" aria-label="Dictate" title="Dictate" disabled={disabled} onClick={() => startRecognition()}>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <rect x="9" y="3" width="6" height="12" rx="3" />
@@ -261,7 +288,6 @@ export function PlaygroundVoice({
       ))}
       {sendButton}
       </div>
-      {voiceSession && <p>Voice turns send automatically. You can also type a draft and send it when listening stops.</p>}
       <p>{recognitionType ? "Dictation may send audio to your browser’s speech service." : "Dictation is unavailable in this browser."}</p>
       {recognitionType && (
         <label className="inline-flex items-center gap-2">
