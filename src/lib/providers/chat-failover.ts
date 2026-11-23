@@ -3,6 +3,8 @@ import { createExperientialProvider, type ExperientialConfig } from "./experient
 import type { AiProvider } from "./types";
 
 const rankedModels = [
+  "gpt-6-luna:free",
+  "deepseek-v4.1-flash:free",
   "gpt-6-luna",
   "deepseek-v4.1-flash",
   "claude-haiku-5.5",
@@ -16,18 +18,31 @@ export function rankedFreeChatModels(value = ""): string[] {
   return rankedModels.filter((model) => approved.has(model));
 }
 
+/**
+ * Codes the gateway returns when one model alias is unusable for this request
+ * while other aliases on the same key may still work. Observed live: an alias
+ * outside the key's grant is 403 `model_not_granted`, and a model without chat
+ * support is 400 `unsupported_capability`.
+ */
+const modelRejectionCodes = new Set([
+  "model_not_found",
+  "model_not_granted",
+  "model_unavailable",
+  "model_quota_exceeded",
+  "unsupported_capability",
+]);
+
 function rejectionKind(error: unknown): "model" | "account" | undefined {
   if (!(error instanceof AppError) || error.code !== "provider_unavailable") return;
   const cause = error.cause;
   if (!cause || typeof cause !== "object" || !("status" in cause)) return;
   const code = "gatewayCode" in cause ? cause.gatewayCode : undefined;
 
-  if (cause.status === 400 || cause.status === 404 || cause.status === 429) {
-    if (code === "model_not_found" || code === "model_unavailable" || code === "model_quota_exceeded") {
-      return "model";
-    }
-  }
-  if (cause.status === 402 || cause.status === 429) return "account";
+  if (typeof code === "string" && modelRejectionCodes.has(code)) return "model";
+  // No model-level signal: treat the key's own permissions and balance as final.
+  if (cause.status === 401 || cause.status === 402 || cause.status === 403) return "account";
+  if (cause.status === 404) return "model";
+  if (cause.status === 429) return "account";
 }
 
 export function createChatFailoverProvider(

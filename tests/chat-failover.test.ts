@@ -60,6 +60,46 @@ it("makes no gateway calls if no free model is configured", async () => {
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
+it("switches models when an alias outside the key's grant is rejected", async () => {
+  const fetchMock = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ error: { code: "model_not_granted" } }, { status: 403 }))
+    .mockResolvedValueOnce(Response.json({
+      choices: [{ message: { content: "Hello from DeepSeek" }, finish_reason: "stop" }],
+    }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  const reply = await createChatFailoverProvider(config, models).generateChat!(input);
+
+  expect(reply.text).toBe("Hello from DeepSeek");
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it("switches models when an alias does not support chat", async () => {
+  const fetchMock = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ error: { code: "unsupported_capability" } }, { status: 400 }))
+    .mockResolvedValueOnce(Response.json({
+      choices: [{ message: { content: "Hello from DeepSeek" }, finish_reason: "stop" }],
+    }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  const reply = await createChatFailoverProvider(config, models).generateChat!(input);
+
+  expect(reply.text).toBe("Hello from DeepSeek");
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it("stops after the key itself is rejected", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(Response.json(
+    { error: { code: "invalid_api_key" } },
+    { status: 401 },
+  ));
+  vi.stubGlobal("fetch", fetchMock);
+
+  await expect(createChatFailoverProvider(config, models).generateChat!(input))
+    .rejects.toThrow("AI provider returned HTTP 401");
+  expect(fetchMock).toHaveBeenCalledOnce();
+});
+
 it("surfaces the last error when every approved model is rejected", async () => {
   const fetchMock = vi.fn(async () => Response.json(
     { error: { code: "model_unavailable" } },
