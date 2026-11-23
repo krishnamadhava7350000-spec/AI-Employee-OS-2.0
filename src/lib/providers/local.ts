@@ -40,9 +40,14 @@ export function localEmbedding(text: string, dimensions = DIMENSIONS): number[] 
 }
 
 const QUESTION_WORDS = new Set(
-  "a an are about can could cost do does for how i is it me much of please price tell the to what which you".split(" "),
+  "a an and are about can could cost costs do does for how i is it me much of please price prices tell the to was were what which you".split(" "),
 );
 const PRICE_WORDS = /\b(?:price|cost|costs|priced|rupees?|rs|inr|usd|dollars?|euros?|pounds?)\b|[₹$€£]/iu;
+const PRICE_QUESTION = /\b(?:how much|prices?|costs?)\b/i;
+
+export function normalizePriceQuestion(text: string): string {
+  return text.replace(/\b([a-z]{2,})(prices?)\b/gi, "$1 $2");
+}
 
 function words(text: string): string[] {
   return (text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).map((word) => {
@@ -54,13 +59,29 @@ function words(text: string): string[] {
 function findKnowledgeExcerpt(query: string, knowledge: ChatCompletionInput["knowledge"]): string | undefined {
   const terms = words(query).filter((word) => !QUESTION_WORDS.has(word));
   if (!terms.length) return;
-  const asksPrice = /\b(?:how much|price|cost)\b/i.test(query);
+  const asksPrice = PRICE_QUESTION.test(query);
+  const matches = (excerpt: string) => {
+    const found = new Set(words(excerpt));
+    return terms.every((term) => found.has(term));
+  };
+  const hasPrice = (excerpt: string) => /\d/u.test(excerpt) && PRICE_WORDS.test(excerpt);
   for (const entry of knowledge ?? []) {
     for (const sentence of entry.content.split(/\n+|(?<=[.!?])\s+/u)) {
       const excerpt = sentence.trim();
-      if (asksPrice && (!/\d/u.test(excerpt) || !PRICE_WORDS.test(excerpt))) continue;
-      const found = new Set(words(excerpt));
-      if (terms.every((term) => found.has(term))) return excerpt;
+      if (!matches(excerpt)) continue;
+      if (!asksPrice) return excerpt;
+
+      const priceClauses = excerpt.split(/,\s+(?:and\s+)?|\s*;\s*|\s+and\s+/iu)
+        .map((clause) => clause.trim())
+        .filter(hasPrice);
+      if (priceClauses.length > 1) {
+        const matched = priceClauses.filter(matches);
+        if (matched.length) return matched.join("; ");
+        // When a question names several products, keep their saved statements together.
+        if (/\band\b/i.test(query) && matches(priceClauses.join(" "))) return priceClauses.join("; ");
+        continue;
+      }
+      if (hasPrice(excerpt)) return excerpt;
     }
   }
 }
@@ -122,10 +143,13 @@ export function createLocalProvider(): AiProvider {
           "First we would choose a path, then stop beside the pond and look for birds. " +
           "You can start speaking anywhere in this reply to switch back to your microphone.";
       } else if (input.channel === "internal" && text.trim()) {
-        const excerpt = findKnowledgeExcerpt(text, input.knowledge);
+        const query = normalizePriceQuestion(text);
+        const excerpt = findKnowledgeExcerpt(query, input.knowledge);
         reply = excerpt
           ? `From the saved knowledge: ${excerpt}`
-          : "I couldn't find a matching answer in the saved knowledge. Could you give me the exact product name or ask to speak with a teammate?";
+          : PRICE_QUESTION.test(query) && words(query).every((word) => QUESTION_WORDS.has(word))
+            ? "Which product would you like the price for?"
+            : "I couldn't find a matching answer in the saved knowledge. Could you give me the exact product name or ask to speak with a teammate?";
       }
 
       return {

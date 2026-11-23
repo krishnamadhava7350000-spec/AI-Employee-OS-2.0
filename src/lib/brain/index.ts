@@ -12,6 +12,7 @@ import {
 } from "@/lib/data/knowledge";
 import { logger } from "@/lib/logging/logger";
 import { getAiProvider } from "@/lib/providers";
+import { normalizePriceQuestion } from "@/lib/providers/local";
 import type { ChatCompletionResult, ChatMessage } from "@/lib/providers/types";
 import { guardAssistantOutput } from "@/lib/security/output";
 import { SAFE_INJECTION_REPLY, screenInput } from "@/lib/security/screen";
@@ -145,7 +146,8 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     return { text: SAFE_INJECTION_REPLY, citations: [], blocked: true };
   }
 
-  const embedding = await embedQuery(userText, requestId);
+  const query = channel === "internal" ? normalizePriceQuestion(userText) : userText;
+  const embedding = await embedQuery(query, requestId);
   let matches: KnowledgeMatch[] = [];
 
   try {
@@ -161,7 +163,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
             service,
             employee.id,
             embedding,
-            userText,
+            query,
           );
   } catch (error) {
     logger.warn("brain.retrieval_failed", {

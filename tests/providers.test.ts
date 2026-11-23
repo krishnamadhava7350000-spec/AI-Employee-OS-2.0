@@ -18,6 +18,21 @@ function cosine(left: number[], right: number[]): number {
 }
 
 describe("local provider", () => {
+  it("finds an individual price in a dictated note with several prices", async () => {
+    const provider = createLocalProvider();
+    const ask = (content: string) => provider.generateChat!({
+      messages: [{ role: "user", content }],
+      channel: "internal",
+      knowledge: [{ content: "Car price was 200 and bus price was 6 lakhs, and what is your opinion?" }],
+      requestId: "test",
+    });
+
+    expect((await ask("carprice")).text).toBe("From the saved knowledge: Car price was 200");
+    expect((await ask("car price")).text).toBe("From the saved knowledge: Car price was 200");
+    expect((await ask("What is the bus price?")).text).toBe("From the saved knowledge: bus price was 6 lakhs");
+    expect((await ask("price")).text).toBe("Which product would you like the price for?");
+  });
+
   it("answers from a matching saved fact instead of echoing the playground question", async () => {
     const provider = createLocalProvider();
     const send = (content: string) => provider.generateChat!({
