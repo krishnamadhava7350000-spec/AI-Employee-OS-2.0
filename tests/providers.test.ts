@@ -74,6 +74,24 @@ describe("local provider", () => {
     expect((await ask("Van", clarification)).text).toContain("I don’t have a saved price");
   });
 
+  it.each(["internal", "web"] as const)("answers short product questions from a mixed voice note in %s chat", async (channel) => {
+    const ask = (content: string) => createLocalProvider().generateChat!({
+      messages: [{ role: "user", content }],
+      channel,
+      knowledge: [{ content: "car price 200rs and best bus price was 6 lacs and what is your option and van price was 5 lakh" }],
+      requestId: "test",
+    });
+
+    expect((await ask("Car?")).text).toBe("Car price is 200 rupees.");
+    expect((await ask("What is the car price?")).text).toBe("Car price is 200 rupees.");
+    expect((await ask("Bus?")).text).toBe("Best bus price was 6 lakh.");
+    const both = (await ask("What are the car and bus prices?")).text;
+    expect(both).toContain("200 rupees");
+    expect(both).toContain("6 lakh");
+    expect(both).not.toMatch(/van|what is your option/i);
+    expect(await ask("Car color?")).toMatchObject({ knowledgeGap: true });
+  });
+
   it("answers from a matching saved fact instead of echoing the playground question", async () => {
     const provider = createLocalProvider();
     const send = (content: string) => provider.generateChat!({

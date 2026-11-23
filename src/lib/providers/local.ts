@@ -99,7 +99,6 @@ function findKnowledgeExcerpt(query: string, knowledge: ChatCompletionInput["kno
   const terms = words(query).filter((word) => !QUESTION_WORDS.has(word));
   if (!terms.length) return;
   const asksPrice = PRICE_QUESTION.test(query);
-  const attribute = asksPrice ? undefined : productAttribute(query);
   const matches = (excerpt: string) => {
     const found = new Set(words(excerpt));
     return terms.every((term) => found.has(term));
@@ -109,7 +108,6 @@ function findKnowledgeExcerpt(query: string, knowledge: ChatCompletionInput["kno
     for (const sentence of entry.content.split(/\n+|(?<=[.!?])\s+/u)) {
       const excerpt = sentence.trim();
       if (!matches(excerpt)) continue;
-      if (!asksPrice && !attribute) return excerpt;
 
       const clauses = excerpt.split(/,\s+(?:and\s+)?|\s*;\s*|\s+and\s+/iu)
         .map((clause) => clause.trim());
@@ -117,9 +115,23 @@ function findKnowledgeExcerpt(query: string, knowledge: ChatCompletionInput["kno
       const matched = relevant.filter(matches);
       if (matched.length) return matched.join("; ");
       // When a question names several products, keep their saved statements together.
-      if (asksPrice && /\band\b/i.test(query) && matches(relevant.join(" "))) return relevant.join("; ");
+      if (asksPrice && /\band\b/i.test(query)) {
+        const requested = relevant.filter((clause) =>
+          words(clause).some((word) => terms.includes(word)),
+        );
+        if (matches(requested.join(" "))) return requested.join("; ");
+      }
     }
   }
+}
+
+function formatKnowledgeFact(excerpt: string): string {
+  const sentence = excerpt
+    .replace(/\bprice\s+(?=(?:[₹$€£]\s*)?\d)/giu, "price is ")
+    .replace(/(\d)\s*rs\b\.?/giu, "$1 rupees")
+    .replace(/\b(\d[\d,.]*)\s+lacs?\b/giu, "$1 lakh")
+    .replace(/^\p{L}/u, (letter) => letter.toUpperCase());
+  return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
 }
 
 export function createLocalProvider(): AiProvider {
@@ -194,8 +206,7 @@ export function createLocalProvider(): AiProvider {
           if (words(query).every((word) => QUESTION_WORDS.has(word))) {
             reply = ASK_PRODUCT;
           } else if (excerpt) {
-            const sentence = excerpt.replace(/^\p{L}/u, (letter) => letter.toUpperCase());
-            reply = /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
+            reply = formatKnowledgeFact(excerpt);
           } else {
             knowledgeGap = true;
             reply = "I don’t have a saved price for that product.";
@@ -210,7 +221,7 @@ export function createLocalProvider(): AiProvider {
         } else {
           knowledgeGap = !excerpt;
           reply = excerpt
-            ? `From the saved knowledge: ${excerpt}`
+            ? formatKnowledgeFact(excerpt)
             : "I don’t have that information right now.";
         }
       }
