@@ -1,4 +1,4 @@
-import type { AiProvider, ChatCompletionResult, EmbeddingResult } from "./types";
+import type { AiProvider, ChatCompletionInput, ChatCompletionResult, EmbeddingResult } from "./types";
 
 const DIMENSIONS = 1536;
 
@@ -37,6 +37,32 @@ export function localEmbedding(text: string, dimensions = DIMENSIONS): number[] 
   }
 
   return vector.map((value) => value / norm);
+}
+
+const QUESTION_WORDS = new Set(
+  "a an are about can could cost do does for how i is it me much of please price tell the to what which you".split(" "),
+);
+const PRICE_WORDS = /\b(?:price|cost|costs|priced|rupees?|rs|inr|usd|dollars?|euros?|pounds?)\b|[₹$€£]/iu;
+
+function words(text: string): string[] {
+  return (text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).map((word) => {
+    const singular = /^[a-z]{3,}[^s]s$/.test(word) ? word.slice(0, -1) : word;
+    return singular === "saree" ? "sari" : singular;
+  });
+}
+
+function findKnowledgeExcerpt(query: string, knowledge: ChatCompletionInput["knowledge"]): string | undefined {
+  const terms = words(query).filter((word) => !QUESTION_WORDS.has(word));
+  if (!terms.length) return;
+  const asksPrice = /\b(?:how much|price|cost)\b/i.test(query);
+  for (const entry of knowledge ?? []) {
+    for (const sentence of entry.content.split(/\n+|(?<=[.!?])\s+/u)) {
+      const excerpt = sentence.trim();
+      if (asksPrice && (!/\d/u.test(excerpt) || !PRICE_WORDS.test(excerpt))) continue;
+      const found = new Set(words(excerpt));
+      if (terms.every((term) => found.has(term))) return excerpt;
+    }
+  }
 }
 
 export function createLocalProvider(): AiProvider {
@@ -96,9 +122,10 @@ export function createLocalProvider(): AiProvider {
           "First we would choose a path, then stop beside the pond and look for birds. " +
           "You can start speaking anywhere in this reply to switch back to your microphone.";
       } else if (input.channel === "internal" && text.trim()) {
-        const excerpt = Array.from(text.replace(/\s+/g, " ").trim());
-        const preview = excerpt.slice(0, 140).join("") + (excerpt.length > 140 ? "…" : "");
-        reply = `I heard: “${preview}”`;
+        const excerpt = findKnowledgeExcerpt(text, input.knowledge);
+        reply = excerpt
+          ? `From the saved knowledge: ${excerpt}`
+          : "I couldn't find a matching answer in the saved knowledge. Could you give me the exact product name or ask to speak with a teammate?";
       }
 
       return {

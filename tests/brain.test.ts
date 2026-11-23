@@ -4,6 +4,7 @@ import { confirmBrainAction, runBrain } from "@/lib/brain";
 import type { ConversationRecord } from "@/lib/brain/repository";
 import type { EmployeeRecord } from "@/lib/data/employees";
 import type { AiProvider } from "@/lib/providers/types";
+import { createLocalProvider } from "@/lib/providers/local";
 import { FakeSupabase } from "./helpers/fake-supabase";
 
 const ORGANIZATION_ID = "11111111-1111-4111-8111-111111111111";
@@ -85,6 +86,34 @@ function setup() {
 }
 
 describe("Brain lifecycle", () => {
+  it("gives the local playground provider the retrieved employee knowledge", async () => {
+    const { fake, service } = setup();
+    vi.spyOn(fake, "rpc").mockResolvedValueOnce({
+      data: [{
+        chunk_id: "chunk-1",
+        document_id: "document-1",
+        document_title: "Sari prices",
+        content: "Red sarees cost ₹200 each.",
+        similarity: 0.6,
+      }],
+      error: null,
+    });
+
+    const reply = await runBrain({
+      service,
+      employee,
+      organizationName: "Acme",
+      conversation: { ...conversation, channel: "internal" },
+      channel: "internal",
+      actor: { type: "user", id: "owner-1" },
+      userText: "What is the price of a red sari?",
+      provider: createLocalProvider(),
+    });
+
+    expect(reply.text).toBe("From the saved knowledge: Red sarees cost ₹200 each.");
+    expect(reply.citations).toEqual([{ title: "Sari prices" }]);
+  });
+
   it("includes the visible playground greeting on the first turn and uses saved history thereafter", async () => {
     const { fake, service } = setup();
     const { provider } = fakeProvider("What can I help you with next?");

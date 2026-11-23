@@ -18,16 +18,19 @@ function cosine(left: number[], right: number[]): number {
 }
 
 describe("local provider", () => {
-  it("reflects the current playground message and provides a longer interruption test reply", async () => {
+  it("answers from a matching saved fact instead of echoing the playground question", async () => {
     const provider = createLocalProvider();
     const send = (content: string) => provider.generateChat!({
       messages: [{ role: "user", content: "Previous question" }, { role: "user", content }],
       channel: "internal",
+      knowledge: [{ content: "Blue saris cost ₹300. Red sarees cost ₹200." }],
       requestId: "test",
     });
 
-    expect((await send("Tell me about the first task")).text).toBe("I heard: “Tell me about the first task”");
-    expect((await send("Second question")).text).toBe("I heard: “Second question”");
+    expect((await send("What is the price of a red sari?")).text).toBe(
+      "From the saved knowledge: Red sarees cost ₹200.",
+    );
+    expect((await send("What is the price of a green sari?")).text).toContain("couldn't find a matching answer");
     expect((await send("Test interruption")).text).toContain("quiet garden");
   });
 
