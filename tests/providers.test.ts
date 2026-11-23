@@ -36,8 +36,11 @@ describe("local provider", () => {
 
     expect(buildPlaygroundKnowledgeQuery(color.content, [...messages, color]))
       .toBe("What color does it come in? car");
-    expect((await ask([...messages, color], "Car price was 200 and bus color is red.")).text)
-      .toBe("I don’t have the color for that product. Is there another detail you’d like to check?");
+    expect(await ask([...messages, color], "Car price was 200 and bus color is red."))
+      .toMatchObject({
+        text: "I can’t verify the color for that product right now.",
+        knowledgeGap: true,
+      });
     expect((await ask([...messages, color], "Car colour is blue and car price was 200.")).text)
       .toBe("Car colour is blue");
     expect((await ask([

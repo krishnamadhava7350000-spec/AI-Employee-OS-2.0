@@ -13,7 +13,7 @@ import {
 import { logger } from "@/lib/logging/logger";
 import { getAiProvider } from "@/lib/providers";
 import { buildPlaygroundKnowledgeQuery } from "@/lib/providers/local";
-import type { ChatCompletionResult, ChatMessage } from "@/lib/providers/types";
+import { KNOWLEDGE_FOLLOW_UP_OFFER, type ChatCompletionResult, type ChatMessage } from "@/lib/providers/types";
 import { guardAssistantOutput } from "@/lib/security/output";
 import { SAFE_INJECTION_REPLY, screenInput } from "@/lib/security/screen";
 import { buildConversationMessages, buildSystemPrompt } from "./prompt";
@@ -96,7 +96,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   const userText = input.userText.trim().slice(0, channel === "web" ? 2000 : 4000);
   const screen = screenInput(userText);
 
-  await insertMessage(service, {
+  const userMessage = await insertMessage(service, {
     organizationId: employee.organizationId,
     conversationId: conversation.id,
     role: "user",
@@ -147,7 +147,10 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   }
 
   const history = await listRecentMessages(service, conversation.id, 18);
-  const query = channel === "internal" ? buildPlaygroundKnowledgeQuery(userText, history) : userText;
+  const provider = input.provider ?? getAiProvider();
+  const query = channel === "internal" || provider.id === "local-demo"
+    ? buildPlaygroundKnowledgeQuery(userText, history)
+    : userText;
   const embedding = await embedQuery(query, requestId);
   let matches: KnowledgeMatch[] = [];
 
@@ -158,7 +161,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
             service,
             employee.publicId,
             embedding,
-            userText,
+            query,
           )
         : await searchEmployeeKnowledgeService(
             service,
@@ -180,7 +183,6 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   }));
   const retrievedTitles = uniqueTitles(matches);
 
-  const provider = input.provider ?? getAiProvider();
   const tools = listToolsForEmployee(employee.allowedTools, channel);
   const conversationMessages = buildConversationMessages(history);
   // The playground displays the greeting before the first stored message.
@@ -231,19 +233,29 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   const toolCall = completion.toolCalls[0];
 
   if (!toolCall) {
-    const guarded = guardAssistantOutput(completion.text, {
+    const knowledgeMarker = /(?:^|\n)\s*\[KNOWLEDGE_GAP\]\s*$/u;
+    const replyText = completion.text.replace(knowledgeMarker, "").trim();
+    const guarded = guardAssistantOutput(replyText, {
       verifiedAction: false,
       retrievedTitles,
     });
-    await persist(guarded.text, guarded.citations, {
+    const knowledgeGap = Boolean(replyText) && guarded.flagged.length === 0 &&
+      (completion.knowledgeGap === true || knowledgeMarker.test(completion.text));
+    const canFollowUp = tools.some((tool) => tool.name === "request_human_handoff");
+    const text = knowledgeGap && canFollowUp
+      ? `${guarded.text} ${KNOWLEDGE_FOLLOW_UP_OFFER}`
+      : guarded.text;
+    await persist(text, guarded.citations, {
       flagged: guarded.flagged,
+      ...(knowledgeGap && { knowledgeGap: true, questionMessageId: userMessage.id }),
     });
     await audit("chat.replied", {
       citationCount: guarded.citations.length,
       flagged: guarded.flagged,
+      ...(knowledgeGap && { knowledgeGap: true }),
     });
     return {
-      text: guarded.text,
+      text,
       citations: guarded.citations,
       flagged: guarded.flagged,
     };

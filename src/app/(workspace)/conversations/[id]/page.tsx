@@ -13,6 +13,7 @@ export const metadata: Metadata = { title: "Conversation" };
 export const dynamic = "force-dynamic";
 
 function metadataLabel(metadata: Record<string, unknown>): string | null {
+  if (metadata.knowledgeGap === true) return "knowledge gap";
   if (metadata.uncertain === true) return "uncertain";
   if (metadata.verified === true) return "verified action";
   if (metadata.failed === true) return "failed action";
@@ -39,6 +40,11 @@ export default async function ConversationDetailPage({
     context.supabase,
     context.activeOrganization.id,
     id,
+  );
+  const unansweredQuestions = new Set(
+    messages
+      .filter((message) => message.role === "assistant" && message.metadata.knowledgeGap === true)
+      .map((message) => message.metadata.questionMessageId),
   );
 
   return (
@@ -100,6 +106,9 @@ export default async function ConversationDetailPage({
                 >
                   <div className="chat-bubble">
                     <p className="whitespace-pre-wrap">{message.content}</p>
+                    {message.role === "user" && unansweredQuestions.has(message.id) && (
+                      <span className="badge badge-warn mt-2">Needs a knowledge check</span>
+                    )}
                     {message.citations.length > 0 && (
                       <p className="chat-sources">
                         Sources:{" "}

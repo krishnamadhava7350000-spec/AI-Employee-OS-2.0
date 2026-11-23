@@ -11,6 +11,7 @@ export type ConversationSummary = {
   status: "open" | "handoff" | "closed";
   startedAt: string;
   lastMessageAt: string;
+  hasKnowledgeGap: boolean;
 };
 
 export type ConversationMessage = {
@@ -30,6 +31,7 @@ type ConversationRow = {
   started_at: string;
   last_message_at: string;
   ai_employees: { name: string } | { name: string }[] | null;
+  knowledge_gaps?: { id: string }[];
 };
 
 type MessageRow = {
@@ -58,6 +60,7 @@ function mapConversation(row: ConversationRow): ConversationSummary {
     status: row.status as "open" | "handoff" | "closed",
     startedAt: row.started_at,
     lastMessageAt: row.last_message_at,
+    hasKnowledgeGap: Boolean(row.knowledge_gaps?.length),
   };
 }
 
@@ -69,9 +72,12 @@ export async function listConversations(
   const { data, error } = await supabase
     .from("conversations")
     .select(
-      "id, employee_id, channel, status, started_at, last_message_at, ai_employees(name)",
+      "id, employee_id, channel, status, started_at, last_message_at, ai_employees(name), knowledge_gaps:messages!messages_conversation_fk(id)",
     )
     .eq("organization_id", organizationId)
+    .eq("knowledge_gaps.role", "assistant")
+    .contains("knowledge_gaps.metadata", { knowledgeGap: true })
+    .limit(1, { referencedTable: "knowledge_gaps" })
     .order("last_message_at", { ascending: false })
     .limit(Math.min(Math.max(limit, 1), 100));
 

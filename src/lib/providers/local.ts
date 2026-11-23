@@ -1,4 +1,4 @@
-import type { AiProvider, ChatCompletionInput, ChatCompletionResult, EmbeddingResult } from "./types";
+import { KNOWLEDGE_FOLLOW_UP_OFFER, type AiProvider, type ChatCompletionInput, type ChatCompletionResult, type EmbeddingResult } from "./types";
 
 const DIMENSIONS = 1536;
 
@@ -139,8 +139,16 @@ export function createLocalProvider(): AiProvider {
         text,
       );
 
+      const lastAssistant = input.messages.findLast((message) => message.role === "assistant");
+      const acceptsFollowUp =
+        lastAssistant?.content.endsWith(KNOWLEDGE_FOLLOW_UP_OFFER) &&
+        /^(?:yes(?: please)?|sure|please (?:check|do|follow up))[.!\s]*$/i.test(text.trim());
+      const handoffQuestion = acceptsFollowUp
+        ? input.messages.slice(0, -1).findLast((message) => message.role === "user")?.content ?? text
+        : text;
+
       if (
-        wantsHuman &&
+        (wantsHuman || acceptsFollowUp) &&
         input.tools?.some((tool) => tool.name === "request_human_handoff")
       ) {
         return {
@@ -150,7 +158,7 @@ export function createLocalProvider(): AiProvider {
               id: "local_handoff_1",
               name: "request_human_handoff",
               arguments: JSON.stringify({
-                reason: `Customer asked to speak with a person: ${text
+                reason: `Customer requested human follow-up: ${handoffQuestion
                   .replace(/\s+/g, " ")
                   .slice(0, 180)}`,
               }),
@@ -162,7 +170,7 @@ export function createLocalProvider(): AiProvider {
         };
       }
 
-      const lastAssistant = input.messages.findLast((message) => message.role === "assistant");
+      let knowledgeGap = false;
       let reply =
         "This workspace is running in local demo mode, so no external model was called. " +
         "The governed handoff flow still works: ask to speak to a person and I will request your confirmation before recording it.";
@@ -178,7 +186,7 @@ export function createLocalProvider(): AiProvider {
           "Imagine we are planning a visit to a quiet garden. " +
           "First we would choose a path, then stop beside the pond and look for birds. " +
           "You can start speaking anywhere in this reply to switch back to your microphone.";
-      } else if (input.channel === "internal" && text.trim()) {
+      } else if (text.trim()) {
         const query = buildPlaygroundKnowledgeQuery(text, input.messages);
         const excerpt = findKnowledgeExcerpt(query, input.knowledge);
         const attribute = productAttribute(query);
@@ -189,23 +197,27 @@ export function createLocalProvider(): AiProvider {
             const sentence = excerpt.replace(/^\p{L}/u, (letter) => letter.toUpperCase());
             reply = /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
           } else {
-            reply = "I don’t have a saved price for that product. I can put you in touch with a teammate if you’d like.";
+            knowledgeGap = true;
+            reply = "I don’t have a saved price for that product.";
           }
         } else if (attribute && !productTerms(query).length) {
           reply = `Which product’s ${attribute} would you like me to check?`;
         } else if (attribute) {
+          knowledgeGap = !excerpt;
           reply = excerpt
             ? excerpt.replace(/^\p{L}/u, (letter) => letter.toUpperCase())
-            : `I don’t have the ${attribute} for that product. Is there another detail you’d like to check?`;
+            : `I can’t verify the ${attribute} for that product right now.`;
         } else {
+          knowledgeGap = !excerpt;
           reply = excerpt
             ? `From the saved knowledge: ${excerpt}`
-            : "I don’t have that detail. Could you tell me a little more about what you’re looking for?";
+            : "I don’t have that information right now.";
         }
       }
 
       return {
         text: reply,
+        ...(knowledgeGap ? { knowledgeGap } : {}),
         toolCalls: [],
         finishReason: "stop",
         providerId: "local-demo",

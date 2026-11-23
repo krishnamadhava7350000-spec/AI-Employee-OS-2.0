@@ -150,7 +150,7 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     name: "request_human_handoff",
     label: "Request a human handoff",
     description:
-      "Record a request for a person to follow up with the customer. Use only when the customer asks for a human or the question cannot be safely answered. Requires the customer's explicit confirmation.",
+      "Record a request for a person to follow up with the customer. Use only when the customer requests a human follow-up or accepts an offer of follow-up. Requires the customer's explicit confirmation.",
     parameters: {
       type: "object",
       properties: {

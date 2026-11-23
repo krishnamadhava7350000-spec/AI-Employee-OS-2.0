@@ -146,6 +146,39 @@ describe("Brain lifecycle", () => {
     ]);
   });
 
+  it("links a missing detail to the customer question without creating a handoff", async () => {
+    const { fake, service } = setup();
+    const { provider } = fakeProvider("I can’t verify the color of the car.\n[KNOWLEDGE_GAP]");
+    const input = {
+      service,
+      employee,
+      organizationName: "Acme",
+      conversation,
+      channel: "web" as const,
+      actor: { type: "customer" as const, id: "session-1" },
+    };
+
+    const reply = await runBrain({ ...input, userText: "What color is the car?", provider });
+
+    expect(reply.text).toBe("I can’t verify the color of the car. If you’d like, I can ask our team to check and follow up.");
+    const [question, answer] = fake.table("messages");
+    expect(answer?.metadata).toMatchObject({ knowledgeGap: true, questionMessageId: question?.id });
+    expect(fake.table("brain_actions")).toHaveLength(0);
+    expect(fake.table("handoffs")).toHaveLength(0);
+
+    fake.table("messages").forEach((row, index) => {
+      row.created_at = new Date(index).toISOString();
+    });
+    const accepted = await runBrain({
+      ...input,
+      userText: "Yes please",
+      provider: createLocalProvider(),
+    });
+    expect(accepted.action?.status).toBe("awaiting_confirmation");
+    expect(accepted.action?.summary).toContain("What color is the car?");
+    expect(fake.table("handoffs")).toHaveLength(0);
+  });
+
   it("blocks prompt injection before the provider is called", async () => {
     const { fake, service } = setup();
     const { provider, calls } = fakeProvider("Should never be used");

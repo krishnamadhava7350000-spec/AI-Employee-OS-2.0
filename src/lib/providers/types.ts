@@ -45,6 +45,7 @@ export type ChatCompletionInput = {
 
 export type ChatCompletionResult = {
   text: string;
+  knowledgeGap?: boolean;
   toolCalls: ChatToolCall[];
   finishReason: string;
   providerId: string;
@@ -93,3 +94,6 @@ export type AiProvider = {
   generateText?(input: TextGenerationInput): Promise<TextGenerationResult>;
   embed?(input: EmbeddingInput): Promise<EmbeddingResult>;
 };
+
+export const KNOWLEDGE_FOLLOW_UP_OFFER =
+  "If you’d like, I can ask our team to check and follow up.";

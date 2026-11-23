@@ -80,6 +80,9 @@ export default async function ConversationsPage() {
                       <span className={statusClass(conversation.status)}>
                         {conversation.status}
                       </span>
+                      {conversation.hasKnowledgeGap && (
+                        <span className="badge badge-warn ml-2">Knowledge gap</span>
+                      )}
                     </td>
                     <td className="whitespace-nowrap text-[11px] text-muted">
                       {formatDate(conversation.startedAt)}
