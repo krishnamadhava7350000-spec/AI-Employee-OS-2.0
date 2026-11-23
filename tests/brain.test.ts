@@ -252,6 +252,25 @@ describe("Brain lifecycle", () => {
       }),
     ).rejects.toMatchObject({ code: "conflict" });
 
+    for (const userText of ["Okay", "Thanks"]) {
+      fake.table("messages").forEach((row, index) => {
+        row.created_at = new Date(index).toISOString();
+      });
+      const acknowledgement = await runBrain({
+        service,
+        employee,
+        organizationName: "Acme",
+        conversation,
+        channel: "web",
+        actor: { type: "customer", id: "session-1" },
+        userText,
+        provider,
+      });
+      expect(acknowledgement.text).toContain("already recorded");
+      expect(acknowledgement.action).toBeUndefined();
+    }
+
+    expect(fake.table("brain_actions")).toHaveLength(1);
     expect(fake.table("handoffs")).toHaveLength(1);
   });
 

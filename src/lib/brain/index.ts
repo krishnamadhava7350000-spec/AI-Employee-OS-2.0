@@ -147,6 +147,21 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   }
 
   const history = await listRecentMessages(service, conversation.id, 18);
+  const lastAssistant = history.findLast((message) => message.role === "assistant");
+  const lastMetadata = lastAssistant?.metadata;
+  const followsRecordedHandoff =
+    lastMetadata?.toolName === "request_human_handoff" &&
+    (lastMetadata.verified === true || lastMetadata.handoffAcknowledgement === true);
+  if (followsRecordedHandoff && /^(?:ok(?:ay)?|thanks?(?: you)?|thank you|got it|alright)(?:[,\s]+(?:thanks|thank you))?[.!\s]*$/iu.test(userText)) {
+    const text = "You’re welcome. Your follow-up request is already recorded.";
+    await persist(text, [], {
+      toolName: "request_human_handoff",
+      handoffAcknowledgement: true,
+    });
+    await audit("chat.replied", { citationCount: 0, handoffAcknowledgement: true });
+    return { text, citations: [] };
+  }
+
   const provider = input.provider ?? getAiProvider();
   const query = channel === "internal"
     ? buildPlaygroundKnowledgeQuery(userText, history)
