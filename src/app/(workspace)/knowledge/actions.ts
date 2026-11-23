@@ -7,7 +7,7 @@ import { requireOrganizationContext } from "@/lib/auth/session";
 import { deleteKnowledgeDocument } from "@/lib/data/knowledge";
 import { isAppError } from "@/lib/errors";
 import { extractUpload, type ExtractedUpload } from "@/lib/knowledge/extract";
-import { ingestKnowledge } from "@/lib/knowledge/ingest";
+import { ingestKnowledge, type IngestResult } from "@/lib/knowledge/ingest";
 import { logger } from "@/lib/logging/logger";
 import {
   knowledgeTextSchema,
@@ -39,8 +39,9 @@ export async function createTextKnowledgeAction(
     fail(parsed.error.issues[0]?.message ?? "Check the knowledge form.");
   }
 
+  let result: IngestResult;
   try {
-    const result = await ingestKnowledge({
+    result = await ingestKnowledge({
       supabase: context.supabase,
       organizationId: context.activeOrganization.id,
       title: parsed.data.title,
@@ -48,17 +49,6 @@ export async function createTextKnowledgeAction(
       sourceType: "text",
     });
 
-    logger.info("knowledge.text_ingested", {
-      userId: context.user.id,
-      organizationId: context.activeOrganization.id,
-      documentId: result.documentId,
-      duplicate: result.duplicate,
-      chunkCount: result.chunkCount,
-    });
-
-    revalidatePath("/knowledge");
-    revalidatePath("/dashboard");
-    redirect(`/knowledge?saved=${result.duplicate ? "duplicate" : "1"}`);
   } catch (error) {
     logger.error("knowledge.text_ingest_failed", {
       userId: context.user.id,
@@ -71,6 +61,17 @@ export async function createTextKnowledgeAction(
         : "The knowledge could not be indexed.",
     );
   }
+  logger.info("knowledge.text_ingested", {
+    userId: context.user.id,
+    organizationId: context.activeOrganization.id,
+    documentId: result.documentId,
+    duplicate: result.duplicate,
+    chunkCount: result.chunkCount,
+  });
+
+  revalidatePath("/knowledge");
+  revalidatePath("/dashboard");
+  redirect(`/knowledge?saved=${result.duplicate ? "duplicate" : "1"}`);
 }
 
 export async function uploadKnowledgeAction(
@@ -106,8 +107,9 @@ export async function uploadKnowledgeAction(
     );
   }
 
+  let result: IngestResult;
   try {
-    const result = await ingestKnowledge({
+    result = await ingestKnowledge({
       supabase: context.supabase,
       organizationId: context.activeOrganization.id,
       title: titleParsed.data,
@@ -120,18 +122,6 @@ export async function uploadKnowledgeAction(
       },
     });
 
-    logger.info("knowledge.upload_ingested", {
-      userId: context.user.id,
-      organizationId: context.activeOrganization.id,
-      documentId: result.documentId,
-      duplicate: result.duplicate,
-      chunkCount: result.chunkCount,
-      sizeBytes: extracted.sizeBytes,
-    });
-
-    revalidatePath("/knowledge");
-    revalidatePath("/dashboard");
-    redirect(`/knowledge?saved=${result.duplicate ? "duplicate" : "1"}`);
   } catch (error) {
     logger.error("knowledge.upload_ingest_failed", {
       userId: context.user.id,
@@ -144,6 +134,18 @@ export async function uploadKnowledgeAction(
         : "The document could not be indexed.",
     );
   }
+  logger.info("knowledge.upload_ingested", {
+    userId: context.user.id,
+    organizationId: context.activeOrganization.id,
+    documentId: result.documentId,
+    duplicate: result.duplicate,
+    chunkCount: result.chunkCount,
+    sizeBytes: extracted.sizeBytes,
+  });
+
+  revalidatePath("/knowledge");
+  revalidatePath("/dashboard");
+  redirect(`/knowledge?saved=${result.duplicate ? "duplicate" : "1"}`);
 }
 
 export async function deleteKnowledgeAction(
