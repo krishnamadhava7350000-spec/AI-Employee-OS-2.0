@@ -274,6 +274,31 @@ describe("Brain lifecycle", () => {
       }
     }
 
+    const askForContact = (provider: AiProvider, channel: "web" | "internal" = "web") => runBrain({
+      service,
+      employee,
+      organizationName: "Acme",
+      conversation: { ...conversation, status: "handoff", channel },
+      channel,
+      actor: { type: "customer", id: "session-1" },
+      userText: "What is the contact number?",
+      provider,
+    });
+
+    const repeatProposal = await askForContact(provider);
+    expect(repeatProposal.text).toContain("Your follow-up request is already recorded.");
+    expect(repeatProposal.action).toBeUndefined();
+
+    const contactProvider = fakeProvider("I don’t have a verified contact number.\n[KNOWLEDGE_GAP]").provider;
+    const generateChat = vi.fn(contactProvider.generateChat!);
+    const contact = await askForContact({ ...contactProvider, generateChat });
+    expect(generateChat.mock.calls[0]?.[0].tools).toBeUndefined();
+    expect(contact.text).toBe("I don’t have a verified contact number.");
+    const playgroundContact = await askForContact(contactProvider, "internal");
+    expect(playgroundContact.text).toContain("Playground example only: 1234567890 is a placeholder.");
+    expect(playgroundContact.action).toBeUndefined();
+    expect(contact.action).toBeUndefined();
+
     expect(fake.table("brain_actions")).toHaveLength(1);
     expect(fake.table("handoffs")).toHaveLength(1);
   });

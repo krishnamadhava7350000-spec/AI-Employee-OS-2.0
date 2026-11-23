@@ -162,8 +162,10 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   const isAcknowledgement =
     followsRecordedHandoff &&
     /^(?:ok(?:ay)?|thanks?|thank you|got it|alright)(?:[,\s]+(?:thanks|thank you))?[.!\s]*$/iu.test(userText);
-  const isStatusQuestion = asksFollowUpStatus &&
-    (conversation.status === "handoff" || Boolean(recordedHandoff));
+  const hasRecordedHandoff = conversation.status === "handoff" || Boolean(recordedHandoff);
+  const isStatusQuestion = asksFollowUpStatus && hasRecordedHandoff;
+  const isContactQuestion = hasRecordedHandoff &&
+    /\b(?:contact (?:number|details|information|info)|phone(?: number)?|telephone|email(?: address)?|number (?:to|can I) (?:call|dial)|how (?:can|do) I (?:reach|contact|call|email))\b/i.test(userText);
 
   if (isAcknowledgement || isStatusQuestion) {
     const reference = recordedHandoff?.metadata.reference;
@@ -217,7 +219,9 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   }));
   const retrievedTitles = uniqueTitles(matches);
 
-  const tools = listToolsForEmployee(employee.allowedTools, channel);
+  const tools = listToolsForEmployee(employee.allowedTools, channel).filter(
+    (tool) => !isContactQuestion || tool.name !== "request_human_handoff",
+  );
   const conversationMessages = buildConversationMessages(history);
   // The playground displays the greeting before the first stored message.
   if (channel === "internal" && history.length === 1 && employee.greeting.trim()) {
@@ -230,7 +234,10 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   const messages: ChatMessage[] = [
     {
       role: "system",
-      content: buildSystemPrompt({ employee, organizationName, knowledge }),
+      content: buildSystemPrompt({ employee, organizationName, knowledge }) +
+        (isContactQuestion
+          ? "\nThe follow-up is already recorded. Answer the current contact question using only public business contact details from the knowledge excerpts. If no such details are available, say so. Do not ask for the customer's contact details or offer another follow-up."
+          : ""),
     },
     ...conversationMessages,
   ];
@@ -264,7 +271,17 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     return { text: SAFE_PROVIDER_FAILURE, citations: [] };
   }
 
+  const contactExample = channel === "internal" &&
+    /\b(?:number|phone|telephone|call|dial)\b/i.test(userText)
+    ? " Playground example only: 1234567890 is a placeholder."
+    : "";
   const toolCall = completion.toolCalls[0];
+  if (isContactQuestion && toolCall?.name === "request_human_handoff") {
+    const text = `I don’t have verified contact details to share. Your follow-up request is already recorded.${contactExample}`;
+    await persist(text, []);
+    await audit("chat.replied", { citationCount: 0 });
+    return { text, citations: [] };
+  }
 
   if (!toolCall) {
     const knowledgeMarker = /(?:^|\n)\s*\[KNOWLEDGE_GAP\]\s*$/u;
@@ -278,7 +295,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     const canFollowUp = tools.some((tool) => tool.name === "request_human_handoff");
     const text = knowledgeGap && canFollowUp
       ? `${guarded.text} ${KNOWLEDGE_FOLLOW_UP_OFFER}`
-      : guarded.text;
+      : `${guarded.text}${knowledgeGap && isContactQuestion ? contactExample : ""}`;
     await persist(text, guarded.citations, {
       flagged: guarded.flagged,
       ...(knowledgeGap && { knowledgeGap: true, questionMessageId: userMessage.id }),
