@@ -152,8 +152,27 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   const followsRecordedHandoff =
     lastMetadata?.toolName === "request_human_handoff" &&
     (lastMetadata.verified === true || lastMetadata.handoffAcknowledgement === true);
-  if (followsRecordedHandoff && /^(?:ok(?:ay)?|thanks?(?: you)?|thank you|got it|alright)(?:[,\s]+(?:thanks|thank you))?[.!\s]*$/iu.test(userText)) {
-    const text = "You’re welcome. Your follow-up request is already recorded.";
+  const recordedHandoff = history.findLast(
+    ({ role, metadata }) => role === "assistant" &&
+      metadata.toolName === "request_human_handoff" && metadata.verified === true,
+  );
+  const asksFollowUpStatus =
+    /\b(?:when|how (?:soon|long)|status|(?:any|an|the) update|(?:has|have) .* responded|still waiting|response time|time\s?frame|eta)\b/i.test(userText) &&
+    /\b(?:contact|call|reply|respond|follow[ -]?up|hear back|team(?:mate)?|request|reference|waiting)\b/i.test(userText);
+  const isAcknowledgement =
+    followsRecordedHandoff &&
+    /^(?:ok(?:ay)?|thanks?|thank you|got it|alright)(?:[,\s]+(?:thanks|thank you))?[.!\s]*$/iu.test(userText);
+  const isStatusQuestion = asksFollowUpStatus &&
+    (conversation.status === "handoff" || Boolean(recordedHandoff));
+
+  if (isAcknowledgement || isStatusQuestion) {
+    const reference = recordedHandoff?.metadata.reference;
+    const referenceText = typeof reference === "string" && /^[0-9a-f]{8}$/i.test(reference)
+      ? ` Your reference is ${reference}.`
+      : "";
+    const text = isStatusQuestion
+      ? `Your follow-up request is already recorded.${referenceText} I don’t have a confirmed response time from the team yet.`
+      : "You’re welcome. Your follow-up request is already recorded.";
     await persist(text, [], {
       toolName: "request_human_handoff",
       handoffAcknowledgement: true,

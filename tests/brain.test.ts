@@ -252,7 +252,7 @@ describe("Brain lifecycle", () => {
       }),
     ).rejects.toMatchObject({ code: "conflict" });
 
-    for (const userText of ["Okay", "Thanks"]) {
+    for (const userText of ["When will they contact me?", "Okay", "Thanks"]) {
       fake.table("messages").forEach((row, index) => {
         row.created_at = new Date(index).toISOString();
       });
@@ -268,6 +268,10 @@ describe("Brain lifecycle", () => {
       });
       expect(acknowledgement.text).toContain("already recorded");
       expect(acknowledgement.action).toBeUndefined();
+      if (userText.startsWith("When")) {
+        expect(acknowledgement.text).toContain("I don’t have a confirmed response time");
+        expect(acknowledgement.text).toContain(confirmed.action?.reference);
+      }
     }
 
     expect(fake.table("brain_actions")).toHaveLength(1);
