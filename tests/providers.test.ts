@@ -105,7 +105,6 @@ describe("Experiential Labs adapter", () => {
 
   it.each([
     "claude-haiku-5.5",
-    "clef",
     "deepseek-v4.1-flash",
     "deepseek-v4.1-flash-1017",
     "deepseek-v4-flash",

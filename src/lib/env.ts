@@ -4,6 +4,11 @@ import { ConfigError } from "@/lib/errors";
 export const LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
+export function resolveExperientialChatModel(value?: string): string {
+  const model = value?.trim();
+  return !model || model.toLowerCase() === "clef" ? "gpt-6-luna" : model;
+}
+
 type EnvSource = Record<string, string | undefined>;
 
 /** Read env explicitly so bundlers can inline the public values. */
@@ -75,7 +80,7 @@ const serverEnvSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: optionalSecret,
   EXPLABS_API_KEY: optionalSecret,
   EXPLABS_BASE_URL: optionalHttpUrl,
-  EXPLABS_MODEL: z.string().trim().min(1).default("gpt-6-luna"),
+  EXPLABS_MODEL: z.string().optional().transform(resolveExperientialChatModel),
   EXPLABS_EMBEDDING_MODEL: z
     .string()
     .trim()

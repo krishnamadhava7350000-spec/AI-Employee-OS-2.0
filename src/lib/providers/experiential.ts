@@ -20,7 +20,6 @@ export type ExperientialConfig = {
 const DEFAULT_BASE_URL = "https://api.experientiallabs.ai/v1";
 const GATEWAY_CHAT_MODELS = new Set([
   "claude-haiku-5.5",
-  "clef",
   "deepseek-v4.1-flash",
   "deepseek-v4.1-flash-1017",
   "deepseek-v4-flash",

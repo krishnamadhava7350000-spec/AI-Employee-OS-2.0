@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  getProviderStatus,
   providerHealthStatus,
   publicChatLabel,
   type ProviderMode,
@@ -8,6 +9,19 @@ import {
 const MODES: ProviderMode[] = ["experiential", "demo", "disabled"];
 
 describe("provider health status", () => {
+  it("uses Luna when an older environment still selects Clef", () => {
+    vi.stubEnv("EXPLABS_API_KEY", "mock-key");
+    vi.stubEnv("EXPLABS_MODEL", "clef");
+    try {
+      expect(getProviderStatus()).toMatchObject({
+        mode: "experiential",
+        model: "gpt-6-luna",
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("maps each runtime provider mode to its own health value", () => {
     expect(providerHealthStatus("experiential")).toBe("available");
     expect(providerHealthStatus("demo")).toBe("demo");

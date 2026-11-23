@@ -1,6 +1,7 @@
 import "server-only";
 
 import { AppError } from "@/lib/errors";
+import { resolveExperientialChatModel } from "@/lib/env";
 import { createExperientialProvider } from "./experiential";
 import { createLocalProvider } from "./local";
 import type { AiProvider } from "./types";
@@ -57,7 +58,7 @@ function readSettings() {
     apiKey,
     allowDemo,
     baseUrl: process.env.EXPLABS_BASE_URL?.trim() || undefined,
-    model: process.env.EXPLABS_MODEL?.trim() || "gpt-6-luna",
+    model: resolveExperientialChatModel(process.env.EXPLABS_MODEL),
     embeddingModel:
       process.env.EXPLABS_EMBEDDING_MODEL?.trim() || "text-embedding-3-small",
     dimensions: Number(process.env.EMBEDDING_DIMENSIONS || 1536),
