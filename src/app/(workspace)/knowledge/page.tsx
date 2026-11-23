@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { PageHeader } from "@/components/workspace/page-header";
 import { SubmitButton } from "@/components/submit-button";
+import { KnowledgeNoteForm } from "@/components/workspace/knowledge-note-form";
 import {
   createTextKnowledgeAction,
   deleteKnowledgeAction,
@@ -95,49 +96,9 @@ export default async function KnowledgePage({
         <div className="mb-3 grid gap-3 lg:grid-cols-2">
           <section className="panel">
             <div className="panel-head">
-              <h2 className="text-[13.5px] font-medium">Paste text</h2>
-              <span className="badge">Fastest</span>
+              <h2 className="text-[13.5px] font-medium">Add a knowledge note</h2>
             </div>
-            <form action={createTextKnowledgeAction} className="space-y-4 p-5">
-              <div>
-                <label className="field-label" htmlFor="text-title">
-                  Title
-                </label>
-                <input
-                  id="text-title"
-                  name="title"
-                  className="input"
-                  minLength={2}
-                  maxLength={160}
-                  required
-                />
-              </div>
-              <div>
-                <label className="field-label" htmlFor="text-content">
-                  Content
-                </label>
-                <textarea
-                  id="text-content"
-                  name="content"
-                  className="input min-h-[190px] resize-y"
-                  minLength={20}
-                  maxLength={500000}
-                  placeholder="Paste policies, FAQs, service details or scripts…"
-                  required
-                />
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-[10.5px] leading-relaxed text-faint">
-                  Normalized, chunked and embedded on save.
-                </p>
-                <SubmitButton
-                  className="btn btn-primary btn-sm shrink-0"
-                  pendingLabel="Indexing…"
-                >
-                  Add knowledge
-                </SubmitButton>
-              </div>
-            </form>
+            <KnowledgeNoteForm saveAction={createTextKnowledgeAction} />
           </section>
 
           <section className="panel">

@@ -2,23 +2,13 @@
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { watchForSpeech } from "./speech-interruption";
+import {
+  getDictationLanguages,
+  getSpeechRecognition,
+  type Recognition,
+  type RecognitionConstructor,
+} from "@/lib/browser-speech";
 
-type Recognition = {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  start(): void;
-  stop(): void;
-  abort(): void;
-  onresult: ((event: {
-    resultIndex: number;
-    results: ArrayLike<{ isFinal: boolean; 0?: { transcript: string } }>;
-  }) => void) | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
-};
-
-type RecognitionConstructor = new () => Recognition;
 export type PlaybackControl = { toggle: (id: string, text: string) => void };
 export type PlaybackPosition = { id: string; start: number; end: number };
 
@@ -68,13 +58,8 @@ export function PlaygroundVoice({
   }, [onVoiceTurn]);
 
   useEffect(() => {
-    const browser = window as Window & {
-      SpeechRecognition?: RecognitionConstructor;
-      webkitSpeechRecognition?: RecognitionConstructor;
-    };
-    const constructor = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
-    setRecognitionType(() => constructor);
-    setLanguages([...new Set([...navigator.languages, "en-IN", "en-US", "hi-IN", "te-IN"])]);
+    setRecognitionType(() => getSpeechRecognition());
+    setLanguages(getDictationLanguages());
     setCanPlay(Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance));
 
     return () => {
