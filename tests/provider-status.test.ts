@@ -12,6 +12,7 @@ describe("provider health status", () => {
   it("uses Luna when an older environment still selects Clef", () => {
     vi.stubEnv("EXPLABS_API_KEY", "mock-key");
     vi.stubEnv("EXPLABS_MODEL", "clef");
+    vi.stubEnv("EXPLABS_AUTO_SWITCH", "false");
     try {
       expect(getProviderStatus()).toMatchObject({
         mode: "experiential",

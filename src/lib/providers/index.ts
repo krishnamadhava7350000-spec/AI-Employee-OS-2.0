@@ -3,6 +3,7 @@ import "server-only";
 import { AppError } from "@/lib/errors";
 import { resolveExperientialChatModel } from "@/lib/env";
 import { createExperientialProvider } from "./experiential";
+import { createChatFailoverProvider, rankedFreeChatModels } from "./chat-failover";
 import { createLocalProvider } from "./local";
 import type { AiProvider } from "./types";
 
@@ -50,15 +51,19 @@ let cached: AiProvider | undefined;
 
 function readSettings() {
   const apiKey = process.env.EXPLABS_API_KEY?.trim();
+  const autoSwitch = process.env.EXPLABS_AUTO_SWITCH === "true";
+  const freeModels = rankedFreeChatModels(process.env.EXPLABS_FREE_CHAT_MODELS);
   const allowDemo =
     process.env.NODE_ENV !== "production" ||
     process.env.ALLOW_DEMO_PROVIDER === "true";
 
   return {
-    apiKey,
+    apiKey: !autoSwitch || freeModels.length > 0 ? apiKey : undefined,
+    autoSwitch,
+    freeModels,
     allowDemo,
     baseUrl: process.env.EXPLABS_BASE_URL?.trim() || undefined,
-    model: resolveExperientialChatModel(process.env.EXPLABS_MODEL),
+    model: autoSwitch && freeModels[0] ? freeModels[0] : resolveExperientialChatModel(process.env.EXPLABS_MODEL),
     embeddingModel:
       process.env.EXPLABS_EMBEDDING_MODEL?.trim() || "text-embedding-3-small",
     dimensions: Number(process.env.EMBEDDING_DIMENSIONS || 1536),
@@ -75,8 +80,9 @@ export function getProviderStatus(): ProviderStatus {
       model: settings.model,
       embeddingModel: settings.embeddingModel,
       dimensions: settings.dimensions,
-      detail:
-        "Chat and embeddings are routed through the approved Experiential Labs gateway. No fallback provider is activated automatically.",
+      detail: settings.autoSwitch
+        ? "Chat switches among the configured free Experiential models after a model-specific rejection."
+        : "Chat and embeddings are routed through the approved Experiential Labs gateway. Automatic switching is off.",
     };
   }
 
@@ -87,8 +93,9 @@ export function getProviderStatus(): ProviderStatus {
       model: "local-demo",
       embeddingModel: "local-hash-v1",
       dimensions: 1536,
-      detail:
-        "No provider key is configured. Deterministic local responses and hash embeddings are enabled for development only.",
+      detail: settings.autoSwitch && settings.freeModels.length === 0
+        ? "Automatic switching has no eligible gateway models. The local demo provider is active."
+        : "No provider key is configured. Deterministic local responses and hash embeddings are enabled for development only.",
     };
   }
 
@@ -109,13 +116,16 @@ export function getAiProvider(): AiProvider {
   const settings = readSettings();
 
   if (settings.apiKey) {
-    cached = createExperientialProvider({
+    const config = {
       apiKey: settings.apiKey,
       baseUrl: settings.baseUrl,
       model: settings.model,
       embeddingModel: settings.embeddingModel,
       dimensions: settings.dimensions,
-    });
+    };
+    cached = settings.autoSwitch
+      ? createChatFailoverProvider(config, settings.freeModels, settings.allowDemo)
+      : createExperientialProvider(config);
     return cached;
   }
 

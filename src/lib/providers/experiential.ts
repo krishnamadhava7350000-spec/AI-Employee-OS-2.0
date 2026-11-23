@@ -59,6 +59,13 @@ async function postJson(
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
+    let gatewayCode: string | undefined;
+    try {
+      const code = JSON.parse(detail)?.error?.code;
+      if (typeof code === "string" && /^[a-z_]{1,64}$/.test(code)) gatewayCode = code;
+    } catch {
+      // An unstructured error has no reliable model-level rejection signal.
+    }
     throw new AppError(
       "provider_unavailable",
       `AI provider returned HTTP ${response.status}`,
@@ -67,7 +74,7 @@ async function postJson(
           response.status === 429
             ? "The AI provider is rate limiting requests. Please try again shortly."
             : "The AI provider is unavailable right now. Please try again shortly.",
-        cause: { status: response.status, detail: detail.slice(0, 300) },
+        cause: { status: response.status, gatewayCode, detail: detail.slice(0, 300) },
       },
     );
   }

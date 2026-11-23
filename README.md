@@ -110,6 +110,7 @@ Prerequisites: Node.js 20+ (verified on 24) and npm.
    | `NEXT_PUBLIC_SITE_URL` | Production | Canonical origin used for auth redirects, links and origin checks |
    | `EXPLABS_API_KEY` | No | Enables the approved chat/embedding gateway |
    | `EXPLABS_BASE_URL`, `EXPLABS_MODEL`, `EXPLABS_EMBEDDING_MODEL` | No | Provider overrides; defaults match the 1536-dimension schema |
+   | `EXPLABS_AUTO_SWITCH`, `EXPLABS_FREE_CHAT_MODELS` | No | Set auto-switch to `true` and provide a comma-separated list of verified-free chat model IDs |
    | `EMBEDDING_DIMENSIONS` | No | Must be `1536` for the stored vector column |
    | `ALLOW_DEMO_PROVIDER` | No | Explicitly allow the local demo provider in production |
    | `CHAT_IP_SALT` | Production | Salt for hashed rate-limit IP buckets |
