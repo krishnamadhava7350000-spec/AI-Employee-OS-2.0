@@ -114,6 +114,26 @@ describe("Brain lifecycle", () => {
     expect(reply.citations).toEqual([{ title: "Sari prices" }]);
   });
 
+  it("answers a greeting in the playground without repeating the opener", async () => {
+    const { service } = setup();
+    const { provider, calls } = fakeProvider(employee.greeting);
+
+    const reply = await runBrain({
+      service,
+      employee,
+      organizationName: "Acme",
+      conversation: { ...conversation, channel: "internal" },
+      channel: "internal",
+      actor: { type: "user", id: "owner-1" },
+      userText: "Oh, hello!",
+      provider,
+    });
+
+    expect(reply.text).toContain("Tell me a little about what you’re looking for.");
+    expect(reply.text).not.toContain(employee.greeting);
+    expect(calls()).toBe(0);
+  });
+
   it("includes the visible playground greeting on the first turn and uses saved history thereafter", async () => {
     const { fake, service } = setup();
     const { provider } = fakeProvider("What can I help you with next?");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { PlaygroundVoice, type PlaybackControl, type PlaybackPosition } from "./playground-voice";
 
 type Citation = { title: string };
@@ -102,6 +102,13 @@ export function EmployeeChat({
       behavior: "smooth",
     });
   }, [messages, pending]);
+
+  const keepTypingInView = useCallback(() => {
+    const log = logRef.current;
+    if (log && log.scrollHeight - log.scrollTop - log.clientHeight < 96) {
+      log.scrollTop = log.scrollHeight;
+    }
+  }, []);
 
   const appendReply = (reply: Reply) => {
     setMessages((current) => [
@@ -322,8 +329,10 @@ export function EmployeeChat({
       <div className="chat-log" ref={logRef} aria-live="polite">
         <div className="chat-row assistant">
           {mode === "internal" ? <div className="playground-reply">
-            <PlaygroundGreeting
-              greeting={greeting}
+            <PlaygroundTypedReply
+              text={greeting}
+              intro
+              onProgress={keepTypingInView}
               showImmediately={Boolean(pending || messages.length || playingMessageId)}
               playbackPosition={playbackPosition?.id === "greeting" ? playbackPosition : null}
               speaker={speakerButton("greeting", greeting, "Read greeting aloud")}
@@ -332,30 +341,31 @@ export function EmployeeChat({
         </div>
 
         {messages.map((message) => {
-          const bubble = (
-            <div className="chat-bubble">
-              <p className="whitespace-pre-wrap">
-                <SpokenText
-                  text={message.text}
-                  position={playbackPosition?.id === message.id ? playbackPosition : null}
-                />
-              </p>
-              {message.citations && message.citations.length > 0 && (
-                <p className="chat-sources">
-                  Sources:{" "}
-                  {message.citations.map((citation) => citation.title).join(" · ")}
-                </p>
-              )}
-            </div>
+          const position = playbackPosition?.id === message.id ? playbackPosition : null;
+          const citations = Boolean(message.citations?.length) && (
+            <p className="chat-sources">
+              Sources: {message.citations?.map((citation) => citation.title).join(" · ")}
+            </p>
           );
           return (
             <div key={message.id} className={`chat-row ${message.role}`}>
               {mode === "internal" && message.role === "assistant" ? (
                 <div className="playground-reply">
-                  {bubble}
-                  {speakerButton(message.id, message.text, "Read reply aloud")}
+                  <PlaygroundTypedReply
+                    text={message.text}
+                    showImmediately={playingMessageId === message.id}
+                    playbackPosition={position}
+                    onProgress={keepTypingInView}
+                    speaker={speakerButton(message.id, message.text, "Read reply aloud")}
+                    citations={citations}
+                  />
                 </div>
-              ) : bubble}
+              ) : (
+                <div className="chat-bubble">
+                  <p className="whitespace-pre-wrap">{message.text}</p>
+                  {citations}
+                </div>
+              )}
             </div>
           );
         })}
@@ -456,16 +466,22 @@ export function EmployeeChat({
   );
 }
 
-function PlaygroundGreeting({
-  greeting,
+function PlaygroundTypedReply({
+  text,
+  intro = false,
   showImmediately,
   speaker,
+  citations,
   playbackPosition,
+  onProgress,
 }: {
-  greeting: string;
+  text: string;
+  intro?: boolean;
   showImmediately: boolean;
   speaker: ReactNode;
+  citations?: ReactNode;
   playbackPosition: PlaybackPosition | null;
+  onProgress: () => void;
 }) {
   const [visible, setVisible] = useState("");
   const [typing, setTyping] = useState(false);
@@ -482,10 +498,10 @@ function PlaygroundGreeting({
       return;
     }
 
-    const letters = Array.from(new Intl.Segmenter().segment(greeting), ({ segment }) => segment);
+    const letters = Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment);
     const duration = Math.min(letters.length * 28, 1600);
-    const typingAt = performance.now() + 800;
-    const started = typingAt + 300;
+    const typingAt = performance.now() + (intro ? 800 : 0);
+    const started = typingAt + (intro ? 300 : 80);
     let frame: number;
     let previousCount = 0;
     let typingShown = false;
@@ -507,19 +523,26 @@ function PlaygroundGreeting({
 
     frame = requestAnimationFrame(reveal);
     return () => cancelAnimationFrame(frame);
-  }, [finished, greeting, showImmediately]);
+  }, [finished, intro, text, showImmediately]);
 
-  if (!greeting.trim()) return null;
+  useEffect(() => {
+    onProgress();
+  }, [typing, visible, finished, onProgress]);
+
+  if (!text.trim() && !citations) return null;
   const complete = finished || showImmediately;
   return (
     <>
-      <span className="sr-only">{greeting}</span>
+      <span className="sr-only">{text}</span>
       {(typing || complete) && (
-        <div className="chat-bubble whitespace-pre-wrap" aria-hidden="true">
-          {complete ? <SpokenText text={greeting} position={playbackPosition} /> : visible || "Typing…"}
-          {!complete && visible && (
-            <span className="ml-0.5 inline-block h-[1em] w-px translate-y-[0.1em] bg-current motion-safe:animate-pulse" />
-          )}
+        <div className="chat-bubble">
+          <p className="whitespace-pre-wrap" aria-hidden="true">
+            {complete ? <SpokenText text={text} position={playbackPosition} /> : visible || "Typing…"}
+            {!complete && visible && (
+              <span className="ml-0.5 inline-block h-[1em] w-px translate-y-[0.1em] bg-current motion-safe:animate-pulse" />
+            )}
+          </p>
+          {complete && citations}
         </div>
       )}
       {complete && speaker}

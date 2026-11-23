@@ -147,6 +147,17 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   }
 
   const history = await listRecentMessages(service, conversation.id, 18);
+  if (
+    channel === "internal" &&
+    employee.greeting.trim() &&
+    /^(?:(?:oh|um|uh)[,\s]+)?(?:hi|hey|hello)(?: there)?[.!?\s]*$/i.test(userText)
+  ) {
+    const text = "Hey, good to hear from you! Tell me a little about what you’re looking for.";
+    await persist(text, []);
+    await audit("chat.replied", { citationCount: 0 });
+    return { text, citations: [] };
+  }
+
   const lastAssistant = history.findLast((message) => message.role === "assistant");
   const lastMetadata = lastAssistant?.metadata;
   const followsRecordedHandoff =
