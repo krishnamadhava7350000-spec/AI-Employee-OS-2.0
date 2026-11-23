@@ -356,3 +356,21 @@ the whole codebase into `handover/` (git-ignored). Runtime secrets are never par
 2. Continue Phase 7 with continuous voice in the private playground and live public-widget QA. Add phone and WhatsApp in their respective phases behind the same Brain and action lifecycle.
 3. Add external tools one at a time, each with a verified effect and an idempotency key.
 4. Add analytics and billing only after usage and action data are trustworthy.
+
+### Planned capabilities by phase
+
+Each AI employee has a role, business knowledge, and permissions that carry across its
+enabled channels. Conversations gives the team one place to see what the customer asked,
+what the employee did, and which follow-up is still owed.
+
+| Phase | Planned capabilities |
+| --- | --- |
+| 8 · Phone | Receiving calls and placing individual outbound calls. Use separate inbound and outbound openings and record the call outcome and transcript in Conversations. |
+| 9 · WhatsApp | Send approved follow-up messages and link replies to the conversation history. |
+| 10 · Business integrations | Check calendar availability, create bookings after confirmation, and send scheduled reminders when a messaging channel is enabled. |
+| 11 · Leads and campaigns | Prepare contact lists, run approved bulk calling campaigns, and review lead and campaign outcomes. |
+| 12 · Analytics and billing | Track usage by employee, call minutes, spend limits, and invoices. Set rates from verified service costs. |
+| 13 · Premium experience | Add role templates for reception, sales, and support. Improve employee setup and the Conversations workspace, with clear light and dark themes. |
+
+Evaluate external services when their phase starts. Compare channel coverage, cost, and
+data handling before asking for approval to connect accounts or activate paid services.
