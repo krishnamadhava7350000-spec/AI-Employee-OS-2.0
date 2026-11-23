@@ -54,7 +54,6 @@ export function EmployeeChat({
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
   const [pendingAction, setPendingAction] = useState<ReplyAction>();
-  const formRef = useRef<HTMLFormElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const playbackControl = useRef<PlaybackControl>(null);
   const [playingMessageId, setPlayingMessageId] = useState<string | null>(null);
@@ -127,20 +126,31 @@ export function EmployeeChat({
   };
 
   const confirm = async (action: ReplyAction) => {
-    if (!publicId || !action.token) return;
+    if (pending || !action.token) return;
+    const endpoint = mode === "internal"
+      ? employeeId && conversationId && `/api/employees/${encodeURIComponent(employeeId)}/confirm`
+      : publicId && `/api/public/employees/${encodeURIComponent(publicId)}/confirm`;
+    if (!endpoint) {
+      setError("That confirmation is no longer available.");
+      return;
+    }
 
     setPending(true);
     setError(undefined);
     try {
       const response = await fetch(
-        `/api/public/employees/${encodeURIComponent(publicId)}/confirm`,
+        endpoint,
         {
           method: "POST",
           headers: {
             "content-type": "application/json",
-            ...(sessionToken ? { "x-chat-session": sessionToken } : {}),
+            ...(mode === "public" && sessionToken ? { "x-chat-session": sessionToken } : {}),
           },
-          body: JSON.stringify({ actionId: action.id, token: action.token }),
+          body: JSON.stringify({
+            actionId: action.id,
+            token: action.token,
+            ...(mode === "internal" ? { conversationId } : {}),
+          }),
         },
       );
 
@@ -163,8 +173,7 @@ export function EmployeeChat({
     }
   };
 
-  const send = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submitDraft = async () => {
     const content = text.trim();
 
     if (!content || pending || dictationActive || sessionState !== "ready") return;
@@ -383,7 +392,10 @@ export function EmployeeChat({
         </p>
       )}
 
-      <form ref={formRef} className={mode === "internal" ? "chat-form flex-col !items-stretch" : "chat-form"} onSubmit={send}>
+      <form className={mode === "internal" ? "chat-form flex-col !items-stretch" : "chat-form"} onSubmit={(event) => {
+        event.preventDefault();
+        void submitDraft();
+      }}>
         <label className="sr-only" htmlFor={`chat-message-${mode}`}>
           Message {employeeName}
         </label>
@@ -396,10 +408,9 @@ export function EmployeeChat({
             if (!event.target.value.trim()) setDictatedDraft(false);
           }}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              formRef.current?.requestSubmit();
-            }
+            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            if (!event.repeat) void submitDraft();
           }}
           placeholder={
             sessionState === "ready"

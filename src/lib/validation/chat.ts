@@ -34,3 +34,7 @@ export const confirmationRequestSchema = z.object({
     .string()
     .regex(/^[A-Za-z0-9_-]{43}$/, "Invalid confirmation token"),
 });
+
+export const internalConfirmationRequestSchema = confirmationRequestSchema.extend({
+  conversationId: uuidSchema,
+});
