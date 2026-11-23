@@ -33,8 +33,7 @@ export async function GET() {
     }
 
     // A reachable database is not enough: without a provider the chat cannot
-    // answer, so readiness is degraded rather than ok. Demo mode still answers
-    // and is reported explicitly as "demo".
+    // answer, so readiness is degraded rather than ok.
     const providerReady = providers !== "not_configured";
 
     return NextResponse.json(

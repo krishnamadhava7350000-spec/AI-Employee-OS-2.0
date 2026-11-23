@@ -1,6 +1,5 @@
 import { AppError } from "@/lib/errors";
 import { createExperientialProvider, type ExperientialConfig } from "./experiential";
-import { createLocalProvider } from "./local";
 import type { AiProvider } from "./types";
 
 const rankedModels = [
@@ -34,7 +33,6 @@ function rejectionKind(error: unknown): "model" | "account" | undefined {
 export function createChatFailoverProvider(
   config: ExperientialConfig,
   models: string[],
-  allowDemo: boolean,
 ): AiProvider {
   const primary = createExperientialProvider(config);
   const candidates = models.map((model) => createExperientialProvider({ ...config, model }));
@@ -54,7 +52,6 @@ export function createChatFailoverProvider(
         }
       }
 
-      if (allowDemo) return createLocalProvider().generateChat!(input);
       throw lastRejection ?? new AppError("provider_unavailable", "No eligible free chat model is configured");
     },
   };

@@ -23,22 +23,22 @@ it("tries ranked eligible models after a model-specific rejection", async () => 
     }));
   vi.stubGlobal("fetch", fetchMock);
 
-  const reply = await createChatFailoverProvider(config, models, true).generateChat!(input);
+  const reply = await createChatFailoverProvider(config, models).generateChat!(input);
 
   expect(reply.text).toBe("Hello from DeepSeek");
   expect(fetchMock.mock.calls.map(([, options]) => JSON.parse(String(options?.body)).model))
     .toEqual(["gpt-6-luna", "deepseek-v4.1-flash"]);
 });
 
-it("goes directly to demo after an account-level quota response", async () => {
+it("stops after an account-level quota response", async () => {
   const fetchMock = vi.fn().mockResolvedValue(Response.json(
     { error: { code: "insufficient_quota" } },
     { status: 429 },
   ));
   vi.stubGlobal("fetch", fetchMock);
 
-  await expect(createChatFailoverProvider(config, models, true).generateChat!(input))
-    .resolves.toMatchObject({ model: "local-demo" });
+  await expect(createChatFailoverProvider(config, models).generateChat!(input))
+    .rejects.toThrow("AI provider returned HTTP 429");
   expect(fetchMock).toHaveBeenCalledOnce();
 });
 
@@ -46,7 +46,7 @@ it("does not retry a transport failure with an unknown outcome", async () => {
   const fetchMock = vi.fn().mockRejectedValue(new DOMException("Timed out", "TimeoutError"));
   vi.stubGlobal("fetch", fetchMock);
 
-  await expect(createChatFailoverProvider(config, models, true).generateChat!(input))
+  await expect(createChatFailoverProvider(config, models).generateChat!(input))
     .rejects.toThrow("AI provider request failed");
   expect(fetchMock).toHaveBeenCalledOnce();
 });
@@ -55,7 +55,19 @@ it("makes no gateway calls if no free model is configured", async () => {
   const fetchMock = vi.fn();
   vi.stubGlobal("fetch", fetchMock);
 
-  await expect(createChatFailoverProvider(config, [], true).generateChat!(input))
-    .resolves.toMatchObject({ model: "local-demo" });
+  await expect(createChatFailoverProvider(config, []).generateChat!(input))
+    .rejects.toThrow("No eligible free chat model is configured");
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it("surfaces the last error when every approved model is rejected", async () => {
+  const fetchMock = vi.fn(async () => Response.json(
+    { error: { code: "model_unavailable" } },
+    { status: 404 },
+  ));
+  vi.stubGlobal("fetch", fetchMock);
+
+  await expect(createChatFailoverProvider(config, models).generateChat!(input))
+    .rejects.toThrow("AI provider returned HTTP 404");
+  expect(fetchMock).toHaveBeenCalledTimes(models.length);
 });

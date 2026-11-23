@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  getAiProvider,
   getProviderStatus,
   providerHealthStatus,
   publicChatLabel,
   type ProviderMode,
 } from "@/lib/providers";
 
-const MODES: ProviderMode[] = ["experiential", "demo", "disabled"];
+const MODES: ProviderMode[] = ["experiential", "disabled"];
 
 describe("provider health status", () => {
   it("uses Luna when an older environment still selects Clef", () => {
@@ -23,9 +24,28 @@ describe("provider health status", () => {
     }
   });
 
+  it.each([
+    ["", "false", "EXPLABS_API_KEY"],
+    ["mock-key", "true", "EXPLABS_FREE_CHAT_MODELS"],
+  ])("disables chat in development when gateway configuration is incomplete", (key, autoSwitch, missingSetting) => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("ALLOW_DEMO_PROVIDER", "true");
+    vi.stubEnv("EXPLABS_API_KEY", key);
+    vi.stubEnv("EXPLABS_AUTO_SWITCH", autoSwitch);
+    vi.stubEnv("EXPLABS_FREE_CHAT_MODELS", "");
+    try {
+      expect(getProviderStatus()).toMatchObject({
+        mode: "disabled",
+        detail: expect.stringContaining(missingSetting),
+      });
+      expect(getAiProvider).toThrow("Experiential Labs is not configured");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("maps each runtime provider mode to its own health value", () => {
     expect(providerHealthStatus("experiential")).toBe("available");
-    expect(providerHealthStatus("demo")).toBe("demo");
     expect(providerHealthStatus("disabled")).toBe("not_configured");
   });
 
@@ -43,18 +63,16 @@ describe("public chat label", () => {
 
   it("reports the transport as disabled when the service key is missing", () => {
     expect(publicChatLabel(false, "disabled")).toBe("Disabled");
-    expect(publicChatLabel(false, "demo")).toBe("Disabled");
     expect(publicChatLabel(false, "experiential")).toBe("Disabled");
   });
 
-  it("reports chat as available for the demo and approved providers", () => {
-    expect(publicChatLabel(true, "demo")).toBe("Available");
+  it("reports chat as available for the approved provider", () => {
     expect(publicChatLabel(true, "experiential")).toBe("Available");
   });
 
   it("only advertises availability when a provider can actually answer", () => {
     expect(
       MODES.filter((mode) => publicChatLabel(true, mode) === "Available"),
-    ).toEqual(["experiential", "demo"]);
+    ).toEqual(["experiential"]);
   });
 });

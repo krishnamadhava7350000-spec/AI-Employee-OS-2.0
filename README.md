@@ -39,8 +39,7 @@ Deployment and live-verification steps for these gates are tracked in the
 - **Next.js 15.5** App Router, React 19, TypeScript strict
 - **Tailwind CSS 4**, local Geist fonts
 - **Supabase** Postgres, Auth, RLS, pgvector
-- **Experiential Labs** OpenAI-compatible gateway for chat and embeddings, or the deterministic
-  local demo provider when no key is present outside production
+- **Experiential Labs** OpenAI-compatible gateway for chat and embeddings
 
 ## Quick start
 
@@ -108,11 +107,10 @@ Prerequisites: Node.js 20+ (verified on 24) and npm.
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Publishable/anon key (public by design) |
    | `SUPABASE_SERVICE_ROLE_KEY` | Public chat / Brain | Server-only key. Never expose or prefix with `NEXT_PUBLIC`. |
    | `NEXT_PUBLIC_SITE_URL` | Production | Canonical origin used for auth redirects, links and origin checks |
-   | `EXPLABS_API_KEY` | No | Enables the approved chat/embedding gateway |
+   | `EXPLABS_API_KEY` | Chat / knowledge indexing | Server-only gateway key |
    | `EXPLABS_BASE_URL`, `EXPLABS_MODEL`, `EXPLABS_EMBEDDING_MODEL` | No | Provider overrides; defaults match the 1536-dimension schema |
    | `EXPLABS_AUTO_SWITCH`, `EXPLABS_FREE_CHAT_MODELS` | No | Set auto-switch to `true` and provide a comma-separated list of verified-free chat model IDs |
    | `EMBEDDING_DIMENSIONS` | No | Must be `1536` for the stored vector column |
-   | `ALLOW_DEMO_PROVIDER` | No | Explicitly allow the local demo provider in production |
    | `CHAT_IP_SALT` | Production | Salt for hashed rate-limit IP buckets |
    | `LOG_LEVEL` | No | `debug`, `info` (default), `warn`, `error` |
 
@@ -267,7 +265,7 @@ Coverage highlights:
 - **Security gates** (`tests/security.test.ts`): input screening, output guards, origin allowlists,
   frame-ancestor policies, cookie parsing and token hashing.
 - **Chunking / providers** (`tests/chunk.test.ts`, `tests/providers.test.ts`): overlap and size
-  invariants, provider capability gates and deterministic demo behavior.
+  invariants, provider capability gates and provider failure handling.
 
 Route behavior was exercised with and without placeholder Supabase configuration: unconfigured
 protected routes redirect to `/setup`; configured but signed-out routes redirect to `/login`;
@@ -278,7 +276,7 @@ sign-in, a completed Google sign-in (same email, landing in the existing workspa
 creating another), organization creation through `/onboarding`, employee creation, and a
 playground chat through `/api/employees/[id]/chat`.
 
-Knowledge ingestion was also exercised end to end against the project with the demo provider: a
+Before demo mode was removed, knowledge ingestion was exercised end to end against the project: a
 document was chunked, embedded, stored as `ready` with one `local-hash-v1` embedding per chunk,
 re-submitted to prove checksum deduplication, retrieved for an employee with knowledge access
 `all` through the RLS-scoped `match_employee_knowledge` RPC, and then deleted. These runs used the
@@ -304,7 +302,7 @@ remain unverified on a live deployment.
 - No file/object storage: uploads are converted to text and discarded.
 - Member invitations, role changes and organization deletion are not implemented.
 - Public widget is iframe-based; there is no hosted CDN bundle or versioned widget release.
-- The local demo provider is deterministic and suitable only for development and tests.
+- Employee chat and knowledge indexing require Experiential Labs. Auto-switch requires at least one approved chat model.
 - CSP is limited to `frame-ancestors`; no script/style/connect policy is defined. Deployment
   configuration is not included.
 
@@ -333,7 +331,7 @@ src/
     brain/                  prompt, orchestration, tools, repository
     data/                   tenant-scoped read/write layer
     knowledge/              extraction, chunking, embeddings, ingestion
-    providers/              provider interface, gateway adapter, demo provider, registry
+    providers/              provider interface, gateway adapter and registry
     public-chat/            anonymous session cookies and verification
     security/               screening, output guards, origin checks, rate limits
     supabase/               request-scoped client, service client, middleware refresh

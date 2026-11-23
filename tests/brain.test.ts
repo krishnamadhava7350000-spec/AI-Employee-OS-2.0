@@ -4,7 +4,7 @@ import { confirmBrainAction, runBrain } from "@/lib/brain";
 import type { ConversationRecord } from "@/lib/brain/repository";
 import type { EmployeeRecord } from "@/lib/data/employees";
 import type { AiProvider } from "@/lib/providers/types";
-import { createLocalProvider } from "@/lib/providers/local";
+import { createLocalProvider } from "./helpers/local-provider";
 import { FakeSupabase } from "./helpers/fake-supabase";
 
 const ORGANIZATION_ID = "11111111-1111-4111-8111-111111111111";

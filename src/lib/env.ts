@@ -24,7 +24,6 @@ function processEnvSource(): EnvSource {
     EXPLABS_MODEL: process.env.EXPLABS_MODEL,
     EXPLABS_EMBEDDING_MODEL: process.env.EXPLABS_EMBEDDING_MODEL,
     EMBEDDING_DIMENSIONS: process.env.EMBEDDING_DIMENSIONS,
-    ALLOW_DEMO_PROVIDER: process.env.ALLOW_DEMO_PROVIDER,
     CHAT_IP_SALT: process.env.CHAT_IP_SALT,
     LOG_LEVEL: process.env.LOG_LEVEL,
   };
@@ -68,11 +67,6 @@ const optionalText = z.preprocess(
   z.string().trim().min(1).optional(),
 );
 
-const booleanFlag = z
-  .enum(["true", "false"])
-  .optional()
-  .transform((value) => value === "true");
-
 const serverEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: httpUrl,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: supabaseKey,
@@ -92,7 +86,6 @@ const serverEnvSchema = z.object({
     .min(256)
     .max(2048)
     .default(1536),
-  ALLOW_DEMO_PROVIDER: booleanFlag,
   CHAT_IP_SALT: optionalText,
   LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
 });
@@ -197,7 +190,6 @@ export function getSiteUrl(): string | undefined {
 export function getPlatformCapabilities(): {
   serviceRole: boolean;
   aiProvider: boolean;
-  demoProviderAllowed: boolean;
   configuredEmbeddingDimensions: number;
 } {
   const env = serverEnvSchema.safeParse({
@@ -209,9 +201,6 @@ export function getPlatformCapabilities(): {
   return {
     serviceRole: Boolean(parsed?.SUPABASE_SERVICE_ROLE_KEY),
     aiProvider: Boolean(parsed?.EXPLABS_API_KEY),
-    demoProviderAllowed:
-      (parsed?.ALLOW_DEMO_PROVIDER ?? false) ||
-      process.env.NODE_ENV !== "production",
     configuredEmbeddingDimensions: parsed?.EMBEDDING_DIMENSIONS ?? 1536,
   };
 }

@@ -12,7 +12,7 @@ import {
 } from "@/lib/data/knowledge";
 import { logger } from "@/lib/logging/logger";
 import { getAiProvider } from "@/lib/providers";
-import { buildPlaygroundKnowledgeQuery } from "@/lib/providers/local";
+import { buildPlaygroundKnowledgeQuery } from "@/lib/knowledge/query";
 import { KNOWLEDGE_FOLLOW_UP_OFFER, type ChatCompletionResult, type ChatMessage } from "@/lib/providers/types";
 import { guardAssistantOutput } from "@/lib/security/output";
 import { SAFE_INJECTION_REPLY, screenInput } from "@/lib/security/screen";
@@ -148,7 +148,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
 
   const history = await listRecentMessages(service, conversation.id, 18);
   const provider = input.provider ?? getAiProvider();
-  const query = channel === "internal" || provider.id === "local-demo"
+  const query = channel === "internal"
     ? buildPlaygroundKnowledgeQuery(userText, history)
     : userText;
   const embedding = await embedQuery(query, requestId);

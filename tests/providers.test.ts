@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createExperientialProvider } from "@/lib/providers/experiential";
-import { buildPlaygroundKnowledgeQuery, createLocalProvider, localEmbedding } from "@/lib/providers/local";
+import { buildPlaygroundKnowledgeQuery } from "@/lib/knowledge/query";
+import { createLocalProvider, localEmbedding } from "./helpers/local-provider";
 import { AppError } from "@/lib/errors";
 
 function cosine(left: number[], right: number[]): number {

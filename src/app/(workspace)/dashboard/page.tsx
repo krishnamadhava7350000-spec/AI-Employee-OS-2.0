@@ -102,20 +102,7 @@ export default async function DashboardPage() {
 
       {provider.mode === "disabled" && (
         <div className="notice notice-error mb-4" role="alert">
-          No AI provider is configured. Employee chat is disabled. Add{" "}
-          <code className="font-mono text-[11px]">EXPLABS_API_KEY</code> to
-          enable the Experiential Labs gateway.
-        </div>
-      )}
-
-      {provider.mode === "demo" && (
-        <div className="notice mb-4">
-          <span className="badge badge-warn shrink-0">Demo</span>
-          <span>
-            No provider key is set, so deterministic local responses and hash
-            embeddings are active for development. Add an Experiential Labs key
-            for real grounded answers.
-          </span>
+          {provider.detail}
         </div>
       )}
 

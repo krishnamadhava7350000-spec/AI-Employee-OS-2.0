@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProviderMode } from "@/lib/providers";
 
 const state = vi.hoisted(() => ({
-  mode: "demo" as ProviderMode,
+  mode: "experiential" as ProviderMode,
   configured: true,
   databaseOk: true,
 }));
@@ -50,7 +50,7 @@ async function health() {
 }
 
 beforeEach(() => {
-  state.mode = "demo";
+  state.mode = "experiential";
   state.configured = true;
   state.databaseOk = true;
 });
@@ -69,15 +69,6 @@ describe("GET /api/health", () => {
         providers: "available",
       },
     });
-  });
-
-  it("reports the demo fallback as demo, not available", async () => {
-    state.mode = "demo";
-    const { status, body } = await health();
-
-    expect(status).toBe(200);
-    expect(body.checks.providers).toBe("demo");
-    expect(body.checks.providers).not.toBe("available");
   });
 
   it("degrades readiness when no provider can answer chat", async () => {
@@ -102,13 +93,13 @@ describe("GET /api/health", () => {
   });
 
   it("does not call the database when Supabase is unconfigured", async () => {
-    state.mode = "demo";
+    state.mode = "experiential";
     state.configured = false;
     const { status, body } = await health();
 
     expect(status).toBe(503);
     expect(body.status).toBe("unconfigured");
     expect(body.checks.database).toBe("not_checked");
-    expect(body.checks.providers).toBe("demo");
+    expect(body.checks.providers).toBe("available");
   });
 });

@@ -174,7 +174,7 @@ the services themselves:
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase → Project Settings → API → `anon` / publishable key | Public by design; RLS protects data |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API → `service_role` | **Server-only.** Bypasses RLS. Treat like a database password |
 | `NEXT_PUBLIC_SITE_URL` | You choose it (`http://localhost:3000` locally, your domain in production) | Used for auth redirects and origin checks |
-| `EXPLABS_API_KEY` | The provider's dashboard | Leave **empty** to run in deterministic demo mode |
+| `EXPLABS_API_KEY` | The provider's dashboard | Required for employee chat and knowledge indexing |
 | `CHAT_IP_SALT` | Generate one: `openssl rand -hex 32` | Salt for hashed rate-limit buckets |
 
 Delivery channels, in order of preference:
@@ -227,7 +227,7 @@ the **data** cannot, and must not be reset. Say this explicitly to whoever takes
 2. **App ↔ Supabase** — three environment variables plus a database that is already migrated.
    No code change, no SDK login, no dashboard click at runtime.
 3. **App ↔ AI provider** — `EXPLABS_API_KEY` (+ base URL/model, already defaulted in `.env.example`).
-   Empty value = demo mode; that is a supported state, not a bug.
+   An empty value disables employee chat and knowledge indexing.
 4. **Agent ↔ project** — Route A (repo), Route B (folder), or Route C (bundle). All three give the
    same source; only A gives push access.
 
@@ -251,7 +251,7 @@ the **data** cannot, and must not be reset. Say this explicitly to whoever takes
 >
 > Environment variables I will provide separately: `NEXT_PUBLIC_SUPABASE_URL`,
 > `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL`,
-> `EXPLABS_API_KEY` (may be empty — demo mode is expected), `CHAT_IP_SALT`.
+> `EXPLABS_API_KEY`, `CHAT_IP_SALT`.
 >
 > Start by summarising the architecture, the current phase status, and the three riskiest things
 > about this codebase — then wait for my instruction.
@@ -273,7 +273,7 @@ npm run dev            # http://localhost:3000
 ```
 
 Then check `GET /api/health`: it returns `200 ok` only when the database is reachable **and** a
-provider is configured, otherwise `503 degraded`. In demo mode `503` is the correct answer.
+provider is configured, otherwise `503 degraded`.
 
 On this machine only Bun is on `PATH`; the equivalent commands are `bun install`, `bun run typecheck`,
 `bun run lint`, `bun run test`, `bun run build`, `bun run dev`.

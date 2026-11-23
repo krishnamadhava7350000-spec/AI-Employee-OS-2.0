@@ -49,7 +49,7 @@ the fail-closed run is recorded at the end of this file.
       use. Browsers always send `Origin` on cross-origin POSTs, so neither is a bypass.
 - [ ] HTTPS everywhere and `NEXT_PUBLIC_SITE_URL` equal to the deployed origin.
 
-## Leaving demo mode with a provider key
+## Configuring the gateway
 
 - [ ] Confirm the provider returns **1,536-dimension** embeddings. The adapter enforces that size
       and never sends `dimensions`; Gemini defaults to 3,072 and Mistral/Cohere to 1,024, which
@@ -59,7 +59,7 @@ the fail-closed run is recorded at the end of this file.
       Flash chat model. Free-tier inputs are used to improve Google's products, so never send real
       customer conversations through it.
 - [ ] Set `EXPLABS_API_KEY`, `EXPLABS_BASE_URL`, `EXPLABS_MODEL`, `EXPLABS_EMBEDDING_MODEL`,
-      `EMBEDDING_DIMENSIONS=1536`, `ALLOW_DEMO_PROVIDER=false`; restart.
+      `EMBEDDING_DIMENSIONS=1536`; restart.
 - [ ] Settings → Runtime capabilities shows the provider, not `DEMO`.
 - [ ] Re-ingest knowledge after switching: chunks are tagged with `embedding_model` and retrieval
       filters by it, so old demo vectors never match new queries.
