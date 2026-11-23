@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createExperientialProvider } from "@/lib/providers/experiential";
-import { createLocalProvider, localEmbedding } from "@/lib/providers/local";
+import { buildPlaygroundKnowledgeQuery, createLocalProvider, localEmbedding } from "@/lib/providers/local";
 import { AppError } from "@/lib/errors";
 
 function cosine(left: number[], right: number[]): number {
@@ -18,6 +18,36 @@ function cosine(left: number[], right: number[]): number {
 }
 
 describe("local provider", () => {
+  it("keeps the product when a customer switches from price to color and brand", async () => {
+    const provider = createLocalProvider();
+    const messages = [
+      { role: "user" as const, content: "Price?" },
+      { role: "assistant" as const, content: "Which product would you like the price for?" },
+      { role: "user" as const, content: "Car" },
+      { role: "assistant" as const, content: "Car price was 200." },
+    ];
+    const color = { role: "user" as const, content: "What color does it come in?" };
+    const ask = (turns: typeof messages, content: string) => provider.generateChat!({
+      messages: turns,
+      channel: "internal",
+      knowledge: [{ content }],
+      requestId: "test",
+    });
+
+    expect(buildPlaygroundKnowledgeQuery(color.content, [...messages, color]))
+      .toBe("What color does it come in? car");
+    expect((await ask([...messages, color], "Car price was 200 and bus color is red.")).text)
+      .toBe("I don’t have the color for that product. Is there another detail you’d like to check?");
+    expect((await ask([...messages, color], "Car colour is blue and car price was 200.")).text)
+      .toBe("Car colour is blue");
+    expect((await ask([
+      ...messages,
+      color,
+      { role: "assistant", content: "I don’t have the color for that product." },
+      { role: "user", content: "And the brand?" },
+    ], "Car brand is Tata and car price was 200.")).text).toBe("Car brand is Tata");
+  });
+
   it("finds an individual price in a dictated note with several prices", async () => {
     const provider = createLocalProvider();
     const ask = (content: string, previousReply?: string) => provider.generateChat!({

@@ -40,15 +40,43 @@ export function localEmbedding(text: string, dimensions = DIMENSIONS): number[] 
 }
 
 const QUESTION_WORDS = new Set(
-  "a an and are about can could cost costs do does for how i is it me much of please price prices tell the to was were what which you".split(" "),
+  "a an and are about can come could cost costs do does for has have how i in is it its me much of please price prices tell the to was were what which you".split(" "),
 );
 const PRICE_WORDS = /\b(?:price|cost|costs|priced|rupees?|rs|inr|usd|dollars?|euros?|pounds?)\b|[₹$€£]/iu;
 const PRICE_QUESTION = /\b(?:how much|prices?|costs?)\b/i;
 const PRICE_AMOUNT = /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\s+(?:hundred|thousand|lakh|lakhs|crore|crores|million|rupees?|dollars?|euros?|pounds?)\b/iu;
 const ASK_PRODUCT = "Which product would you like the price for?";
 
-export function normalizePriceQuestion(text: string, previousReply?: string): string {
-  const query = text.replace(/\b([a-z]{2,})(prices?)\b/gi, "$1 $2");
+function splitPriceWord(text: string): string {
+  return text.replace(/\b([a-z]{2,})(prices?)\b/gi, "$1 $2");
+}
+
+function productAttribute(text: string): "color" | "brand" | undefined {
+  return words(text).find((word) => word === "color" || word === "brand");
+}
+
+function productTerms(text: string): string[] {
+  return words(splitPriceWord(text)).filter(
+    (word) => !QUESTION_WORDS.has(word) && word !== "color" && word !== "brand",
+  );
+}
+
+export function buildPlaygroundKnowledgeQuery(
+  text: string,
+  history: readonly { role: string; content: string }[],
+): string {
+  const query = splitPriceWord(text);
+  const attribute = productAttribute(query);
+  if (attribute && !PRICE_QUESTION.test(query)) {
+    if (productTerms(query).length) return query;
+    const lastUserIndex = history.findLastIndex((message) => message.role === "user");
+    const previousProduct = history.slice(0, lastUserIndex).findLast(
+      (message) => message.role === "user" && productTerms(message.content).length > 0,
+    );
+    return previousProduct ? `${query} ${productTerms(previousProduct.content).join(" ")}` : query;
+  }
+
+  const previousReply = history.findLast((message) => message.role === "assistant")?.content;
   const shortProduct = /^[\p{L}\p{M}\p{N} -]{1,60}[.!?]?$/u.test(query.trim()) &&
     words(query).length <= 4 &&
     !/^(?:what|why|how|when|where|which|can|does|is|are|tell)\b/i.test(query.trim());
@@ -62,7 +90,8 @@ export function normalizePriceQuestion(text: string, previousReply?: string): st
 function words(text: string): string[] {
   return (text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).map((word) => {
     const singular = /^[a-z]{3,}[^s]s$/.test(word) ? word.slice(0, -1) : word;
-    return singular === "saree" ? "sari" : singular;
+    if (singular === "saree") return "sari";
+    return singular === "colour" ? "color" : singular;
   });
 }
 
@@ -70,6 +99,7 @@ function findKnowledgeExcerpt(query: string, knowledge: ChatCompletionInput["kno
   const terms = words(query).filter((word) => !QUESTION_WORDS.has(word));
   if (!terms.length) return;
   const asksPrice = PRICE_QUESTION.test(query);
+  const attribute = asksPrice ? undefined : productAttribute(query);
   const matches = (excerpt: string) => {
     const found = new Set(words(excerpt));
     return terms.every((term) => found.has(term));
@@ -79,15 +109,15 @@ function findKnowledgeExcerpt(query: string, knowledge: ChatCompletionInput["kno
     for (const sentence of entry.content.split(/\n+|(?<=[.!?])\s+/u)) {
       const excerpt = sentence.trim();
       if (!matches(excerpt)) continue;
-      if (!asksPrice) return excerpt;
+      if (!asksPrice && !attribute) return excerpt;
 
-      const priceClauses = excerpt.split(/,\s+(?:and\s+)?|\s*;\s*|\s+and\s+/iu)
-        .map((clause) => clause.trim())
-        .filter(hasPrice);
-      const matched = priceClauses.filter(matches);
+      const clauses = excerpt.split(/,\s+(?:and\s+)?|\s*;\s*|\s+and\s+/iu)
+        .map((clause) => clause.trim());
+      const relevant = asksPrice ? clauses.filter(hasPrice) : clauses;
+      const matched = relevant.filter(matches);
       if (matched.length) return matched.join("; ");
       // When a question names several products, keep their saved statements together.
-      if (/\band\b/i.test(query) && matches(priceClauses.join(" "))) return priceClauses.join("; ");
+      if (asksPrice && /\band\b/i.test(query) && matches(relevant.join(" "))) return relevant.join("; ");
     }
   }
 }
@@ -149,8 +179,9 @@ export function createLocalProvider(): AiProvider {
           "First we would choose a path, then stop beside the pond and look for birds. " +
           "You can start speaking anywhere in this reply to switch back to your microphone.";
       } else if (input.channel === "internal" && text.trim()) {
-        const query = normalizePriceQuestion(text, lastAssistant?.content);
+        const query = buildPlaygroundKnowledgeQuery(text, input.messages);
         const excerpt = findKnowledgeExcerpt(query, input.knowledge);
+        const attribute = productAttribute(query);
         if (PRICE_QUESTION.test(query)) {
           if (words(query).every((word) => QUESTION_WORDS.has(word))) {
             reply = ASK_PRODUCT;
@@ -160,10 +191,16 @@ export function createLocalProvider(): AiProvider {
           } else {
             reply = "I don’t have a saved price for that product. I can put you in touch with a teammate if you’d like.";
           }
+        } else if (attribute && !productTerms(query).length) {
+          reply = `Which product’s ${attribute} would you like me to check?`;
+        } else if (attribute) {
+          reply = excerpt
+            ? excerpt.replace(/^\p{L}/u, (letter) => letter.toUpperCase())
+            : `I don’t have the ${attribute} for that product. Is there another detail you’d like to check?`;
         } else {
           reply = excerpt
             ? `From the saved knowledge: ${excerpt}`
-            : "I couldn't find a matching answer in the saved knowledge. Could you give me the exact product name or ask to speak with a teammate?";
+            : "I don’t have that detail. Could you tell me a little more about what you’re looking for?";
         }
       }
 

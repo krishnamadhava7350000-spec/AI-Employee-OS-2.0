@@ -12,7 +12,7 @@ import {
 } from "@/lib/data/knowledge";
 import { logger } from "@/lib/logging/logger";
 import { getAiProvider } from "@/lib/providers";
-import { normalizePriceQuestion } from "@/lib/providers/local";
+import { buildPlaygroundKnowledgeQuery } from "@/lib/providers/local";
 import type { ChatCompletionResult, ChatMessage } from "@/lib/providers/types";
 import { guardAssistantOutput } from "@/lib/security/output";
 import { SAFE_INJECTION_REPLY, screenInput } from "@/lib/security/screen";
@@ -147,8 +147,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   }
 
   const history = await listRecentMessages(service, conversation.id, 18);
-  const previousReply = history.findLast((message) => message.role === "assistant");
-  const query = channel === "internal" ? normalizePriceQuestion(userText, previousReply?.content) : userText;
+  const query = channel === "internal" ? buildPlaygroundKnowledgeQuery(userText, history) : userText;
   const embedding = await embedQuery(query, requestId);
   let matches: KnowledgeMatch[] = [];
 
