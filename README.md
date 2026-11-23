@@ -59,6 +59,7 @@ Prerequisites: Node.js 20+ (verified on 24) and npm.
    supabase/migrations/20261023150000_knowledge.sql   -- creates the vector extension
    supabase/migrations/20261023160000_brain.sql
    supabase/migrations/20261023170000_public_chat.sql
+   supabase/migrations/20261123140000_follow_up_inbox.sql
    ```
 
    The knowledge migration requires the `vector` extension, which Supabase provides.
@@ -256,7 +257,7 @@ Coverage highlights:
 - **RLS / Postgres** (`tests/rls.test.ts`): the real foundation migration is applied to isolated
   compiled Postgres (`@electric-sql/pglite`) with a stubbed `auth` schema, then exercised for
   tenant filtering, cross-tenant updates, denied direct writes, column grants and RPC access.
-- **Schema** (`tests/schema.test.ts`): all five migrations apply in order and key constraints,
+- **Schema** (`tests/schema.test.ts`): all migrations apply in order and key constraints,
   indexes, triggers and functions exist.
 - **Brain lifecycle** (`tests/brain.test.ts`): injection is blocked before the provider is called;
   a handoff is proposed, confirmed, executed exactly once, and a reused token is rejected; an
@@ -374,3 +375,9 @@ what the employee did, and which follow-up is still owed.
 
 Evaluate external services when their phase starts. Compare channel coverage, cost, and
 data handling before asking for approval to connect accounts or activate paid services.
+
+The Follow-ups inbox uses existing confirmed handoff requests. For an existing database,
+apply the `20261123140000_follow_up_inbox.sql` migration once. Owners and admins can
+assign a teammate and update status. Workspace members can look up the reference and
+open the conversation transcript. A knowledge improvement queue can build on these
+transcripts after the phone phase.

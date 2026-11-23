@@ -96,6 +96,10 @@ export default async function ConversationDetailPage({
               }
 
               const label = metadataLabel(message.metadata);
+              const reference = message.metadata.reference;
+              const followUpReference = message.metadata.toolName === "request_human_handoff" &&
+                message.metadata.verified === true && typeof reference === "string" &&
+                /^[a-f0-9]{8}$/i.test(reference) ? reference : null;
 
               return (
                 <div
@@ -117,6 +121,11 @@ export default async function ConversationDetailPage({
                           .filter(Boolean)
                           .join(" · ")}
                       </p>
+                    )}
+                    {followUpReference && (
+                      <Link className="btn btn-ghost btn-sm mt-2" href={`/follow-ups?reference=${followUpReference}`}>
+                        Open follow-up {followUpReference}
+                      </Link>
                     )}
                     {label && (
                       <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.1em] text-faint">

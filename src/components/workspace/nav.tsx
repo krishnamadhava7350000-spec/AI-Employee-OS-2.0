@@ -69,11 +69,21 @@ function SettingsIcon() {
   );
 }
 
+function FollowUpsIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <path d="m8 12 2.5 2.5L16 9" />
+    </svg>
+  );
+}
+
 const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Overview", icon: OverviewIcon },
   { href: "/employees", label: "Employees", icon: EmployeesIcon },
   { href: "/knowledge", label: "Knowledge", icon: KnowledgeIcon },
   { href: "/conversations", label: "Conversations", icon: ConversationsIcon },
+  { href: "/follow-ups", label: "Follow-ups", icon: FollowUpsIcon },
   { href: "/team", label: "Team", icon: TeamIcon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];

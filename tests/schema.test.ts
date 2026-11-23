@@ -508,7 +508,7 @@ describe("Phase 2-6 schema and security", () => {
     expect(afterWindow.rows[0]?.consume_rate_limit).toBe(true);
   });
 
-  it("deduplicates handoffs by idempotency key", async () => {
+  it("deduplicates handoffs and permits only tenant managers to triage them", async () => {
     const fixture = await asService(db, async () => {
       const session = await db.query<{ id: string }>(
         `insert into public.employee_sessions
@@ -545,5 +545,22 @@ describe("Phase 2-6 schema and security", () => {
         ),
       ),
     ).rejects.toThrow(/duplicate key/i);
+
+    const manage = (user: string, assignee: string) => asUser(db, user, () =>
+      db.query<{ status: string; assigned_to: string }>(
+        `update public.handoffs set status = 'acknowledged', assigned_to = $2
+         where idempotency_key = $1 returning status, assigned_to`,
+        [key, assignee],
+      ),
+    );
+    expect((await manage(TEST_USERS.bob, TEST_USERS.bob)).rows).toEqual([]);
+    expect((await manage(TEST_USERS.carol, TEST_USERS.carol)).rows).toEqual([]);
+    await expect(manage(TEST_USERS.alice, TEST_USERS.carol)).rejects.toThrow(/foreign key/i);
+    expect((await manage(TEST_USERS.alice, TEST_USERS.bob)).rows).toEqual([
+      { status: "acknowledged", assigned_to: TEST_USERS.bob },
+    ]);
+    await expect(asUser(db, TEST_USERS.alice, () =>
+      db.query("update public.handoffs set reason = 'Replaced reason' where idempotency_key = $1", [key]),
+    )).rejects.toThrow(/permission denied/i);
   });
 });
