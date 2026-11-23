@@ -44,9 +44,19 @@ const QUESTION_WORDS = new Set(
 );
 const PRICE_WORDS = /\b(?:price|cost|costs|priced|rupees?|rs|inr|usd|dollars?|euros?|pounds?)\b|[₹$€£]/iu;
 const PRICE_QUESTION = /\b(?:how much|prices?|costs?)\b/i;
+const PRICE_AMOUNT = /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\s+(?:hundred|thousand|lakh|lakhs|crore|crores|million|rupees?|dollars?|euros?|pounds?)\b/iu;
+const ASK_PRODUCT = "Which product would you like the price for?";
 
-export function normalizePriceQuestion(text: string): string {
-  return text.replace(/\b([a-z]{2,})(prices?)\b/gi, "$1 $2");
+export function normalizePriceQuestion(text: string, previousReply?: string): string {
+  const query = text.replace(/\b([a-z]{2,})(prices?)\b/gi, "$1 $2");
+  const shortProduct = /^[\p{L}\p{M}\p{N} -]{1,60}[.!?]?$/u.test(query.trim()) &&
+    words(query).length <= 4 &&
+    !/^(?:what|why|how|when|where|which|can|does|is|are|tell)\b/i.test(query.trim());
+  const followsPrice = previousReply === ASK_PRODUCT ||
+    (previousReply && PRICE_WORDS.test(previousReply) && PRICE_AMOUNT.test(previousReply));
+  return followsPrice && shortProduct && !PRICE_QUESTION.test(query)
+    ? `${query} price`
+    : query;
 }
 
 function words(text: string): string[] {
@@ -64,7 +74,7 @@ function findKnowledgeExcerpt(query: string, knowledge: ChatCompletionInput["kno
     const found = new Set(words(excerpt));
     return terms.every((term) => found.has(term));
   };
-  const hasPrice = (excerpt: string) => /\d/u.test(excerpt) && PRICE_WORDS.test(excerpt);
+  const hasPrice = (excerpt: string) => PRICE_AMOUNT.test(excerpt) && PRICE_WORDS.test(excerpt);
   for (const entry of knowledge ?? []) {
     for (const sentence of entry.content.split(/\n+|(?<=[.!?])\s+/u)) {
       const excerpt = sentence.trim();
@@ -74,14 +84,10 @@ function findKnowledgeExcerpt(query: string, knowledge: ChatCompletionInput["kno
       const priceClauses = excerpt.split(/,\s+(?:and\s+)?|\s*;\s*|\s+and\s+/iu)
         .map((clause) => clause.trim())
         .filter(hasPrice);
-      if (priceClauses.length > 1) {
-        const matched = priceClauses.filter(matches);
-        if (matched.length) return matched.join("; ");
-        // When a question names several products, keep their saved statements together.
-        if (/\band\b/i.test(query) && matches(priceClauses.join(" "))) return priceClauses.join("; ");
-        continue;
-      }
-      if (hasPrice(excerpt)) return excerpt;
+      const matched = priceClauses.filter(matches);
+      if (matched.length) return matched.join("; ");
+      // When a question names several products, keep their saved statements together.
+      if (/\band\b/i.test(query) && matches(priceClauses.join(" "))) return priceClauses.join("; ");
     }
   }
 }
@@ -143,13 +149,22 @@ export function createLocalProvider(): AiProvider {
           "First we would choose a path, then stop beside the pond and look for birds. " +
           "You can start speaking anywhere in this reply to switch back to your microphone.";
       } else if (input.channel === "internal" && text.trim()) {
-        const query = normalizePriceQuestion(text);
+        const query = normalizePriceQuestion(text, lastAssistant?.content);
         const excerpt = findKnowledgeExcerpt(query, input.knowledge);
-        reply = excerpt
-          ? `From the saved knowledge: ${excerpt}`
-          : PRICE_QUESTION.test(query) && words(query).every((word) => QUESTION_WORDS.has(word))
-            ? "Which product would you like the price for?"
+        if (PRICE_QUESTION.test(query)) {
+          if (words(query).every((word) => QUESTION_WORDS.has(word))) {
+            reply = ASK_PRODUCT;
+          } else if (excerpt) {
+            const sentence = excerpt.replace(/^\p{L}/u, (letter) => letter.toUpperCase());
+            reply = /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
+          } else {
+            reply = "I don’t have a saved price for that product. I can put you in touch with a teammate if you’d like.";
+          }
+        } else {
+          reply = excerpt
+            ? `From the saved knowledge: ${excerpt}`
             : "I couldn't find a matching answer in the saved knowledge. Could you give me the exact product name or ask to speak with a teammate?";
+        }
       }
 
       return {

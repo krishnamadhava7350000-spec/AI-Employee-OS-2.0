@@ -146,7 +146,9 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     return { text: SAFE_INJECTION_REPLY, citations: [], blocked: true };
   }
 
-  const query = channel === "internal" ? normalizePriceQuestion(userText) : userText;
+  const history = await listRecentMessages(service, conversation.id, 18);
+  const previousReply = history.findLast((message) => message.role === "assistant");
+  const query = channel === "internal" ? normalizePriceQuestion(userText, previousReply?.content) : userText;
   const embedding = await embedQuery(query, requestId);
   let matches: KnowledgeMatch[] = [];
 
@@ -179,7 +181,6 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   }));
   const retrievedTitles = uniqueTitles(matches);
 
-  const history = await listRecentMessages(service, conversation.id, 18);
   const provider = input.provider ?? getAiProvider();
   const tools = listToolsForEmployee(employee.allowedTools, channel);
   const conversationMessages = buildConversationMessages(history);

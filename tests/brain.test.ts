@@ -110,7 +110,7 @@ describe("Brain lifecycle", () => {
       provider: createLocalProvider(),
     });
 
-    expect(reply.text).toBe("From the saved knowledge: Red sarees cost ₹200 each.");
+    expect(reply.text).toBe("Red sarees cost ₹200 each.");
     expect(reply.citations).toEqual([{ title: "Sari prices" }]);
   });
 

@@ -20,17 +20,25 @@ function cosine(left: number[], right: number[]): number {
 describe("local provider", () => {
   it("finds an individual price in a dictated note with several prices", async () => {
     const provider = createLocalProvider();
-    const ask = (content: string) => provider.generateChat!({
-      messages: [{ role: "user", content }],
+    const ask = (content: string, previousReply?: string) => provider.generateChat!({
+      messages: [
+        ...(previousReply ? [{ role: "assistant" as const, content: previousReply }] : []),
+        { role: "user", content },
+      ],
       channel: "internal",
-      knowledge: [{ content: "Car price was 200 and bus price was 6 lakhs, and what is your opinion?" }],
+      knowledge: [{ content: "Car price was 200 and bus price was six lakhs, and the van is available on request." }],
       requestId: "test",
     });
 
-    expect((await ask("carprice")).text).toBe("From the saved knowledge: Car price was 200");
-    expect((await ask("car price")).text).toBe("From the saved knowledge: Car price was 200");
-    expect((await ask("What is the bus price?")).text).toBe("From the saved knowledge: bus price was 6 lakhs");
-    expect((await ask("price")).text).toBe("Which product would you like the price for?");
+    expect((await ask("carprice")).text).toBe("Car price was 200.");
+    expect((await ask("car price")).text).toBe("Car price was 200.");
+    expect((await ask("What is the bus price?")).text).toBe("Bus price was six lakhs.");
+    const clarification = (await ask("price")).text;
+    expect(clarification).toBe("Which product would you like the price for?");
+    expect((await ask("About the bus", clarification)).text).toBe("Bus price was six lakhs.");
+    expect((await ask("Car", clarification)).text).toBe("Car price was 200.");
+    expect((await ask("Car", "Bus price was six lakhs.")).text).toBe("Car price was 200.");
+    expect((await ask("Van", clarification)).text).toContain("I don’t have a saved price");
   });
 
   it("answers from a matching saved fact instead of echoing the playground question", async () => {
@@ -43,9 +51,9 @@ describe("local provider", () => {
     });
 
     expect((await send("What is the price of a red sari?")).text).toBe(
-      "From the saved knowledge: Red sarees cost ₹200.",
+      "Red sarees cost ₹200.",
     );
-    expect((await send("What is the price of a green sari?")).text).toContain("couldn't find a matching answer");
+    expect((await send("What is the price of a green sari?")).text).toContain("I don’t have a saved price");
     expect((await send("Test interruption")).text).toContain("quiet garden");
   });
 
