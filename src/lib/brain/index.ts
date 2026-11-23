@@ -147,17 +147,8 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   }
 
   const history = await listRecentMessages(service, conversation.id, 18);
-  if (
-    channel === "internal" &&
-    employee.greeting.trim() &&
-    /^(?:(?:oh|um|uh)[,\s]+)?(?:hi|hey|hello)(?: there)?[.!?\s]*$/i.test(userText)
-  ) {
-    const text = "Hey, good to hear from you! Tell me a little about what you’re looking for.";
-    await persist(text, []);
-    await audit("chat.replied", { citationCount: 0 });
-    return { text, citations: [] };
-  }
-
+  const isOpeningGreeting = history.length === 1 &&
+    /^(?:(?:oh|um|uh)[,\s]+)?(?:hi|hey|hello)(?: there)?[.!?\s]*$/i.test(userText);
   const lastAssistant = history.findLast((message) => message.role === "assistant");
   const lastMetadata = lastAssistant?.metadata;
   const followsRecordedHandoff =
@@ -195,10 +186,15 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   }
 
   const provider = input.provider ?? getAiProvider();
-  const query = channel === "internal"
-    ? buildPlaygroundKnowledgeQuery(userText, history)
-    : userText;
-  const embedding = await embedQuery(query, requestId);
+  const query = isOpeningGreeting
+    ? "products OR services OR catalog OR sell OR offer OR price"
+    : channel === "internal"
+      ? buildPlaygroundKnowledgeQuery(userText, history)
+      : userText;
+  const embedding = await embedQuery(
+    isOpeningGreeting ? "What products or services does this business sell?" : query,
+    requestId,
+  );
   let matches: KnowledgeMatch[] = [];
 
   try {
@@ -230,12 +226,19 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   }));
   const retrievedTitles = uniqueTitles(matches);
 
+  const openingFallback = "Good to hear from you. I don’t have a product overview here yet. Is there something specific you’re looking for?";
+  if (isOpeningGreeting && knowledge.length === 0) {
+    await persist(openingFallback, []);
+    await audit("chat.replied", { citationCount: 0 });
+    return { text: openingFallback, citations: [] };
+  }
+
   const tools = listToolsForEmployee(employee.allowedTools, channel).filter(
-    (tool) => !isContactQuestion || tool.name !== "request_human_handoff",
+    (tool) => !isOpeningGreeting && (!isContactQuestion || tool.name !== "request_human_handoff"),
   );
   const conversationMessages = buildConversationMessages(history);
   // The playground displays the greeting before the first stored message.
-  if (channel === "internal" && history.length === 1 && employee.greeting.trim()) {
+  if ((channel === "internal" || isOpeningGreeting) && history.length === 1 && employee.greeting.trim()) {
     conversationMessages.unshift({
       role: "assistant",
       content: employee.greeting.slice(0, 2400),
@@ -246,6 +249,9 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     {
       role: "system",
       content: buildSystemPrompt({ employee, organizationName, knowledge }) +
+        (isOpeningGreeting
+          ? "\nThe customer has just greeted you and already saw the opening greeting. Acknowledge them briefly without repeating the opener. Introduce the business by naming one or two products or services actually described in the knowledge excerpts. Then ask one helpful browsing question tied to those offerings. If the excerpts contain no product or service information, say you don’t have an overview and ask what they’re looking for. Do not list a full catalog, invent details, offer a handoff, or mark a greeting as a knowledge gap."
+          : "") +
         (isContactQuestion
           ? "\nThe follow-up is already recorded. Answer the current contact question using only public business contact details from the knowledge excerpts. If no such details are available, say so. Do not ask for the customer's contact details or offer another follow-up."
           : ""),
@@ -287,6 +293,12 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     ? " Playground example only: 1234567890 is a placeholder."
     : "";
   const toolCall = completion.toolCalls[0];
+  if (isOpeningGreeting && (toolCall || !completion.text.trim() ||
+    completion.text.trim() === employee.greeting.trim())) {
+    await persist(openingFallback, []);
+    await audit("chat.replied", { citationCount: 0 });
+    return { text: openingFallback, citations: [] };
+  }
   if (isContactQuestion && toolCall?.name === "request_human_handoff") {
     const text = `I don’t have verified contact details to share. Your follow-up request is already recorded.${contactExample}`;
     await persist(text, []);
@@ -301,7 +313,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
       verifiedAction: false,
       retrievedTitles,
     });
-    const knowledgeGap = Boolean(replyText) && guarded.flagged.length === 0 &&
+    const knowledgeGap = !isOpeningGreeting && Boolean(replyText) && guarded.flagged.length === 0 &&
       (completion.knowledgeGap === true || knowledgeMarker.test(completion.text));
     const canFollowUp = tools.some((tool) => tool.name === "request_human_handoff");
     const text = knowledgeGap && canFollowUp

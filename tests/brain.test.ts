@@ -114,23 +114,63 @@ describe("Brain lifecycle", () => {
     expect(reply.citations).toEqual([{ title: "Sari prices" }]);
   });
 
-  it("answers a greeting in the playground without repeating the opener", async () => {
-    const { service } = setup();
-    const { provider, calls } = fakeProvider(employee.greeting);
+  it.each(["internal", "web"] as const)("introduces saved offerings after a greeting in %s chat", async (channel) => {
+    const { fake, service } = setup();
+    const rpc = vi.spyOn(fake, "rpc").mockResolvedValueOnce({
+      data: [{
+        chunk_id: "chunk-1",
+        document_id: "document-1",
+        document_title: "Phone catalog",
+        content: "We sell refurbished phones and phone cases.",
+        similarity: 0.6,
+      }],
+      error: null,
+    });
+    const introduction = "Hey, glad you stopped by. We sell refurbished phones and phone cases. Which are you looking for?";
+    const { provider } = fakeProvider(introduction);
+    const generateChat = vi.fn(provider.generateChat!);
 
     const reply = await runBrain({
       service,
       employee,
       organizationName: "Acme",
-      conversation: { ...conversation, channel: "internal" },
-      channel: "internal",
+      conversation: { ...conversation, channel },
+      channel,
       actor: { type: "user", id: "owner-1" },
       userText: "Oh, hello!",
+      provider: { ...provider, generateChat },
+    });
+
+    expect(rpc).toHaveBeenCalledWith(
+      channel === "internal" ? "match_employee_knowledge_service" : "match_public_employee_knowledge",
+      expect.objectContaining({ p_query: expect.stringContaining("products OR services") }),
+    );
+    expect(generateChat.mock.calls[0]?.[0]).toMatchObject({
+      knowledge: [{ content: "We sell refurbished phones and phone cases." }],
+    });
+    expect(generateChat.mock.calls[0]?.[0].tools).toBeUndefined();
+    expect(generateChat.mock.calls[0]?.[0].messages[0]?.content).toContain("naming one or two products or services");
+    expect(reply.text).toBe(introduction);
+    expect(reply.action).toBeUndefined();
+  });
+
+  it("responds honestly to a greeting when no catalog information is available", async () => {
+    const { service } = setup();
+    const { provider, calls } = fakeProvider("We sell phones.");
+
+    const reply = await runBrain({
+      service,
+      employee,
+      organizationName: "Acme",
+      conversation,
+      channel: "web",
+      actor: { type: "customer", id: "session-1" },
+      userText: "hi",
       provider,
     });
 
-    expect(reply.text).toContain("Tell me a little about what you’re looking for.");
-    expect(reply.text).not.toContain(employee.greeting);
+    expect(reply.text).toContain("I don’t have a product overview here yet");
+    expect(reply.action).toBeUndefined();
     expect(calls()).toBe(0);
   });
 
