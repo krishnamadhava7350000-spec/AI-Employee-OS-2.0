@@ -9,6 +9,11 @@ These apply to every change in this repository.
 - Implement what the user asked for. If something extra is genuinely required
   for the requested work to function, include only that, and say why it is
   needed.
+- Before marking a phase complete, review the current phase and all earlier
+  phases together on the same commit. Run typecheck, lint, the full test suite,
+  and the production build. Recheck the relevant user workflows in the preview
+  and record which passed, failed, or were blocked, with the reason for each
+  blocker. Fix and retest regressions that can be reproduced.
 
 ## Nothing because of a sponsor
 
