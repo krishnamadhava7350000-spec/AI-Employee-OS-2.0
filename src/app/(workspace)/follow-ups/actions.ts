@@ -16,8 +16,10 @@ const updateSchema = z.object({
   status: z.enum(FOLLOW_UP_STATUSES),
 });
 
-function fail(message: string): never {
-  redirect(`/follow-ups?error=${encodeURIComponent(message)}`);
+function fail(message: string, reference?: string): never {
+  const query = new URLSearchParams({ error: message });
+  if (reference) query.set("reference", reference);
+  redirect(`/follow-ups?${query}`);
 }
 
 export async function updateFollowUpAction(formData: FormData) {
@@ -32,15 +34,16 @@ export async function updateFollowUpAction(formData: FormData) {
   });
   if (!parsed.success) fail("The follow-up update was invalid. Reload the inbox and try again.");
 
+  const reference = parsed.data.id.slice(0, 8).toLowerCase();
   try {
     await updateFollowUp(context.supabase, context.activeOrganization.id, {
       ...parsed.data,
       assignedTo: parsed.data.assignedTo || null,
     });
   } catch (error) {
-    fail(isAppError(error) ? error.publicMessage : "The follow-up could not be updated.");
+    fail(isAppError(error) ? error.publicMessage : "The follow-up could not be updated.", reference);
   }
 
   revalidatePath("/follow-ups");
-  redirect("/follow-ups?saved=1");
+  redirect(`/follow-ups?reference=${reference}&saved=1`);
 }
