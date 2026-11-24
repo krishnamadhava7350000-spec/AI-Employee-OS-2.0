@@ -1,3 +1,4 @@
+import type { CallDirection } from "./call-rehearsal";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EmployeeRecord } from "@/lib/data/employees";
 import type { AiProvider } from "@/lib/providers/types";
@@ -16,6 +17,7 @@ export type BrainInput = {
   organizationName: string;
   conversation: ConversationRecord;
   userText: string;
+  callDirection?: CallDirection;
   channel: BrainChannel;
   actor: BrainActor;
   /** Tests inject a provider; production uses the configured adapter. */

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CALL_DIRECTIONS } from "@/lib/brain/call-rehearsal";
 
 export const uuidSchema = z
   .string()
@@ -26,6 +27,7 @@ export const publicChatRequestSchema = z.object({
 export const internalChatRequestSchema = z.object({
   message: internalMessageSchema,
   conversationId: uuidSchema.optional(),
+  callDirection: z.enum(CALL_DIRECTIONS).optional(),
 });
 
 export const confirmationRequestSchema = z.object({

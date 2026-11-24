@@ -99,6 +99,7 @@ export async function POST(
       organizationName: session.activeOrganization.name,
       conversation,
       userText: parsed.data.message,
+      callDirection: parsed.data.callDirection,
       channel: "internal",
       actor: { type: "user", id: session.user.id },
     });

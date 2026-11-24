@@ -174,6 +174,36 @@ describe("Brain lifecycle", () => {
     expect(calls()).toBe(0);
   });
 
+  it.each(["inbound", "outbound"] as const)("rehearses %s calls without enabling actions", async (callDirection) => {
+    const { fake, service } = setup();
+    const { provider } = fakeProvider("", JSON.stringify({ reason: "Test follow-up" }));
+    const generateChat = vi.fn(provider.generateChat!);
+
+    const reply = await runBrain({
+      service,
+      employee,
+      organizationName: "Acme",
+      conversation: { ...conversation, channel: "internal" },
+      channel: "internal",
+      callDirection,
+      actor: { type: "user", id: "owner-1" },
+      userText: callDirection === "outbound" ? "Yes" : "I need help with a delivery.",
+      provider: { ...provider, generateChat },
+    });
+
+    const request = generateChat.mock.calls[0]?.[0];
+    expect(request?.tools).toBeUndefined();
+    expect(request?.messages[1]?.content).toContain(
+      callDirection === "inbound" ? "How can I help today?" : "Is now a good time",
+    );
+    expect(request?.messages[0]?.content).toContain(
+      callDirection === "inbound" ? "The customer called the business." : "Wait for a clear yes",
+    );
+    expect(reply.action).toBeUndefined();
+    expect(fake.table("brain_actions")).toHaveLength(0);
+    expect(fake.table("handoffs")).toHaveLength(0);
+  });
+
   it("includes the visible playground greeting on the first turn and uses saved history thereafter", async () => {
     const { fake, service } = setup();
     const { provider } = fakeProvider("What can I help you with next?");

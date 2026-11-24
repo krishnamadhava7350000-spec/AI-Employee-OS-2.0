@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { callRehearsalOpening } from "@/lib/brain/call-rehearsal";
 import { EmployeeChat } from "@/components/chat/employee-chat";
 import { PageHeader } from "@/components/workspace/page-header";
 import { requireOrganizationContext } from "@/lib/auth/session";
@@ -11,8 +12,10 @@ export const dynamic = "force-dynamic";
 
 export default async function PlaygroundPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ practice?: string }>;
 }) {
   const context = await requireOrganizationContext();
   const { id } = await params;
@@ -22,6 +25,12 @@ export default async function PlaygroundPage({
     id,
   );
   if (!employee) notFound();
+  const { practice } = await searchParams;
+  const callDirection = practice === "inbound" || practice === "outbound" ? practice : undefined;
+  const url = `/employees/${employee.id}/playground`;
+  const greeting = callDirection
+    ? callRehearsalOpening(callDirection, employee.name, context.activeOrganization.name)
+    : employee.greeting;
 
   return (
     <>
@@ -46,11 +55,19 @@ export default async function PlaygroundPage({
         </div>
       ) : (
         <div className="max-w-[820px]">
+          <nav aria-label="Playground scenario" className="mb-3 flex flex-wrap gap-2">
+            <Link href={url} aria-current={!callDirection ? "page" : undefined} className={`btn btn-sm ${!callDirection ? "btn-primary" : "btn-ghost"}`}>Chat</Link>
+            <Link href={`${url}?practice=inbound`} aria-current={callDirection === "inbound" ? "page" : undefined} className={`btn btn-sm ${callDirection === "inbound" ? "btn-primary" : "btn-ghost"}`}>Incoming call practice</Link>
+            <Link href={`${url}?practice=outbound`} aria-current={callDirection === "outbound" ? "page" : undefined} className={`btn btn-sm ${callDirection === "outbound" ? "btn-primary" : "btn-ghost"}`}>Outgoing call practice</Link>
+          </nav>
+          {callDirection && <p className="notice mb-3">Private rehearsal using browser voice or text. The transcript is saved in this workspace. No phone number is dialed and no actions are run.</p>}
           <EmployeeChat
+            key={callDirection ?? "chat"}
+            callDirection={callDirection}
             mode="internal"
             employeeId={employee.id}
             employeeName={employee.name}
-            greeting={employee.greeting}
+            greeting={greeting}
           />
         </div>
       )}

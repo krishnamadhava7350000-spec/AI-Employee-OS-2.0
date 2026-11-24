@@ -1,5 +1,6 @@
 "use client";
 
+import type { CallDirection } from "@/lib/brain/call-rehearsal";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { PlaygroundVoice, type PlaybackControl, type PlaybackPosition } from "./playground-voice";
 
@@ -34,6 +35,7 @@ export function EmployeeChat({
   employeeName,
   greeting,
   compact = false,
+  callDirection,
 }: {
   mode: "public" | "internal";
   publicId?: string;
@@ -41,6 +43,7 @@ export function EmployeeChat({
   employeeName: string;
   greeting: string;
   compact?: boolean;
+  callDirection?: CallDirection;
 }) {
   const [sessionState, setSessionState] = useState<
     "starting" | "ready" | "unavailable"
@@ -225,6 +228,7 @@ export function EmployeeChat({
         body: JSON.stringify({
           message: content,
           ...(conversationId ? { conversationId } : {}),
+          ...(callDirection ? { callDirection } : {}),
         }),
       });
 

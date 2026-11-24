@@ -1,5 +1,6 @@
 import "server-only";
 
+import { callRehearsalOpening, CALL_REHEARSAL_INSTRUCTIONS } from "./call-rehearsal";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError, isAppError } from "@/lib/errors";
@@ -92,6 +93,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     actor,
   } = input;
 
+  const callDirection = channel === "internal" ? input.callDirection : undefined;
   const requestId = randomUUID();
   const userText = input.userText.trim().slice(0, channel === "web" ? 2000 : 4000);
   const screen = screenInput(userText);
@@ -101,7 +103,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     conversationId: conversation.id,
     role: "user",
     content: userText,
-    metadata: { channel, risk: screen.risk },
+    metadata: { channel, risk: screen.risk, ...(callDirection && { callDirection }) },
   });
 
   const audit = async (
@@ -147,7 +149,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   }
 
   const history = await listRecentMessages(service, conversation.id, 18);
-  const isOpeningGreeting = history.length === 1 &&
+  const isOpeningGreeting = !callDirection && history.length === 1 &&
     /^(?:(?:oh|um|uh)[,\s]+)?(?:hi|hey|hello)(?: there)?[.!?\s]*$/i.test(userText);
   const lastAssistant = history.findLast((message) => message.role === "assistant");
   const lastMetadata = lastAssistant?.metadata;
@@ -186,13 +188,16 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   }
 
   const provider = input.provider ?? getAiProvider();
-  const query = isOpeningGreeting
+  const isOutboundIntroduction = callDirection === "outbound" &&
+    /^(?:yes|sure|okay|ok|go ahead|now is fine|you can continue)(?:[,\s]+please)?[.!\s]*$/i.test(userText);
+  const searchOfferings = isOpeningGreeting || isOutboundIntroduction;
+  const query = searchOfferings
     ? "products OR services OR catalog OR sell OR offer OR price"
     : channel === "internal"
       ? buildPlaygroundKnowledgeQuery(userText, history)
       : userText;
   const embedding = await embedQuery(
-    isOpeningGreeting ? "What products or services does this business sell?" : query,
+    searchOfferings ? "What products or services does this business sell?" : query,
     requestId,
   );
   let matches: KnowledgeMatch[] = [];
@@ -234,21 +239,26 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   }
 
   const tools = listToolsForEmployee(employee.allowedTools, channel).filter(
-    (tool) => !isOpeningGreeting && (!isContactQuestion || tool.name !== "request_human_handoff"),
+    (tool) => !callDirection && !isOpeningGreeting && (!isContactQuestion || tool.name !== "request_human_handoff"),
   );
   const conversationMessages = buildConversationMessages(history);
   // The playground displays the greeting before the first stored message.
-  if ((channel === "internal" || isOpeningGreeting) && history.length === 1 && employee.greeting.trim()) {
-    conversationMessages.unshift({
-      role: "assistant",
-      content: employee.greeting.slice(0, 2400),
-    });
+  const opening = callDirection
+    ? callRehearsalOpening(callDirection, employee.name, organizationName)
+    : employee.greeting;
+  if ((channel === "internal" || isOpeningGreeting) && opening.trim()) {
+    if (history.length === 1 || callDirection) {
+      conversationMessages.unshift({ role: "assistant", content: opening.slice(0, 2400) });
+    }
   }
 
   const messages: ChatMessage[] = [
     {
       role: "system",
       content: buildSystemPrompt({ employee, organizationName, knowledge }) +
+        (callDirection
+          ? `\nPrivate phone rehearsal. ${CALL_REHEARSAL_INSTRUCTIONS[callDirection]} Use brief, spoken replies and never claim to have placed a call, booked anything, or sent a follow-up. Do not flag knowledge gaps in this rehearsal.`
+          : "") +
         (isOpeningGreeting
           ? "\nThe customer has just greeted you and already saw the opening greeting. Acknowledge them briefly without repeating the opener. Introduce the business by naming one or two products or services actually described in the knowledge excerpts. Then ask one helpful browsing question tied to those offerings. If the excerpts contain no product or service information, say you don’t have an overview and ask what they’re looking for. Do not list a full catalog, invent details, offer a handoff, or mark a greeting as a knowledge gap."
           : "") +
@@ -293,6 +303,12 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     ? " Playground example only: 1234567890 is a placeholder."
     : "";
   const toolCall = completion.toolCalls[0];
+  if (callDirection && toolCall) {
+    const text = "This is a practice call. No action was taken.";
+    await persist(text, []);
+    await audit("chat.replied", { citationCount: 0 });
+    return { text, citations: [] };
+  }
   if (isOpeningGreeting && (toolCall || !completion.text.trim() ||
     completion.text.trim() === employee.greeting.trim())) {
     await persist(openingFallback, []);
@@ -313,7 +329,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
       verifiedAction: false,
       retrievedTitles,
     });
-    const knowledgeGap = !isOpeningGreeting && Boolean(replyText) && guarded.flagged.length === 0 &&
+    const knowledgeGap = !callDirection && !isOpeningGreeting && Boolean(replyText) && guarded.flagged.length === 0 &&
       (completion.knowledgeGap === true || knowledgeMarker.test(completion.text));
     const canFollowUp = tools.some((tool) => tool.name === "request_human_handoff");
     const text = knowledgeGap && canFollowUp

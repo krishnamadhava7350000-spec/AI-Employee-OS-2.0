@@ -21,7 +21,7 @@ human handoffs it produces.
 | 5 | Public web employee and embeddable widget | **Implemented** |
 | 6 | Injection screening, output guards, rate limits, origin checks | **Implemented (deterministic gates)** |
 | 7 | Browser voice | Private playground dictation, sending, and reply playback verified in Chrome. Continuous voice conversation and live public-widget QA are pending. |
-| 8 | Phone channel | Not implemented |
+| 8 | Phone channel | Private incoming and outgoing call rehearsal implemented. Live telephony is pending. |
 | 9 | WhatsApp channel | Not implemented |
 | 10 | External business tools and integrations | Not implemented beyond internal handoff |
 | 11 | Leads and campaigns | Not implemented |
@@ -354,7 +354,7 @@ the whole codebase into `handover/` (git-ignored). Runtime secrets are never par
 
 1. Apply the migrations and exercise a live sign-in, ingestion and public chat with real
    credentials.
-2. Continue Phase 7 with continuous voice in the private playground and live public-widget QA. Add phone and WhatsApp in their respective phases behind the same Brain and action lifecycle.
+2. Keep signed-in browser voice and live public-widget verification on the QA list. Phase 8 starts with private call rehearsal in the employee Playground. Connect live telephony after provider approval, then add WhatsApp in its own phase.
 3. Add external tools one at a time, each with a verified effect and an idempotency key.
 4. Add analytics and billing only after usage and action data are trustworthy.
 
