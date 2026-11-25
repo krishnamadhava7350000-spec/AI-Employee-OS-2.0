@@ -571,11 +571,16 @@ describe("Phase 2-6 schema and security", () => {
     await asService(db, async () => {
       await record("ringing", "2026-11-25T00:00:00Z");
       await record("answered", "2026-11-25T00:01:00Z");
+      await record("ended", "2026-11-25T00:01:30Z");
+      await record("ringing", "2026-11-25T00:01:40Z");
+    });
+    const read = () => db.query("select status from public.phone_calls where carrier_call_id='call-one'");
+    expect((await asUser(db, TEST_USERS.alice, read)).rows).toEqual([{ status: "ended" }]);
+    await asService(db, async () => {
       await record("completed", "2026-11-25T00:02:00Z");
       await record("completed", "2026-11-25T00:02:00Z");
       await record("ringing", "2026-11-25T00:03:00Z");
     });
-    const read = () => db.query("select status from public.phone_calls where carrier_call_id='call-one'");
     expect((await asUser(db, TEST_USERS.alice, read)).rows).toEqual([{ status: "completed" }]);
     expect((await asUser(db, TEST_USERS.carol, read)).rows).toEqual([]);
     await expect(asUser(db, TEST_USERS.alice, () => record("answered", "2026-11-25T00:04:00Z")))

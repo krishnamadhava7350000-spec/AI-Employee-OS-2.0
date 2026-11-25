@@ -400,3 +400,21 @@ number series, recipient consent and preference requirements for the intended
 outbound traffic. Plan service callbacks and promotional campaigns separately.
 See [TRAI sender guidance](https://trai.gov.in/advice-to-senders) and
 [Exotel call details](https://developer.exotel.com/docs/voice-v1/api-reference/call-details).
+
+**Incoming call events.** For an ExoPhone provisioned for HTTPS ExoML events,
+the inbound-only receiver is `POST /api/phone/exotel/inbound`. Apply the phone
+history and `20261125100000_phone_leg_outcomes.sql` migrations before enabling
+it. Register the HTTPS URL for inbound events on that line with Exotel support.
+Use Basic authentication with username `exotel` and a dedicated random password
+of at least 32 characters in `EXOTEL_INBOUND_WEBHOOK_PASSWORD`. Set
+`EXOTEL_INBOUND_EXOPHONE` to the exact line value delivered by Exotel, alongside
+the existing account, workspace and employee IDs. Register this URL only for
+that incoming line. Outbound leg creation uses its own event configuration.
+
+The Calls page shows the latest reported state for each leg. A repeated event
+updates the same row. “Ended” means the carrier reported termination without a
+recognized outcome. Caller numbers and audio are omitted from these records.
+This receiver uses leg IDs. The manual importer uses carrier call IDs. The
+receiver has been exercised locally with fixtures. Live delivery, spoken answers,
+and outbound dialing still require verification.
+[Exotel event endpoint](https://developer.exotel.com/docs/exoml/event-endpoint)
