@@ -382,3 +382,21 @@ apply the `20261123140000_follow_up_inbox.sql` migration once. Owners and admins
 assign a teammate and update status. Workspace members can look up the reference and
 open the conversation transcript. A knowledge improvement queue can build on these
 transcripts after the phone phase.
+
+#### India phone pilot
+
+The Calls page supports importing an existing call by ID from an Exotel Mumbai
+account. Local tests use simulated carrier responses. To enable the import
+after the phone history migration, configure server-side `EXOTEL_ACCOUNT_SID`,
+`EXOTEL_API_KEY`, `EXOTEL_API_TOKEN`, and `EXOTEL_PHONE_NUMBER_SID` (the exact
+line identifier in the carrier's call details), plus `EXOTEL_ORGANIZATION_ID`
+and `EXOTEL_EMPLOYEE_ID` for that line. Owners and admins of that workspace
+can then fetch a call summary. The adapter interprets offset-free timestamps as
+India Standard Time and stores the call ID, direction, status, event time and duration.
+
+Before activating real calls, confirm Indian number availability, business KYC,
+and inbound pricing with the carrier. Confirm the applicable sender registration,
+number series, recipient consent and preference requirements for the intended
+outbound traffic. Plan service callbacks and promotional campaigns separately.
+See [TRAI sender guidance](https://trai.gov.in/advice-to-senders) and
+[Exotel call details](https://developer.exotel.com/docs/voice-v1/api-reference/call-details).
