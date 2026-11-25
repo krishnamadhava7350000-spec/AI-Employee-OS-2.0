@@ -4,7 +4,7 @@ import type { EmployeeRecord } from "@/lib/data/employees";
 import type { AiProvider } from "@/lib/providers/types";
 import type { ConversationRecord } from "./repository";
 
-export type BrainChannel = "web" | "internal";
+export type BrainChannel = "web" | "internal" | "phone";
 
 export type BrainActor = {
   type: "customer" | "user";

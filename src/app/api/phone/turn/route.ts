@@ -1,0 +1,72 @@
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import { runBrain } from "@/lib/brain";
+import { callRehearsalOpening } from "@/lib/brain/call-rehearsal";
+import { getEmployee } from "@/lib/data/employees";
+import { getOrganizationName } from "@/lib/data/orgs";
+import { hasPhoneAuthorization, readPhoneBody } from "@/lib/phone/http";
+import { createSupabaseServiceClient } from "@/lib/supabase/service";
+
+const binding = z.object({ organization: z.uuid(), employee: z.uuid(), secret: z.string().min(32) });
+const leg = z.string().trim().min(1).max(128);
+const input = z.union([
+  z.strictObject({ legId: leg, turn: z.literal(0) }),
+  z.strictObject({ legId: leg, turn: z.number().int().min(1).max(1000), text: z.string().trim().min(1).max(2000) }),
+]);
+const result = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("generate"), conversationId: z.uuid() }),
+  z.object({ kind: z.literal("reply"), text: z.string() }),
+  z.object({ kind: z.literal("conflict") }),
+  z.object({ kind: z.literal("unavailable") }),
+]);
+
+export async function POST(request: Request) {
+  const config = binding.safeParse({
+    organization: process.env.EXOTEL_ORGANIZATION_ID,
+    employee: process.env.EXOTEL_EMPLOYEE_ID,
+    secret: process.env.PHONE_SPEECH_BRIDGE_KEY,
+  });
+  if (!config.success) return new Response(null, { status: 503 });
+  if (!hasPhoneAuthorization(request, "Bearer " + config.data.secret)) return new Response(null, { status: 401 });
+  const body = await readPhoneBody(request);
+  if ("status" in body) return new Response(null, { status: body.status });
+  const message = input.safeParse(body.payload);
+  if (!message.success) return new Response(null, { status: 400 });
+  const { legId, turn } = message.data;
+  const text = "text" in message.data ? message.data.text : "";
+
+  try {
+    const service = createSupabaseServiceClient();
+    const employee = await getEmployee(service, config.data.organization, config.data.employee);
+    if (employee?.status !== "active") return new Response(null, { status: 404 });
+    const organizationName = await getOrganizationName(service, employee.organizationId);
+    const claim = await service.rpc("begin_inbound_phone_turn", {
+      p_organization: employee.organizationId, p_employee: employee.id, p_leg: legId, p_turn: turn,
+      p_digest: createHash("sha256").update(text).digest("hex"),
+      p_greeting: callRehearsalOpening("inbound", employee.name, organizationName),
+    });
+    if (claim.error) return new Response(null, { status: 503 });
+    const state = result.parse(claim.data);
+    if (state.kind === "unavailable") return new Response(null, { status: 404 });
+    if (state.kind === "conflict") return new Response(null, { status: 409 });
+    const response = (reply: string) => Response.json({ turn, text: reply }, { headers: { "Cache-Control": "no-store" } });
+    if (state.kind === "reply") return response(state.text);
+
+    const reply = await runBrain({
+      service, employee, organizationName, userText: text, channel: "phone",
+      actor: { type: "customer", id: state.conversationId },
+      conversation: {
+        id: state.conversationId, employeeId: employee.id, organizationId: employee.organizationId,
+        sessionId: null, channel: "phone", status: "open",
+      },
+    });
+    const finished = await service.rpc("finish_inbound_phone_turn", {
+      p_conversation: state.conversationId, p_turn: turn, p_reply: reply.text,
+    });
+    if (finished.error) return new Response(null, { status: 503 });
+    if (!finished.data) return new Response(null, { status: 409 });
+    return response(reply.text);
+  } catch {
+    return new Response(null, { status: 503 });
+  }
+}

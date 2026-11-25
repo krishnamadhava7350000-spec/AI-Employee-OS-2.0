@@ -9,7 +9,7 @@ export type ConversationRecord = {
   organizationId: string;
   employeeId: string;
   sessionId: string | null;
-  channel: "web" | "internal";
+  channel: "web" | "internal" | "phone";
   status: "open" | "handoff" | "closed";
 };
 
@@ -84,7 +84,7 @@ function mapConversation(row: ConversationRow): ConversationRecord {
     organizationId: row.organization_id,
     employeeId: row.employee_id,
     sessionId: row.session_id,
-    channel: row.channel as "web" | "internal",
+    channel: row.channel as "web" | "internal" | "phone",
     status: row.status as ConversationRecord["status"],
   };
 }

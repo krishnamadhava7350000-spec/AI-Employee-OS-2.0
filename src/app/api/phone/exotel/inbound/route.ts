@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { hasPhoneAuthorization, readPhoneBody } from "@/lib/phone/http";
 import { z } from "zod";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
@@ -37,8 +37,6 @@ function statusFor(name: string, terminal?: string | null) {
   }
 }
 
-const MAX_BYTES = 16 * 1024;
-
 export async function POST(request: Request) {
   const binding = bindingSchema.safeParse({
     organization: process.env.EXOTEL_ORGANIZATION_ID,
@@ -50,38 +48,13 @@ export async function POST(request: Request) {
   if (!binding.success) return new Response(null, { status: 503 });
   const config = binding.data;
   const expected = "Basic " + Buffer.from("exotel:" + config.password).toString("base64");
-  const digest = (text: string) => createHash("sha256").update(text).digest();
-  if (!timingSafeEqual(digest(request.headers.get("authorization") ?? ""), digest(expected))) {
+  if (!hasPhoneAuthorization(request, expected)) {
     return new Response(null, { status: 401 });
   }
-  if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
-    return new Response(null, { status: 415 });
-  }
+  const body = await readPhoneBody(request);
+  if ("status" in body) return new Response(null, { status: body.status });
 
-  const reader = request.body?.getReader();
-  if (!reader) return new Response(null, { status: 400 });
-  let total = 0;
-  const chunks: Uint8Array[] = [];
-  let payload: unknown;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.length;
-      if (total > MAX_BYTES) {
-        await reader.cancel();
-        return new Response(null, { status: 413 });
-      }
-      chunks.push(value);
-    }
-    payload = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  } catch {
-    return new Response(null, { status: 400 });
-  } finally {
-    reader.releaseLock();
-  }
-
-  const parsed = envelope.safeParse(payload);
+  const parsed = envelope.safeParse(body.payload);
   if (!parsed.success) return new Response(null, { status: 400 });
   const event = parsed.data;
   if (event.event_sid !== request.headers.get("x-exotel-event-sid")) {

@@ -93,7 +93,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     actor,
   } = input;
 
-  const callDirection = channel === "internal" ? input.callDirection : undefined;
+  const callDirection = channel === "phone" ? "inbound" : channel === "internal" ? input.callDirection : undefined;
   const requestId = randomUUID();
   const userText = input.userText.trim().slice(0, channel === "web" ? 2000 : 4000);
   const screen = screenInput(userText);
@@ -193,7 +193,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   const searchOfferings = isOpeningGreeting || isOutboundIntroduction;
   const query = searchOfferings
     ? "products OR services OR catalog OR sell OR offer OR price"
-    : channel === "internal"
+    : channel !== "web"
       ? buildPlaygroundKnowledgeQuery(userText, history)
       : userText;
   const embedding = await embedQuery(
@@ -204,7 +204,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
 
   try {
     matches =
-      channel === "web"
+      channel !== "internal"
         ? await searchPublicEmployeeKnowledge(
             service,
             employee.publicId,
@@ -256,7 +256,9 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     {
       role: "system",
       content: buildSystemPrompt({ employee, organizationName, knowledge }) +
-        (callDirection
+        (channel === "phone"
+          ? "\nThis is an incoming phone call. Use short, spoken replies in the caller’s language. The opening greeting is already in the transcript. Only answer questions. No actions or callbacks are available on this line."
+          : callDirection
           ? `\nPrivate phone rehearsal. ${CALL_REHEARSAL_INSTRUCTIONS[callDirection]} Use brief, spoken replies and never claim to have placed a call, booked anything, or sent a follow-up. Do not flag knowledge gaps in this rehearsal.`
           : "") +
         (isOpeningGreeting
@@ -304,7 +306,9 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     : "";
   const toolCall = completion.toolCalls[0];
   if (callDirection && toolCall) {
-    const text = "This is a practice call. No action was taken.";
+    const text = channel === "phone"
+      ? "I can answer questions on this line. I couldn’t carry out that request."
+      : "This is a practice call. No action was taken.";
     await persist(text, []);
     await audit("chat.replied", { citationCount: 0 });
     return { text, citations: [] };
@@ -329,7 +333,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
       verifiedAction: false,
       retrievedTitles,
     });
-    const knowledgeGap = !callDirection && !isOpeningGreeting && Boolean(replyText) && guarded.flagged.length === 0 &&
+    const knowledgeGap = (channel === "phone" || !callDirection) && !isOpeningGreeting && Boolean(replyText) && guarded.flagged.length === 0 &&
       (completion.knowledgeGap === true || knowledgeMarker.test(completion.text));
     const canFollowUp = tools.some((tool) => tool.name === "request_human_handoff");
     const text = knowledgeGap && canFollowUp

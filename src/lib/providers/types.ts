@@ -34,7 +34,7 @@ export type ChatTool = {
 
 export type ChatCompletionInput = {
   messages: ChatMessage[];
-  channel?: "web" | "internal";
+  channel?: "web" | "internal" | "phone";
   knowledge?: readonly { content: string }[];
   tools?: ChatTool[];
   maxOutputTokens?: number;

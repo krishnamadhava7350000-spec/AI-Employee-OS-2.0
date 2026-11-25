@@ -21,7 +21,7 @@ human handoffs it produces.
 | 5 | Public web employee and embeddable widget | **Implemented** |
 | 6 | Injection screening, output guards, rate limits, origin checks | **Implemented (deterministic gates)** |
 | 7 | Browser voice | Private playground dictation, sending, and reply playback verified in Chrome. Continuous voice conversation and live public-widget QA are pending. |
-| 8 | Phone channel | Private incoming/outgoing rehearsal and workspace call history implemented. India-first carrier integration and live phone verification are pending. |
+| 8 | Phone channel | Private call rehearsal, inbound carrier events, and multi-turn replies to transcribed calls implemented. Live audio, outbound dialing and carrier verification are pending. |
 | 9 | WhatsApp channel | Not implemented |
 | 10 | External business tools and integrations | Not implemented beyond internal handoff |
 | 11 | Leads and campaigns | Not implemented |
@@ -418,3 +418,21 @@ This receiver uses leg IDs. The manual importer uses carrier call IDs. The
 receiver has been exercised locally with fixtures. Live delivery, spoken answers,
 and outbound dialing still require verification.
 [Exotel event endpoint](https://developer.exotel.com/docs/exoml/event-endpoint)
+
+**Inbound phone conversations.** After applying `20261125110000_phone_conversations.sql`,
+a trusted speech bridge can send finalized caller transcripts to `POST /api/phone/turn`.
+Set a separate random `PHONE_SPEECH_BRIDGE_KEY` of at least 32 characters and send
+it in the HTTPS Authorization header as a Bearer token. The bridge and the
+lifecycle webhook must use the same Exotel **leg ID**. An answered inbound leg
+and an active employee in the configured workspace are required.
+
+Send `{"legId":"<leg>","turn":0}` for the opening greeting. Then send each final
+utterance in order, starting with `{"legId":"<leg>","turn":1,"text":"What is the price?"}`.
+Each successful response contains the turn number and text for playback. The
+Brain uses the employee’s customer-facing knowledge and the transcript of this
+call. The team can read the transcript under **Calls → View transcript** or
+**Conversations**. The latest completed turn can be retrieved again with the
+same input. A conflicting or in-progress turn returns HTTP 409. After an ambiguous
+processing failure, end the exchange if the saved reply cannot be retrieved.
+Discard playback when the caller hangs up. Speech recognition, synthesis and
+the carrier audio connection are separate from this HTTP endpoint.

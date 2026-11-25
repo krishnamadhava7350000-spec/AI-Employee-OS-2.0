@@ -7,7 +7,7 @@ export type ConversationSummary = {
   id: string;
   employeeId: string;
   employeeName: string;
-  channel: "web" | "internal";
+  channel: "web" | "internal" | "phone";
   status: "open" | "handoff" | "closed";
   startedAt: string;
   lastMessageAt: string;
@@ -56,7 +56,7 @@ function mapConversation(row: ConversationRow): ConversationSummary {
     id: row.id,
     employeeId: row.employee_id,
     employeeName: employee?.name ?? "Unknown employee",
-    channel: row.channel as "web" | "internal",
+    channel: row.channel as "web" | "internal" | "phone",
     status: row.status as "open" | "handoff" | "closed",
     startedAt: row.started_at,
     lastMessageAt: row.last_message_at,

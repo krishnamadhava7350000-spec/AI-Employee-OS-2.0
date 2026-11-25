@@ -174,6 +174,35 @@ describe("Brain lifecycle", () => {
     expect(calls()).toBe(0);
   });
 
+  it("answers successive caller questions from public employee knowledge with the same transcript", async () => {
+    const { fake, service } = setup();
+    const knowledge = { document_title: "Prices", content: "Car hire costs ₹200. Bus hire costs ₹600." };
+    vi.spyOn(fake, "rpc").mockImplementation(async (name) => ({
+      data: name === "match_public_employee_knowledge" ? [knowledge] : [], error: null,
+    }));
+    fake.table("messages").push({
+      conversation_id: CONVERSATION_ID, role: "assistant", content: "Hello from Ava",
+      created_at: "2026-01-01T00:00:00Z", citations: [], metadata: {},
+    });
+    const { provider } = fakeProvider("Car hire costs ₹200.");
+    const generateChat = vi.fn(provider.generateChat!)
+      .mockResolvedValueOnce({ text: "Car hire costs ₹200.", toolCalls: [], finishReason: "stop", providerId: "fake", model: "fake" })
+      .mockResolvedValueOnce({ text: "Bus hire costs ₹600.", toolCalls: [], finishReason: "stop", providerId: "fake", model: "fake" });
+    const input = {
+      service, employee, organizationName: "Acme", conversation: { ...conversation, channel: "phone" as const },
+      channel: "phone" as const, actor: { type: "customer" as const, id: CONVERSATION_ID },
+      provider: { ...provider, generateChat },
+    };
+    expect((await runBrain({ ...input, userText: "What does car hire cost?" })).text).toBe("Car hire costs ₹200.");
+    expect((await runBrain({ ...input, userText: "And the bus?" })).text).toBe("Bus hire costs ₹600.");
+    expect(fake.rpc).toHaveBeenCalledWith("match_public_employee_knowledge", expect.objectContaining({ p_public_id: PUBLIC_ID }));
+    const request = generateChat.mock.calls[1]![0];
+    expect(request.tools).toBeUndefined();
+    expect(request.messages.filter((message) => message.content === "Hello from Ava")).toHaveLength(1);
+    expect(request.messages).toContainEqual({ role: "assistant", content: "Car hire costs ₹200." });
+    expect(request.messages).toContainEqual({ role: "user", content: "And the bus?" });
+  });
+
   it.each(["inbound", "outbound"] as const)("rehearses %s calls without enabling actions", async (callDirection) => {
     const { fake, service } = setup();
     const { provider } = fakeProvider("", JSON.stringify({ reason: "Test follow-up" }));

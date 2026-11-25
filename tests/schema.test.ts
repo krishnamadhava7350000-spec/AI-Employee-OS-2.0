@@ -586,5 +586,46 @@ describe("Phase 2-6 schema and security", () => {
     await expect(asUser(db, TEST_USERS.alice, () => record("answered", "2026-11-25T00:04:00Z")))
       .rejects.toThrow(/permission denied/i);
   });
+  it("binds one transcript to an answered inbound leg and serializes speech turns", async () => {
+    const leg = "leg-transcript";
+    const event = (status: string) => asService(db, () => db.query(
+      "select public.record_phone_call_event($1,$2,'exotel-leg',$3,'inbound',$4,clock_timestamp(),null)",
+      [acmeId, employeeId, leg, status],
+    ));
+    const begin = async (turn: number, digest: string, organization = acmeId) => {
+      const reply = await asService(db, () => db.query<{ state: { kind: string; text?: string; conversationId?: string } }>(
+        "select public.begin_inbound_phone_turn($1,$2,$3,$4,$5,'Hello from Ava') as state",
+        [organization, employeeId, leg, turn, digest],
+      ));
+      return reply.rows[0]!.state;
+    };
+    await event("ringing");
+    expect(await begin(0, "start")).toEqual({ kind: "unavailable" });
+    await event("answered");
+    expect(await begin(0, "start", TEST_USERS.carol)).toEqual({ kind: "unavailable" });
+    expect(await begin(1, "question")).toEqual({ kind: "conflict" });
+    expect(await begin(0, "start")).toEqual({ kind: "reply", text: "Hello from Ava" });
+    expect(await begin(0, "start")).toEqual({ kind: "reply", text: "Hello from Ava" });
+    const first = await begin(1, "question");
+    expect(first.kind).toBe("generate");
+    expect(await begin(1, "question")).toEqual({ kind: "conflict" });
+    expect(await begin(2, "follow-up")).toEqual({ kind: "conflict" });
+    const finish = (turn: number, reply: string) => asService(db, () => db.query(
+      "select public.finish_inbound_phone_turn($1,$2,$3) as ok", [first.conversationId, turn, reply],
+    ));
+    expect((await finish(1, "It costs ₹200.")).rows).toEqual([{ ok: true }]);
+    expect(await begin(1, "question")).toEqual({ kind: "reply", text: "It costs ₹200." });
+    expect(await begin(1, "different question")).toEqual({ kind: "conflict" });
+    expect(await begin(2, "follow-up")).toEqual(first);
+    await event("ended");
+    expect((await finish(2, "Final reply")).rows).toEqual([{ ok: false }]);
+    expect(await begin(3, "another")).toEqual({ kind: "unavailable" });
+    const transcript = () => db.query("select channel,status from public.conversations where id=$1", [first.conversationId]);
+    expect((await asUser(db, TEST_USERS.alice, transcript)).rows).toEqual([{ channel: "phone", status: "closed" }]);
+    expect((await asUser(db, TEST_USERS.carol, transcript)).rows).toEqual([]);
+    await expect(asUser(db, TEST_USERS.alice, () => db.query(
+      "select public.begin_inbound_phone_turn($1,$2,$3,0,'','hello')", [acmeId, employeeId, leg],
+    ))).rejects.toThrow(/permission denied/i);
+  });
 
 });

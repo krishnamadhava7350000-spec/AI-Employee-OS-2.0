@@ -190,7 +190,7 @@ export function getToolDefinition(name: string): ToolDefinition | null {
 
 export function listToolsForEmployee(
   allowedTools: string[],
-  channel: "web" | "internal",
+  channel: "web" | "internal" | "phone",
 ): ChatTool[] {
   return TOOL_NAMES.filter((name) => {
     const tool = TOOLS[name];

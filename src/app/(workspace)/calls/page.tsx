@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/workspace/page-header";
 import { requireOrganizationContext } from "@/lib/auth/session";
@@ -13,7 +14,7 @@ export default async function CallsPage({ searchParams }: { searchParams: Promis
   const { result } = await searchParams;
   const { supabase, activeOrganization, role } = await requireOrganizationContext();
   const { data, error } = await supabase.from("phone_calls")
-    .select("id, direction, status, occurred_at, duration_seconds, employee:ai_employees(name)")
+    .select("*, employee:ai_employees(name)")
     .eq("organization_id", activeOrganization.id)
     .order("occurred_at", { ascending: false })
     .order("id").limit(50);
@@ -44,7 +45,7 @@ export default async function CallsPage({ searchParams }: { searchParams: Promis
       ) : (
         <section className="panel overflow-x-auto">
           <table className="member-table">
-            <thead><tr>{["Employee", "Direction", "Status", "Last event", "Duration"].map((title) => <th scope="col" key={title}>{title}</th>)}</tr></thead>
+            <thead><tr>{["Employee", "Direction", "Status", "Last event", "Duration", "Transcript"].map((title) => <th scope="col" key={title}>{title}</th>)}</tr></thead>
             <tbody>{data.map((call) => {
               const employee = Array.isArray(call.employee) ? call.employee[0] : call.employee;
               return (
@@ -54,6 +55,7 @@ export default async function CallsPage({ searchParams }: { searchParams: Promis
                   <td>{String(call.status).replaceAll("_", " ")}</td>
                   <td>{formatDate(call.occurred_at)}</td>
                   <td>{call.duration_seconds == null ? "—" : `${call.duration_seconds}s`}</td>
+                  <td>{call.conversation_id ? <Link href={`/conversations/${call.conversation_id}`}>View transcript</Link> : "—"}</td>
                 </tr>
               );
             })}</tbody>
