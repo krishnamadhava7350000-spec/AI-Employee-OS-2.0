@@ -1,4 +1,6 @@
 import { hasPhoneAuthorization, readPhoneBody } from "@/lib/phone/http";
+import { after } from "next/server";
+import { reserveAudioStart } from "@/lib/phone/start-audio";
 import { z } from "zod";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
@@ -68,7 +70,8 @@ export async function POST(request: Request) {
   const status = statusFor(event.event_name, event.data.terminal_status);
   if (status) {
     try {
-      const { error } = await createSupabaseServiceClient().rpc("record_phone_call_event", {
+      const service = createSupabaseServiceClient();
+      const { error } = await service.rpc("record_phone_call_event", {
         p_organization_id: config.organization,
         p_employee_id: config.employee,
         p_carrier: "exotel-leg",
@@ -79,6 +82,10 @@ export async function POST(request: Request) {
         p_duration_seconds: null,
       });
       if (error) return new Response(null, { status: 503 });
+      if (status === "answered") {
+        const dispatch = await reserveAudioStart(service, config, event.data.leg_sid);
+        if (dispatch) after(dispatch);
+      }
     } catch {
       return new Response(null, { status: 503 });
     }

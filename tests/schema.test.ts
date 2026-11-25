@@ -628,4 +628,18 @@ describe("Phase 2-6 schema and security", () => {
     ))).rejects.toThrow(/permission denied/i);
   });
 
+  it("claims one audio dispatch per active answered leg", async () => {
+    await asService(db, async () => {
+      await db.query("select public.record_phone_call_event($1,$2,'exotel-leg','audio-leg','inbound','answered',now(),null)", [acmeId,employeeId]);
+      const transition = (state: string, org = acmeId) => db.query(
+        "select public.transition_inbound_audio($1,$2,'audio-leg',$3) as ok", [org,employeeId,state],
+      );
+      expect((await transition("starting", TEST_USERS.carol)).rows).toEqual([{ ok: false }]);
+      expect((await transition("starting")).rows).toEqual([{ ok: true }]);
+      expect((await transition("starting")).rows).toEqual([{ ok: false }]);
+      expect((await transition("unconfirmed")).rows).toEqual([{ ok: true }]);
+      expect((await transition("starting")).rows).toEqual([{ ok: false }]);
+    });
+  });
+
 });

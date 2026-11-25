@@ -21,7 +21,7 @@ human handoffs it produces.
 | 5 | Public web employee and embeddable widget | **Implemented** |
 | 6 | Injection screening, output guards, rate limits, origin checks | **Implemented (deterministic gates)** |
 | 7 | Browser voice | Private playground dictation, sending, and reply playback verified in Chrome. Continuous voice conversation and live public-widget QA are pending. |
-| 8 | Phone channel | Private call rehearsal, inbound carrier events, and multi-turn replies to transcribed calls implemented. Live audio, outbound dialing and carrier verification are pending. |
+| 8 | Phone channel | Private call rehearsal, inbound carrier events, and two-way audio with a self-hosted speech bridge implemented. Audio tested on loopback. Live India carrier verification and individual outbound dialing are pending. |
 | 9 | WhatsApp channel | Not implemented |
 | 10 | External business tools and integrations | Not implemented beyond internal handoff |
 | 11 | Leads and campaigns | Not implemented |
@@ -436,3 +436,11 @@ same input. A conflicting or in-progress turn returns HTTP 409. After an ambiguo
 processing failure, end the exchange if the saved reply cannot be retrieved.
 Discard playback when the caller hangs up. Speech recognition, synthesis and
 the carrier audio connection are separate from this HTTP endpoint.
+
+**Inbound audio bridge.** The optional Python worker connects Exotel audio to a
+self-hosted whisper.cpp server, the employee conversation endpoint, and Piper
+speech synthesis. See [phone bridge setup and tests](services/phone/README.md).
+The India pilot keeps carrier audio dispatch off by default. Once explicitly
+enabled for an approved line, an answered event reserves one stream start. The
+Calls page shows whether Exotel accepted the request, rejected it, or left its
+outcome uncertain. Carrier acceptance alone does not verify audible playback.

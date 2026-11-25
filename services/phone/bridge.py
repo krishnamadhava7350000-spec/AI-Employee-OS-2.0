@@ -1,0 +1,306 @@
+"""Receive an authenticated Exotel audio stream and return spoken Brain replies."""
+import asyncio
+import audioop
+import base64
+import hmac
+import io
+import json
+import logging
+import os
+import re
+import time
+import wave
+from collections import deque
+from dataclasses import dataclass
+from urllib.parse import urlsplit
+
+from aiohttp import ClientSession, ClientTimeout, FormData, WSMsgType, web
+
+
+@dataclass(frozen=True)
+class Config:
+    account: str
+    line: str
+    media_signing_key: str
+    bridge_key: str
+    turn_url: str
+    whisper_url: str
+    piper_url: str
+
+    @classmethod
+    def load(cls):
+        config = cls(os.environ["EXOTEL_ACCOUNT_SID"], os.environ["EXOTEL_INBOUND_EXOPHONE"],
+                     os.environ["EXOTEL_MEDIA_SIGNING_KEY"], os.environ["PHONE_SPEECH_BRIDGE_KEY"],
+                     os.getenv("PHONE_TURN_URL", "http://127.0.0.1:3000/api/phone/turn"),
+                     os.getenv("PHONE_WHISPER_URL", "http://127.0.0.1:8080/inference"),
+                     os.getenv("PHONE_PIPER_URL", "http://127.0.0.1:5000/"))
+        if (not config.account or not config.line or min(len(config.media_signing_key), len(config.bridge_key)) < 32
+                or config.media_signing_key == config.bridge_key):
+            raise ValueError("Set the line binding and two distinct bridge credentials.")
+        for url in (config.turn_url, config.whisper_url, config.piper_url):
+            parts = urlsplit(url)
+            local = parts.hostname in ("127.0.0.1", "::1", "localhost")
+            if (not parts.hostname or parts.username or parts.password or parts.fragment or
+                    not (parts.scheme == "https" or (local and parts.scheme == "http"))):
+                raise ValueError("Use HTTPS or an HTTP loopback address for bridge services.")
+        return config
+
+
+def resample(pcm, source_rate, target_rate):
+    if source_rate == target_rate:
+        return pcm
+    return audioop.ratecv(pcm, 2, 1, source_rate, target_rate, None)[0]
+
+
+def wav_bytes(pcm, rate):
+    output = io.BytesIO()
+    with wave.open(output, "wb") as wav:
+        wav.setparams((1, 2, rate, 0, "NONE", "not compressed"))
+        wav.writeframes(pcm)
+    return output.getvalue()
+
+
+async def bounded_body(response, limit):
+    if not 200 <= response.status < 300:
+        raise ValueError(f"Speech dependency returned HTTP {response.status}.")
+    data = bytearray()
+    async for chunk in response.content.iter_chunked(16384):
+        data.extend(chunk)
+        if len(data) > limit:
+            raise ValueError("Speech service response exceeded its size limit.")
+    return bytes(data)
+
+
+class Speech:
+    def __init__(self, http, config):
+        self.http = http
+        self.config = config
+
+    async def transcribe(self, pcm, rate):
+        form = FormData()
+        form.add_field("file", wav_bytes(resample(pcm, rate, 16000), 16000),
+                       filename="turn.wav", content_type="audio/wav")
+        form.add_field("response_format", "json")
+        async with self.http.post(self.config.whisper_url, data=form, allow_redirects=False) as response:
+            text = json.loads(await bounded_body(response, 16384))["text"]
+            if not isinstance(text, str) or len(text.strip()) > 2000:
+                raise ValueError("Invalid transcription.")
+            return text.strip()
+
+    async def reply(self, leg, turn, text=None):
+        body = {"legId": leg, "turn": turn}
+        if text is not None:
+            body["text"] = text
+        headers = {"Authorization": "Bearer " + self.config.bridge_key}
+        async with self.http.post(self.config.turn_url, json=body, headers=headers,
+                                  allow_redirects=False) as response:
+            reply = json.loads(await bounded_body(response, 65536))
+            if reply.get("turn") != turn or not isinstance(reply.get("text"), str) or not reply["text"].strip():
+                raise ValueError("Invalid conversation reply.")
+            return reply["text"]
+
+    async def synthesize(self, text, rate):
+        async with self.http.post(self.config.piper_url, json={"text": text},
+                                  allow_redirects=False) as response:
+            body = await bounded_body(response, 8_000_000)
+        with wave.open(io.BytesIO(body), "rb") as wav:
+            if (wav.getnchannels(), wav.getsampwidth()) != (1, 2) or not 8000 <= wav.getframerate() <= 48000:
+                raise ValueError("Expected a mono 16-bit PCM WAV reply.")
+            if not 0 < wav.getnframes() <= wav.getframerate() * 120:
+                raise ValueError("Reply audio duration is outside the supported range.")
+            return resample(wav.readframes(wav.getnframes()), wav.getframerate(), rate)
+
+
+class Utterances:
+    """Use 20 ms linear-PCM frames independent of carrier packet boundaries."""
+    def __init__(self, rate):
+        self.frame_size = rate // 50 * 2
+        self.remainder = bytearray()
+        self.leading = deque(maxlen=8)
+        self.frames = []
+        self.silence = self.voiced = 0
+
+    def feed(self, pcm):
+        self.remainder.extend(pcm)
+        while len(self.remainder) >= self.frame_size:
+            frame = bytes(self.remainder[:self.frame_size])
+            del self.remainder[:self.frame_size]
+            loud = audioop.rms(frame, 2) >= 280
+            if not self.frames and not loud:
+                self.leading.append(frame)
+                continue
+            if not self.frames:
+                self.frames.extend(self.leading)
+                self.leading.clear()
+            self.frames.append(frame)
+            self.voiced += int(loud)
+            self.silence = 0 if loud else self.silence + 1
+            if loud and self.voiced == 8:
+                yield "speech", None
+            if self.silence >= 30 or len(self.frames) >= 1000:
+                if self.voiced >= 8:
+                    yield "utterance", b"".join(self.frames)
+                self.frames.clear()
+                self.silence = self.voiced = 0
+
+
+async def at_stage(stage, operation):
+    try:
+        return await operation
+    except Exception as error:
+        logging.warning("Phone audio failed during %s (%s)", stage, type(error).__name__)
+        raise
+
+
+async def stream(ws, leg, config, speech):
+    async def read_event():
+        item = await ws.receive()
+        if item.type not in (WSMsgType.TEXT, WSMsgType.BINARY):
+            raise ValueError("Stream closed before start.")
+        return json.loads(item.data)
+
+    async with asyncio.timeout(8):
+        start = await read_event()
+        if start.get("event") == "connected":
+            start = await read_event()
+    details = start["start"]
+    sid = details["stream_sid"]
+    fmt = details["media_format"]
+    rate = int(fmt["sample_rate"])
+    encoding = fmt["encoding"].split(";", 1)[0].lower()
+    mulaw = encoding in ("audio/x-mulaw", "mulaw")
+    if (start.get("event") != "start" or not isinstance(sid, str) or not 0 < len(sid) <= 128
+            or start.get("stream_sid", sid) != sid or details.get("account_sid") != config.account
+            or details.get("to") != config.line or rate not in (8000, 16000, 24000)
+            or (encoding not in ("raw", "audio/x-raw") and not (mulaw and rate == 8000))):
+        raise ValueError("Stream binding or format mismatch.")
+
+    queue = asyncio.Queue(maxsize=2)
+    capture = Utterances(rate)
+    generation = 0
+    playback = None
+
+    async def send(event, **fields):
+        await ws.send_json({"event": event, "stream_sid": sid, **fields})
+
+    async def answer():
+        nonlocal playback
+        turn = 0
+        revision = 0
+        while True:
+            text = None
+            if turn:
+                revision, pcm = await queue.get()
+                text = await at_stage("transcription", speech.transcribe(pcm, rate))
+                if not text:
+                    continue
+            reply = await at_stage("conversation", speech.reply(leg, turn, text))
+            if revision == generation:
+                pcm = await at_stage("synthesis", speech.synthesize(reply, rate))
+                data = audioop.lin2ulaw(pcm, 2) if mulaw else pcm
+                silence = b"\xff" if mulaw else b"\0"
+                # Exotel requires outbound packets of at least 3,200 bytes.
+                for offset in range(0, len(data), 3200):
+                    if revision != generation:
+                        break
+                    playback = f"turn-{turn}"
+                    packet = data[offset:offset + 3200].ljust(3200, silence)
+                    await send("media", media={"payload": base64.b64encode(packet).decode("ascii")})
+                    await asyncio.sleep(3200 / (rate * (1 if mulaw else 2)))
+                if playback and revision == generation:
+                    await send("mark", mark={"name": playback})
+            turn += 1
+
+    async def listen():
+        nonlocal generation, playback
+        async for item in ws:
+            if item.type not in (WSMsgType.TEXT, WSMsgType.BINARY):
+                break
+            event = json.loads(item.data)
+            if event.get("stream_sid") != sid:
+                raise ValueError("Unexpected stream ID.")
+            kind = event["event"]
+            if kind == "stop":
+                return
+            if kind == "mark" and event["mark"]["name"] == playback:
+                playback = None
+            if kind != "media":
+                continue
+            data = base64.b64decode(event["media"]["payload"], validate=True)
+            if not 0 < len(data) <= 100000 or (not mulaw and len(data) % 2):
+                raise ValueError("Invalid audio packet.")
+            for action, pcm in capture.feed(audioop.ulaw2lin(data, 2) if mulaw else data):
+                if action == "speech":
+                    generation += 1
+                    if playback:
+                        await send("clear")
+                        playback = None
+                else:
+                    queue.put_nowait((generation, pcm))
+
+    tasks = [asyncio.create_task(listen()), asyncio.create_task(answer())]
+    try:
+        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            task.result()
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
+def application(config):
+    app = web.Application()
+    active = set()
+
+
+    async def resources(app):
+        async with ClientSession(timeout=ClientTimeout(total=60), trust_env=False) as http:
+            app[speech_key] = Speech(http, config)
+            yield
+
+    speech_key = web.AppKey("speech", Speech)
+    app.cleanup_ctx.append(resources)
+
+    async def media(request):
+        leg = request.match_info["leg"]
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", leg):
+            raise web.HTTPBadRequest()
+        auth = request.headers.get("Authorization", "")
+        try:
+            scheme, encoded = auth.split(" ", 1)
+            credential = base64.b64decode(encoded, validate=True).decode("ascii")
+            match = re.fullmatch(r"exotel:([0-9]{10})\.([0-9a-f]{64})", credential)
+            if not match or scheme.lower() != "basic":
+                raise ValueError
+            expires, signature = match.groups()
+            now = int(time.time())
+            expected = hmac.digest(config.media_signing_key.encode(),
+                                   f"{config.account}\n{leg}\n{expires}".encode(), "sha256").hex()
+            if not now <= int(expires) <= now + 150 or not hmac.compare_digest(signature, expected):
+                raise ValueError
+        except (UnicodeError, ValueError):
+            raise web.HTTPUnauthorized() from None
+        if leg in active or len(active) >= 8:
+            raise web.HTTPServiceUnavailable()
+        active.add(leg)
+        ws = web.WebSocketResponse(max_msg_size=150000, heartbeat=20, receive_timeout=60, compress=False)
+        try:
+            await ws.prepare(request)
+            try:
+                async with asyncio.timeout(3600):
+                    await stream(ws, leg, config, app[speech_key])
+            except Exception:
+                # Keep caller audio, transcripts, upstream URLs and credentials out of logs.
+                await ws.close(code=1011, message=b"Stream unavailable")
+            return ws
+        finally:
+            active.discard(leg)
+
+    app.router.add_get("/media/{leg}", media)
+    return app
+
+
+if __name__ == "__main__":
+    web.run_app(application(Config.load()), host="127.0.0.1", port=int(os.getenv("PHONE_MEDIA_PORT", "8765")),
+                access_log=None)

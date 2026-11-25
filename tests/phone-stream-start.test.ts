@@ -1,0 +1,41 @@
+import { afterEach, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createHmac } from "node:crypto";
+import { reserveAudioStart } from "@/lib/phone/start-audio";
+
+const line = { account: "fixture", organization: "org", employee: "employee" };
+const signingKey = "fixture-signing-key".repeat(2);
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+it("only dispatches after enablement and a durable claim, with a short-lived leg credential", async () => {
+  const rpc = vi.fn();
+  const service = { rpc } as unknown as SupabaseClient;
+  const post = vi.fn().mockResolvedValue(new Response(null, { status: 202 }));
+  vi.stubGlobal("fetch", post);
+  vi.stubEnv("EXOTEL_ENABLE_INBOUND_AUDIO", "false");
+  expect(await reserveAudioStart(service, line, "leg")).toBeUndefined();
+  expect(rpc).not.toHaveBeenCalled();
+  vi.stubEnv("EXOTEL_ENABLE_INBOUND_AUDIO", "true");
+  vi.stubEnv("EXOTEL_MEDIA_WSS_ORIGIN", "wss://example.test");
+  vi.stubEnv("EXOTEL_MEDIA_SIGNING_KEY", signingKey);
+  vi.stubEnv("EXOTEL_API_KEY", "fixture");
+  vi.stubEnv("EXOTEL_API_TOKEN", "fixture");
+  rpc.mockResolvedValueOnce({ data: false });
+  expect(await reserveAudioStart(service, line, "leg")).toBeUndefined();
+  rpc.mockResolvedValue({ data: true });
+  const send = await reserveAudioStart(service, line, "leg");
+  expect(post).not.toHaveBeenCalled();
+  await send!();
+  expect(post).toHaveBeenCalledTimes(1);
+  const [url, request] = post.mock.calls[0]!;
+  expect(url).toBe("https://cpaas-api.in.exotel.com/v2/accounts/fixture/legs/leg/actions/start_stream");
+  const media = new URL(JSON.parse(request.body).url);
+  const [expiry, signature] = media.password.split(".");
+  expect(media.pathname).toBe("/media/leg");
+  expect(signature).toBe(createHmac("sha256", signingKey).update(["fixture", "leg", expiry].join("\n")).digest("hex"));
+  expect(rpc).toHaveBeenLastCalledWith("transition_inbound_audio", expect.objectContaining({ p_state: "requested" }));
+  post.mockRejectedValue(new Error("lost response"));
+  await (await reserveAudioStart(service, line, "other-leg"))!();
+  expect(post).toHaveBeenCalledTimes(2);
+  expect(rpc).toHaveBeenLastCalledWith("transition_inbound_audio", expect.objectContaining({ p_state: "unconfirmed" }));
+});

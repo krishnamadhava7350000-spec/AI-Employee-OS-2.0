@@ -8,6 +8,13 @@ import { canManageOrganization } from "@/lib/auth/roles";
 import { exotelConfig } from "@/lib/phone/exotel";
 import { importCall } from "./actions";
 
+const audioStates: Record<string, string> = {
+  starting: "Starting audio",
+  requested: "Audio stream requested",
+  unconfirmed: "Audio start unconfirmed",
+  rejected: "Audio start rejected",
+};
+
 export const metadata: Metadata = { title: "Calls" };
 
 export default async function CallsPage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
@@ -52,7 +59,10 @@ export default async function CallsPage({ searchParams }: { searchParams: Promis
                 <tr key={call.id}>
                   <td>{employee?.name ?? "Employee"}</td>
                   <td>{call.direction === "inbound" ? "Incoming" : "Outgoing"}</td>
-                  <td>{String(call.status).replaceAll("_", " ")}</td>
+                  <td>
+                    {String(call.status).replaceAll("_", " ")}
+                    {call.audio_start_state && <small className="block text-muted">{audioStates[call.audio_start_state]}</small>}
+                  </td>
                   <td>{formatDate(call.occurred_at)}</td>
                   <td>{call.duration_seconds == null ? "—" : `${call.duration_seconds}s`}</td>
                   <td>{call.conversation_id ? <Link href={`/conversations/${call.conversation_id}`}>View transcript</Link> : "—"}</td>

@@ -33,3 +33,7 @@ coverage/
 *.tsbuildinfo
 npm-debug.log*
 .vercel/
+
+# Local Python speech bridge
+__pycache__/
+.venv/
