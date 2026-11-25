@@ -16,7 +16,7 @@ const STEPS = [
   {
     title: "Apply all migrations in order",
     body: "Each phase builds on the previous one, so apply the files in timestamp order. Either run supabase db push with the Supabase CLI, or paste each file into the SQL editor one at a time. Skipping a file leaves later features without their tables or policies.",
-    code: "supabase/migrations/20261023120000_foundation.sql\nsupabase/migrations/20261023140000_employees.sql\nsupabase/migrations/20261023150000_knowledge.sql\nsupabase/migrations/20261023160000_brain.sql\nsupabase/migrations/20261023170000_public_chat.sql\nsupabase/migrations/20261123140000_follow_up_inbox.sql",
+    code: "supabase/migrations/20261023120000_foundation.sql\nsupabase/migrations/20261023140000_employees.sql\nsupabase/migrations/20261023150000_knowledge.sql\nsupabase/migrations/20261023160000_brain.sql\nsupabase/migrations/20261023170000_public_chat.sql\nsupabase/migrations/20261123140000_follow_up_inbox.sql\nsupabase/migrations/20261125090000_phone_calls.sql",
   },
   {
     title: "Set three environment variables",

@@ -21,7 +21,7 @@ human handoffs it produces.
 | 5 | Public web employee and embeddable widget | **Implemented** |
 | 6 | Injection screening, output guards, rate limits, origin checks | **Implemented (deterministic gates)** |
 | 7 | Browser voice | Private playground dictation, sending, and reply playback verified in Chrome. Continuous voice conversation and live public-widget QA are pending. |
-| 8 | Phone channel | Private incoming and outgoing call rehearsal implemented. Live telephony is pending. |
+| 8 | Phone channel | Private incoming/outgoing rehearsal and workspace call history implemented. India-first carrier integration and live phone verification are pending. |
 | 9 | WhatsApp channel | Not implemented |
 | 10 | External business tools and integrations | Not implemented beyond internal handoff |
 | 11 | Leads and campaigns | Not implemented |
@@ -60,6 +60,7 @@ Prerequisites: Node.js 20+ (verified on 24) and npm.
    supabase/migrations/20261023160000_brain.sql
    supabase/migrations/20261023170000_public_chat.sql
    supabase/migrations/20261123140000_follow_up_inbox.sql
+   supabase/migrations/20261125090000_phone_calls.sql
    ```
 
    The knowledge migration requires the `vector` extension, which Supabase provides.

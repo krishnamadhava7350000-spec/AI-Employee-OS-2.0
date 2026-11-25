@@ -83,6 +83,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/employees", label: "Employees", icon: EmployeesIcon },
   { href: "/knowledge", label: "Knowledge", icon: KnowledgeIcon },
   { href: "/conversations", label: "Conversations", icon: ConversationsIcon },
+  { href: "/calls", label: "Calls", icon: ConversationsIcon },
   { href: "/follow-ups", label: "Follow-ups", icon: FollowUpsIcon },
   { href: "/team", label: "Team", icon: TeamIcon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },

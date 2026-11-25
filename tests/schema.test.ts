@@ -563,4 +563,23 @@ describe("Phase 2-6 schema and security", () => {
       db.query("update public.handoffs set reason = 'Replaced reason' where idempotency_key = $1", [key]),
     )).rejects.toThrow(/permission denied/i);
   });
+  it("records one carrier call across duplicate events and keeps terminal outcomes", async () => {
+    const record = (status: string, at: string) => db.query(
+      `select public.record_phone_call_event($1,$2,'fixture','call-one','inbound',$3,$4,null)`,
+      [acmeId, employeeId, status, at],
+    );
+    await asService(db, async () => {
+      await record("ringing", "2026-11-25T00:00:00Z");
+      await record("answered", "2026-11-25T00:01:00Z");
+      await record("completed", "2026-11-25T00:02:00Z");
+      await record("completed", "2026-11-25T00:02:00Z");
+      await record("ringing", "2026-11-25T00:03:00Z");
+    });
+    const read = () => db.query("select status from public.phone_calls where carrier_call_id='call-one'");
+    expect((await asUser(db, TEST_USERS.alice, read)).rows).toEqual([{ status: "completed" }]);
+    expect((await asUser(db, TEST_USERS.carol, read)).rows).toEqual([]);
+    await expect(asUser(db, TEST_USERS.alice, () => record("answered", "2026-11-25T00:04:00Z")))
+      .rejects.toThrow(/permission denied/i);
+  });
+
 });
