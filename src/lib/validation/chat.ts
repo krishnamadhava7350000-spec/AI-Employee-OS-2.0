@@ -28,6 +28,7 @@ export const internalChatRequestSchema = z.object({
   message: internalMessageSchema,
   conversationId: uuidSchema.optional(),
   callDirection: z.enum(CALL_DIRECTIONS).optional(),
+  requestedCallback: z.literal(true).optional(),
 });
 
 export const confirmationRequestSchema = z.object({

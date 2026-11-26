@@ -1,6 +1,6 @@
 import "server-only";
 
-import { callRehearsalOpening, CALL_REHEARSAL_INSTRUCTIONS } from "./call-rehearsal";
+import { callRehearsalOpening, CALLBACK_REHEARSAL_INSTRUCTIONS, CALL_REHEARSAL_INSTRUCTIONS, outboundPermission } from "./call-rehearsal";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError, isAppError } from "@/lib/errors";
@@ -94,6 +94,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   } = input;
 
   const callDirection = channel === "phone" ? "inbound" : channel === "internal" ? input.callDirection : undefined;
+  const requestedCallback = callDirection === "outbound" && input.requestedCallback === true;
   const requestId = randomUUID();
   const userText = input.userText.trim().slice(0, channel === "web" ? 2000 : 4000);
   const screen = screenInput(userText);
@@ -103,7 +104,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     conversationId: conversation.id,
     role: "user",
     content: userText,
-    metadata: { channel, risk: screen.risk, ...(callDirection && { callDirection }) },
+    metadata: { channel, risk: screen.risk, ...(callDirection && { callDirection }), ...(requestedCallback && { requestedCallback }) },
   });
 
   const audit = async (
@@ -120,6 +121,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
       metadata: { channel, ...metadata },
     });
 
+  let outboundAccepted = false;
   const persist = async (
     text: string,
     citations: BrainReply["citations"],
@@ -149,10 +151,34 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   }
 
   const history = await listRecentMessages(service, conversation.id, 18);
-  const isOpeningGreeting = !callDirection && history.length === 1 &&
-    /^(?:(?:oh|um|uh)[,\s]+)?(?:hi|hey|hello)(?: there)?[.!?\s]*$/i.test(userText);
   const lastAssistant = history.findLast((message) => message.role === "assistant");
   const lastMetadata = lastAssistant?.metadata;
+  let firstOutboundAcceptance = false;
+  if (callDirection === "outbound") {
+    const response = outboundPermission(userText);
+    const telugu = /[\u0c00-\u0c7f]/u.test(userText);
+    const ended = conversation.status === "closed" || lastMetadata?.outboundEnded === true;
+    outboundAccepted = lastMetadata?.outboundAccepted === true;
+    if (ended || response === "declined") {
+      const text = ended
+        ? (telugu ? "ఈ కాల్ ముగిసింది." : "This call has ended.")
+        : (telugu ? "సరే. మీ సమయానికి ధన్యవాదాలు." : "Of course. Thank you for your time.");
+      await persist(text, [], { outboundEnded: true }, "closed");
+      await audit("chat.replied", { citationCount: 0, outboundEnded: true });
+      return { text, citations: [] };
+    }
+    if (!outboundAccepted && response !== "accepted") {
+      const text = telugu ? "ఇప్పుడు మాట్లాడవచ్చా?" : "Is now a good time to talk?";
+      await persist(text, []);
+      await audit("chat.replied", { citationCount: 0 });
+      return { text, citations: [] };
+    }
+    firstOutboundAcceptance = !outboundAccepted;
+    outboundAccepted = true;
+  }
+
+  const isOpeningGreeting = !callDirection && history.length === 1 &&
+    /^(?:(?:oh|um|uh)[,\s]+)?(?:hi|hey|hello)(?: there)?[.!?\s]*$/i.test(userText);
   const followsRecordedHandoff =
     lastMetadata?.toolName === "request_human_handoff" &&
     (lastMetadata.verified === true || lastMetadata.handoffAcknowledgement === true);
@@ -188,8 +214,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   }
 
   const provider = input.provider ?? getAiProvider();
-  const isOutboundIntroduction = callDirection === "outbound" &&
-    /^(?:yes|sure|okay|ok|go ahead|now is fine|you can continue)(?:[,\s]+please)?[.!\s]*$/i.test(userText);
+  const isOutboundIntroduction = firstOutboundAcceptance && !requestedCallback;
   const searchOfferings = isOpeningGreeting || isOutboundIntroduction;
   const query = searchOfferings
     ? "products OR services OR catalog OR sell OR offer OR price"
@@ -244,7 +269,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   const conversationMessages = buildConversationMessages(history);
   // The playground displays the greeting before the first stored message.
   const opening = callDirection
-    ? callRehearsalOpening(callDirection, employee.name, organizationName)
+    ? callRehearsalOpening(callDirection, employee.name, organizationName, requestedCallback)
     : employee.greeting;
   if ((channel === "internal" || isOpeningGreeting) && opening.trim()) {
     if (history.length === 1 || callDirection) {
@@ -259,7 +284,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
         (channel === "phone"
           ? "\nThis is an incoming phone call. Use short, spoken replies in the caller’s language. The opening greeting is already in the transcript. Only answer questions. No actions or callbacks are available on this line."
           : callDirection
-          ? `\nPrivate phone rehearsal. ${CALL_REHEARSAL_INSTRUCTIONS[callDirection]} Use brief, spoken replies and never claim to have placed a call, booked anything, or sent a follow-up. Do not flag knowledge gaps in this rehearsal.`
+          ? `\nPrivate phone rehearsal. ${requestedCallback ? CALLBACK_REHEARSAL_INSTRUCTIONS : CALL_REHEARSAL_INSTRUCTIONS[callDirection]} ${outboundAccepted ? " The customer has agreed to talk." : ""} Use brief, spoken replies and never claim to have placed a call, booked anything, or sent a follow-up. Do not flag knowledge gaps in this rehearsal.`
           : "") +
         (isOpeningGreeting
           ? "\nThe customer has just greeted you and already saw the opening greeting. Acknowledge them briefly without repeating the opener. Introduce the business by naming one or two products or services actually described in the knowledge excerpts. Then ask one helpful browsing question tied to those offerings. If the excerpts contain no product or service information, say you don’t have an overview and ask what they’re looking for. Do not list a full catalog, invent details, offer a handoff, or mark a greeting as a knowledge gap."

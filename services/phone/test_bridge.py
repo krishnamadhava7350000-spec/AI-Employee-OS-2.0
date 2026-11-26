@@ -18,6 +18,9 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.turns = []
         self.input_wavs = []
+        self.synthesis_paths = []
+        self.transcript = "How much is the bus?"
+        self.answer = "The bus costs six lakhs."
         self.reply_wave = wav_bytes(b"\x00\x20" * 1600, 16000)
         self.password = "fixture-media-password".ljust(32, "-")
         self.secret = "fixture-bridge-key".ljust(32, "-")
@@ -27,31 +30,35 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(request.headers["Authorization"], "Bearer " + self.secret)
             body = await request.json()
             self.turns.append(body)
-            reply = "Hello, I am Aria." if body["turn"] == 0 else "The bus costs six lakhs."
+            reply = "Hello, I am Aria." if body["turn"] == 0 else self.answer
+            if body.get("language") == "te":
+                reply = "నమస్కారం. నా పేరు ఆరియా."
             return web.json_response({"turn": body["turn"], "text": reply})
 
         async def transcribe(request):
             form = await request.post()
             with wave.open(form["file"].file, "rb") as wav:
                 self.input_wavs.append((wav.getframerate(), wav.getnchannels(), wav.getsampwidth(), wav.getnframes()))
-            return web.json_response({"text": "How much is the bus?"})
+            return web.json_response({"text": self.transcript})
 
         async def synthesize(request):
             self.assertTrue((await request.json())["text"])
+            self.synthesis_paths.append(request.path)
             return web.Response(body=self.reply_wave, content_type="audio/wav")
 
         services.router.add_post("/turn", turn)
         services.router.add_post("/inference", transcribe)
         services.router.add_post("/speak", synthesize)
+        services.router.add_post("/telugu", synthesize)
         self.services = TestServer(services)
         await self.services.start_server()
         self.addAsyncCleanup(self.services.close)
         self.client = await self.make_client(str(self.services.make_url("/inference")),
                                              str(self.services.make_url("/speak")))
 
-    async def make_client(self, whisper, piper):
+    async def make_client(self, whisper, piper, telugu=None, language=None):
         config = Config("account", "line", self.password, self.secret,
-                        str(self.services.make_url("/turn")), whisper, piper)
+                        str(self.services.make_url("/turn")), whisper, piper, telugu, language)
         client = TestClient(TestServer(application(config)))
         await client.start_server()
         self.addAsyncCleanup(client.close)
@@ -76,7 +83,7 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
                 frame = await ws.receive_json()
                 self.assertEqual(frame["stream_sid"], "stream")
                 if frame["event"] == "mark":
-                    self.assertEqual(frame["mark"]["name"], f"turn-{turn}")
+                    self.assertEqual(frame["mark"]["name"], turn if isinstance(turn, str) else f"turn-{turn}")
                     self.assertTrue(any(audio))
                     await ws.send_json(frame)
                     return audio
@@ -100,6 +107,34 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.input_wavs[0][:3], (16000, 1, 2))
         await ws.send_json({"event": "stop", "stream_sid": "stream"})
         self.assertEqual((await ws.receive()).type, WSMsgType.CLOSE)
+
+    async def test_telugu_reply_uses_the_configured_telugu_voice(self):
+        self.answer = "బస్సు ధర ఆరు లక్షల రూపాయలు."
+        client = await self.make_client(*(str(self.services.make_url(path))
+                                          for path in ("/inference", "/speak", "/telugu")))
+        ws = await self.connect(client)
+        await self.playback(ws, 0)
+        await self.send_audio(ws, b"\x00\x20" * 2400 + bytes(11200))
+        await self.playback(ws, 1)
+        self.assertEqual(self.synthesis_paths, ["/speak", "/telugu"])
+        await ws.close()
+
+    async def test_unusable_telugu_transcript_reprompts_without_creating_a_turn(self):
+        client = await self.make_client(*(str(self.services.make_url(path))
+                                          for path in ("/inference", "/speak", "/telugu")), language="te")
+        ws = await self.connect(client)
+        await self.playback(ws, 0)
+        pcm = b"\x00\x20" * 2400 + bytes(11200)
+        self.transcript = "غلط رسم الخط"
+        await self.send_audio(ws, pcm)
+        await self.playback(ws, "repeat-1")
+        self.assertEqual(self.turns, [{"legId": "fixture-leg", "turn": 0, "language": "te"}])
+        self.assertEqual(self.synthesis_paths, ["/telugu", "/telugu"])
+        self.transcript = "Model X200 ధర ఎంత?"
+        await self.send_audio(ws, pcm)
+        await self.playback(ws, 1)
+        self.assertEqual(self.turns[-1], {"legId": "fixture-leg", "turn": 1, "text": self.transcript})
+        await ws.close()
 
     async def test_speech_interrupts_queued_playback(self):
         self.reply_wave = wav_bytes(b"\x00\x20" * 32000, 16000)
@@ -126,28 +161,52 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await ws.receive()).type, WSMsgType.CLOSE)
         self.assertEqual(self.turns, [])
 
-    @unittest.skipUnless(os.getenv("PHONE_TEST_REAL_SPEECH") == "1", "requires local Whisper and Piper servers")
-    async def test_local_speech_engines(self):
+    async def send_synthetic_speech(self, ws, piper, text):
         from aiohttp import ClientSession
         from bridge import resample
 
-        def loopback(port_name, default, path):
-            port = int(os.getenv(port_name, str(default)))
-            return f"http://127.0.0.1:{port}{path}"
+        async with ClientSession() as http:
+            async with http.post(piper, json={"text": text, "noise_scale": 0, "noise_w_scale": 0}) as response:
+                response.raise_for_status()
+                with wave.open(io.BytesIO(await response.read())) as wav:
+                    pcm = resample(wav.readframes(wav.getnframes()), wav.getframerate(), 8000)
+        await self.send_audio(ws, audioop.lin2ulaw(pcm + bytes(12800), 2))
 
+    @unittest.skipUnless(os.getenv("PHONE_TEST_REAL_SPEECH") == "1", "requires local English speech engines")
+    async def test_local_speech_engines(self):
         piper = loopback("PHONE_TEST_PIPER_PORT", 5000, "/")
         whisper = loopback("PHONE_TEST_WHISPER_PORT", 8080, "/inference")
         client = await self.make_client(whisper, piper)
         ws = await self.connect(client, encoding="audio/x-mulaw")
         await self.playback(ws, 0)
-        async with ClientSession() as http:
-            async with http.post(piper, json={"text": "How much does the bus cost?"}) as response:
-                response.raise_for_status()
-                with wave.open(io.BytesIO(await response.read())) as wav:
-                    pcm = resample(wav.readframes(wav.getnframes()), wav.getframerate(), 8000)
-        await self.send_audio(ws, audioop.lin2ulaw(pcm + bytes(12800), 2))
+        await self.send_synthetic_speech(ws, piper, "How much does the bus cost?")
         reply_audio = await self.playback(ws, 1)
         self.assertIn("bus", self.turns[1]["text"].lower())
         self.assertGreater(len(reply_audio), 8000)
-        print(f"Local speech check: {self.turns[1]['text']!r}; reply duration {len(reply_audio)/8000:.1f}s")
         await ws.close()
+
+    @unittest.skipUnless(os.getenv("PHONE_TEST_TELUGU") == "1", "requires local Telugu speech engines")
+    async def test_local_telugu_speech_engines(self):
+        piper = loopback("PHONE_TEST_TELUGU_PIPER_PORT", 5001, "/")
+        whisper = loopback("PHONE_TEST_TELUGU_ASR_PORT", 8081, "/inference")
+        self.answer = "ధన్యవాదాలు."
+        client = await self.make_client(whisper, piper, piper, "te")
+        ws = await self.connect(client, encoding="audio/x-mulaw")
+        await self.playback(ws, 0)
+        phrases = (
+            "ఎరుపు చీర ధర రెండు వందల రూపాయలు",
+            "బస్సు ధర ఆరు లక్షల రూపాయలు",
+            "నీలం చొక్కా ధర మూడు వందల రూపాయలు",
+        )
+        for turn, phrase in enumerate(phrases, 1):
+            await self.send_synthetic_speech(ws, piper, phrase + ".")
+            reply_audio = await self.playback(ws, turn)
+            with self.subTest(phrase=phrase):
+                self.assertEqual(self.turns[turn]["text"].rstrip("."), phrase)
+                self.assertGreater(len(reply_audio), 3200)
+        await ws.close()
+
+
+def loopback(port_name, default, path):
+    port = int(os.getenv(port_name, str(default)))
+    return f"http://127.0.0.1:{port}{path}"

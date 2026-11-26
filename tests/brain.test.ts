@@ -203,6 +203,40 @@ describe("Brain lifecycle", () => {
     expect(request.messages).toContainEqual({ role: "user", content: "And the bus?" });
   });
 
+  it("keeps an outbound rehearsal out of the model until the customer agrees and ends on refusal", async () => {
+    const { fake, service } = setup();
+    const { provider, calls } = fakeProvider("Here are our products.");
+    const input = {
+      service, employee, organizationName: "Acme", conversation: { ...conversation, channel: "internal" as const },
+      channel: "internal" as const, callDirection: "outbound" as const,
+      actor: { type: "user" as const, id: "owner-1" }, provider,
+    };
+    expect((await runBrain({ ...input, userText: "Hello" })).text).toBe("Is now a good time to talk?");
+    expect((await runBrain({ ...input, userText: "వద్దు." })).text).toBe("సరే. మీ సమయానికి ధన్యవాదాలు.");
+    expect(fake.table("conversations")[0]?.status).toBe("closed");
+    expect((await runBrain({
+      ...input, conversation: { ...input.conversation, status: "closed" }, userText: "Yes",
+    })).text).toBe("This call has ended.");
+    expect(calls()).toBe(0);
+  });
+
+  it("rehearses a requested callback without treating acceptance as permission for a sales pitch", async () => {
+    const { fake, service } = setup();
+    const rpc = vi.spyOn(fake, "rpc");
+    const { provider } = fakeProvider("What would you like help with?");
+    const generateChat = vi.fn(provider.generateChat!);
+    await runBrain({
+      service, employee, organizationName: "Acme", conversation: { ...conversation, channel: "internal" },
+      channel: "internal", callDirection: "outbound", requestedCallback: true,
+      actor: { type: "user", id: "owner-1" }, userText: "Yes", provider: { ...provider, generateChat },
+    });
+    const request = generateChat.mock.calls[0]![0];
+    expect(request.messages[0]?.content).toContain("requested service callback");
+    expect(request.messages[1]?.content).toContain("You asked us to call you back");
+    expect(request.tools).toBeUndefined();
+    expect(rpc).toHaveBeenCalledWith("match_employee_knowledge_service", expect.objectContaining({ p_query: "Yes" }));
+  });
+
   it.each(["inbound", "outbound"] as const)("rehearses %s calls without enabling actions", async (callDirection) => {
     const { fake, service } = setup();
     const { provider } = fakeProvider("", JSON.stringify({ reason: "Test follow-up" }));

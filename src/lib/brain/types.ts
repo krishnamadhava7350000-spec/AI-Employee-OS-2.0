@@ -18,6 +18,7 @@ export type BrainInput = {
   conversation: ConversationRecord;
   userText: string;
   callDirection?: CallDirection;
+  requestedCallback?: boolean;
   channel: BrainChannel;
   actor: BrainActor;
   /** Tests inject a provider; production uses the configured adapter. */

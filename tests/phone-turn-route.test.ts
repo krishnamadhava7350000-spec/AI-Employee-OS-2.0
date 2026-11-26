@@ -53,3 +53,12 @@ it("generates a spoken reply once and replays the saved result on redelivery", a
     p_greeting: expect.stringContaining("Aria"),
   }));
 });
+
+it("starts a Telugu-configured call with a Telugu greeting without invoking the Brain", async () => {
+  rpc.mockResolvedValue({ data: { kind: "reply", text: "నమస్కారం" } });
+  expect((await post({ legId: "leg", turn: 0, language: "te" })).status).toBe(200);
+  expect(rpc).toHaveBeenCalledWith("begin_inbound_phone_turn", expect.objectContaining({
+    p_greeting: expect.stringMatching(/^నమస్కారం.*Aria/u),
+  }));
+  expect(runBrain).not.toHaveBeenCalled();
+});

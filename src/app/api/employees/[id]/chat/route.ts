@@ -100,6 +100,7 @@ export async function POST(
       conversation,
       userText: parsed.data.message,
       callDirection: parsed.data.callDirection,
+      requestedCallback: parsed.data.requestedCallback,
       channel: "internal",
       actor: { type: "user", id: session.user.id },
     });

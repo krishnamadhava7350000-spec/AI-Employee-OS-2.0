@@ -36,6 +36,7 @@ export function EmployeeChat({
   greeting,
   compact = false,
   callDirection,
+  requestedCallback,
 }: {
   mode: "public" | "internal";
   publicId?: string;
@@ -44,6 +45,7 @@ export function EmployeeChat({
   greeting: string;
   compact?: boolean;
   callDirection?: CallDirection;
+  requestedCallback?: boolean;
 }) {
   const [sessionState, setSessionState] = useState<
     "starting" | "ready" | "unavailable"
@@ -229,6 +231,7 @@ export function EmployeeChat({
           message: content,
           ...(conversationId ? { conversationId } : {}),
           ...(callDirection ? { callDirection } : {}),
+          ...(requestedCallback && { requestedCallback }),
         }),
       });
 

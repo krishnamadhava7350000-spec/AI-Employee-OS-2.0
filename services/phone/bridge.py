@@ -9,6 +9,7 @@ import logging
 import os
 import re
 import time
+import unicodedata
 import wave
 from collections import deque
 from dataclasses import dataclass
@@ -26,6 +27,8 @@ class Config:
     turn_url: str
     whisper_url: str
     piper_url: str
+    telugu_piper_url: str | None = None
+    recognition_language: str | None = None
 
     @classmethod
     def load(cls):
@@ -33,11 +36,17 @@ class Config:
                      os.environ["EXOTEL_MEDIA_SIGNING_KEY"], os.environ["PHONE_SPEECH_BRIDGE_KEY"],
                      os.getenv("PHONE_TURN_URL", "http://127.0.0.1:3000/api/phone/turn"),
                      os.getenv("PHONE_WHISPER_URL", "http://127.0.0.1:8080/inference"),
-                     os.getenv("PHONE_PIPER_URL", "http://127.0.0.1:5000/"))
+                     os.getenv("PHONE_PIPER_URL", "http://127.0.0.1:5000/"),
+                     os.getenv("PHONE_TELUGU_PIPER_URL") or None,
+                     os.getenv("PHONE_RECOGNITION_LANGUAGE") or None)
         if (not config.account or not config.line or min(len(config.media_signing_key), len(config.bridge_key)) < 32
                 or config.media_signing_key == config.bridge_key):
             raise ValueError("Set the line binding and two distinct bridge credentials.")
-        for url in (config.turn_url, config.whisper_url, config.piper_url):
+        if config.recognition_language and not re.fullmatch(r"auto|[a-z]{2,3}", config.recognition_language):
+            raise ValueError("Use a Whisper language code or auto for recognition.")
+        for url in (config.turn_url, config.whisper_url, config.piper_url, config.telugu_piper_url):
+            if url is None:
+                continue
             parts = urlsplit(url)
             local = parts.hostname in ("127.0.0.1", "::1", "localhost")
             if (not parts.hostname or parts.username or parts.password or parts.fragment or
@@ -81,6 +90,8 @@ class Speech:
         form.add_field("file", wav_bytes(resample(pcm, rate, 16000), 16000),
                        filename="turn.wav", content_type="audio/wav")
         form.add_field("response_format", "json")
+        if self.config.recognition_language:
+            form.add_field("language", self.config.recognition_language)
         async with self.http.post(self.config.whisper_url, data=form, allow_redirects=False) as response:
             text = json.loads(await bounded_body(response, 16384))["text"]
             if not isinstance(text, str) or len(text.strip()) > 2000:
@@ -89,6 +100,8 @@ class Speech:
 
     async def reply(self, leg, turn, text=None):
         body = {"legId": leg, "turn": turn}
+        if turn == 0 and self.config.recognition_language == "te" and self.config.telugu_piper_url:
+            body["language"] = "te"
         if text is not None:
             body["text"] = text
         headers = {"Authorization": "Bearer " + self.config.bridge_key}
@@ -100,7 +113,10 @@ class Speech:
             return reply["text"]
 
     async def synthesize(self, text, rate):
-        async with self.http.post(self.config.piper_url, json={"text": text},
+        url = self.config.piper_url
+        if self.config.telugu_piper_url and any("ఀ" <= char <= "౿" and char.isalpha() for char in text):
+            url = self.config.telugu_piper_url
+        async with self.http.post(url, json={"text": text},
                                   allow_redirects=False) as response:
             body = await bounded_body(response, 8_000_000)
         with wave.open(io.BytesIO(body), "rb") as wav:
@@ -109,6 +125,18 @@ class Speech:
             if not 0 < wav.getnframes() <= wav.getframerate() * 120:
                 raise ValueError("Reply audio duration is outside the supported range.")
             return resample(wav.readframes(wav.getnframes()), wav.getframerate(), rate)
+
+
+def needs_repeat(text, language):
+    if not any(char.isalnum() for char in text) or text.strip().upper() == "[BLANK_AUDIO]":
+        return True
+    if language != "te":
+        return False
+    # Keep English product names and numbers on a Telugu line. A transcript
+    # dominated by an unrelated script often means the recognizer misheard.
+    letters = [char for char in text if char.isalpha()]
+    unrelated = sum(not ("ఀ" <= c <= "౿" or "LATIN" in unicodedata.name(c, "")) for c in letters)
+    return unrelated >= 3 and unrelated * 2 > len(letters)
 
 
 class Utterances:
@@ -183,8 +211,25 @@ async def stream(ws, leg, config, speech):
     async def send(event, **fields):
         await ws.send_json({"event": event, "stream_sid": sid, **fields})
 
-    async def answer():
+    async def play(reply, revision, label):
         nonlocal playback
+        if revision != generation:
+            return
+        pcm = await at_stage("synthesis", speech.synthesize(reply, rate))
+        data = audioop.lin2ulaw(pcm, 2) if mulaw else pcm
+        silence = b"\xff" if mulaw else b"\0"
+        # Exotel requires outbound packets of at least 3,200 bytes.
+        for offset in range(0, len(data), 3200):
+            if revision != generation:
+                break
+            playback = label
+            packet = data[offset:offset + 3200].ljust(3200, silence)
+            await send("media", media={"payload": base64.b64encode(packet).decode("ascii")})
+            await asyncio.sleep(3200 / (rate * (1 if mulaw else 2)))
+        if playback and revision == generation:
+            await send("mark", mark={"name": playback})
+
+    async def answer():
         turn = 0
         revision = 0
         while True:
@@ -192,23 +237,13 @@ async def stream(ws, leg, config, speech):
             if turn:
                 revision, pcm = await queue.get()
                 text = await at_stage("transcription", speech.transcribe(pcm, rate))
-                if not text:
+                if needs_repeat(text, config.recognition_language):
+                    prompt = ("క్షమించండి, మళ్లీ చెబుతారా?" if config.recognition_language == "te" and config.telugu_piper_url
+                              else "Could you say that again?")
+                    await play(prompt, revision, f"repeat-{revision}")
                     continue
             reply = await at_stage("conversation", speech.reply(leg, turn, text))
-            if revision == generation:
-                pcm = await at_stage("synthesis", speech.synthesize(reply, rate))
-                data = audioop.lin2ulaw(pcm, 2) if mulaw else pcm
-                silence = b"\xff" if mulaw else b"\0"
-                # Exotel requires outbound packets of at least 3,200 bytes.
-                for offset in range(0, len(data), 3200):
-                    if revision != generation:
-                        break
-                    playback = f"turn-{turn}"
-                    packet = data[offset:offset + 3200].ljust(3200, silence)
-                    await send("media", media={"payload": base64.b64encode(packet).decode("ascii")})
-                    await asyncio.sleep(3200 / (rate * (1 if mulaw else 2)))
-                if playback and revision == generation:
-                    await send("mark", mark={"name": playback})
+            await play(reply, revision, f"turn-{turn}")
             turn += 1
 
     async def listen():

@@ -26,10 +26,11 @@ export default async function PlaygroundPage({
   );
   if (!employee) notFound();
   const { practice } = await searchParams;
-  const callDirection = practice === "inbound" || practice === "outbound" ? practice : undefined;
+  const requestedCallback = practice === "callback";
+  const callDirection = requestedCallback ? "outbound" : practice === "inbound" || practice === "outbound" ? practice : undefined;
   const url = `/employees/${employee.id}/playground`;
   const greeting = callDirection
-    ? callRehearsalOpening(callDirection, employee.name, context.activeOrganization.name)
+    ? callRehearsalOpening(callDirection, employee.name, context.activeOrganization.name, requestedCallback)
     : employee.greeting;
 
   return (
@@ -58,11 +59,13 @@ export default async function PlaygroundPage({
           <nav aria-label="Playground scenario" className="mb-3 flex flex-wrap gap-2">
             <Link href={url} aria-current={!callDirection ? "page" : undefined} className={`btn btn-sm ${!callDirection ? "btn-primary" : "btn-ghost"}`}>Chat</Link>
             <Link href={`${url}?practice=inbound`} aria-current={callDirection === "inbound" ? "page" : undefined} className={`btn btn-sm ${callDirection === "inbound" ? "btn-primary" : "btn-ghost"}`}>Incoming call practice</Link>
-            <Link href={`${url}?practice=outbound`} aria-current={callDirection === "outbound" ? "page" : undefined} className={`btn btn-sm ${callDirection === "outbound" ? "btn-primary" : "btn-ghost"}`}>Outgoing call practice</Link>
+            <Link href={`${url}?practice=outbound`} aria-current={practice === "outbound" ? "page" : undefined} className={`btn btn-sm ${practice === "outbound" ? "btn-primary" : "btn-ghost"}`}>Sales introduction</Link>
+            <Link href={`${url}?practice=callback`} aria-current={requestedCallback ? "page" : undefined} className={`btn btn-sm ${requestedCallback ? "btn-primary" : "btn-ghost"}`}>Requested callback</Link>
           </nav>
           {callDirection && <p className="notice mb-3">Private rehearsal using browser voice or text. The transcript is saved in this workspace. No phone number is dialed and no actions are run.</p>}
           <EmployeeChat
-            key={callDirection ?? "chat"}
+            key={requestedCallback ? "callback" : callDirection ?? "chat"}
+            requestedCallback={requestedCallback}
             callDirection={callDirection}
             mode="internal"
             employeeId={employee.id}
