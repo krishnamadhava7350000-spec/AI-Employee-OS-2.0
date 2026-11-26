@@ -82,3 +82,10 @@ export function toUserMessage(
 ): string {
   return isAppError(error) ? error.publicMessage : fallback;
 }
+
+export class ToolOutcomeUnknownError extends Error {
+  constructor(message = "Tool outcome could not be verified") {
+    super(message);
+    this.name = "ToolOutcomeUnknownError";
+  }
+}

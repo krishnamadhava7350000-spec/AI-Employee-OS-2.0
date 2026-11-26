@@ -3,6 +3,8 @@ import "server-only";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ChatTool } from "@/lib/providers/types";
+import { ToolOutcomeUnknownError } from "@/lib/errors";
+import { bookCalendarSlot, checkCalendarSlot } from "@/lib/calendar/booking";
 import { TOOL_NAMES, type ToolName } from "./tool-names";
 
 export type ToolContext = {
@@ -21,13 +23,6 @@ export type ToolExecution = {
   data?: Record<string, unknown>;
 };
 
-export class ToolOutcomeUnknownError extends Error {
-  constructor(message = "Tool outcome could not be verified") {
-    super(message);
-    this.name = "ToolOutcomeUnknownError";
-  }
-}
-
 export type ToolDefinition = {
   name: ToolName;
   label: string;
@@ -36,7 +31,8 @@ export type ToolDefinition = {
   schema: z.ZodType<Record<string, unknown>>;
   requiresConfirmation: boolean;
   public: boolean;
-  summarize: (args: Record<string, unknown>) => string;
+  summarize: (args: Record<string, unknown>, organizationId: string) => string;
+  binding?: (organizationId: string) => string | undefined;
   execute: (
     context: ToolContext,
     args: Record<string, unknown>,
@@ -146,6 +142,8 @@ async function executeHandoff(
 }
 
 export const TOOLS: Record<ToolName, ToolDefinition> = {
+  check_calendar_slot: checkCalendarSlot,
+  book_calendar_slot: bookCalendarSlot,
   request_human_handoff: {
     name: "request_human_handoff",
     label: "Request a human handoff",
@@ -190,11 +188,12 @@ export function getToolDefinition(name: string): ToolDefinition | null {
 
 export function listToolsForEmployee(
   allowedTools: string[],
+  organizationId: string,
   channel: "web" | "internal" | "phone",
 ): ChatTool[] {
   return TOOL_NAMES.filter((name) => {
     const tool = TOOLS[name];
-    if (!allowedTools.includes(name)) return false;
+    if (!allowedTools.includes(name) || (tool.binding && !tool.binding(organizationId))) return false;
     return channel === "internal" || tool.public;
   }).map((name) => ({
     name: TOOLS[name].name,

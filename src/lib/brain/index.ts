@@ -3,7 +3,7 @@ import "server-only";
 import { callRehearsalOpening, CALLBACK_REHEARSAL_INSTRUCTIONS, CALL_REHEARSAL_INSTRUCTIONS, outboundPermission } from "./call-rehearsal";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AppError, isAppError } from "@/lib/errors";
+import { AppError, isAppError, ToolOutcomeUnknownError } from "@/lib/errors";
 import { embedQuery } from "@/lib/knowledge/embed";
 import { recordAuditEvent } from "@/lib/data/audit";
 import {
@@ -17,6 +17,7 @@ import { buildPlaygroundKnowledgeQuery } from "@/lib/knowledge/query";
 import { KNOWLEDGE_FOLLOW_UP_OFFER, type ChatCompletionResult, type ChatMessage } from "@/lib/providers/types";
 import { guardAssistantOutput } from "@/lib/security/output";
 import { SAFE_INJECTION_REPLY, screenInput } from "@/lib/security/screen";
+import { googleCalendarSettings } from "@/lib/calendar/google";
 import { buildConversationMessages, buildSystemPrompt } from "./prompt";
 import {
   claimAction,
@@ -33,7 +34,6 @@ import {
   type ConversationRecord,
 } from "./repository";
 import {
-  ToolOutcomeUnknownError,
   getToolDefinition,
   listToolsForEmployee,
   type ToolDefinition,
@@ -263,9 +263,11 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     return { text: openingFallback, citations: [] };
   }
 
-  const tools = listToolsForEmployee(employee.allowedTools, channel).filter(
+  const tools = listToolsForEmployee(employee.allowedTools, employee.organizationId, channel).filter(
     (tool) => !callDirection && !isOpeningGreeting && (!isContactQuestion || tool.name !== "request_human_handoff"),
   );
+  const hasCalendarTools = tools.some((tool) => tool.name === "check_calendar_slot" || tool.name === "book_calendar_slot");
+  const calendar = hasCalendarTools ? googleCalendarSettings(employee.organizationId) : undefined;
   const conversationMessages = buildConversationMessages(history);
   // The playground displays the greeting before the first stored message.
   const opening = callDirection
@@ -281,6 +283,9 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     {
       role: "system",
       content: buildSystemPrompt({ employee, organizationName, knowledge }) +
+        (calendar
+          ? `\nCurrent time is ${new Date().toISOString()}. The business calendar uses ${calendar.timezone}. Ask for an unambiguous slot before using a calendar tool. Report availability only from a calendar check. A free time is not a confirmed appointment.`
+          : "") +
         (channel === "phone" && requestedCallback
           ? `\n${CALLBACK_REHEARSAL_INSTRUCTIONS} The customer has agreed to talk. Use short spoken replies. Only answer questions. No external actions are available.`
           : channel === "phone"
@@ -383,9 +388,11 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   }
 
   const definition = getToolDefinition(toolCall.name);
+  const toolBinding = definition?.binding?.(employee.organizationId);
   if (
     !definition ||
     !employee.allowedTools.includes(definition.name) ||
+    (definition.binding && !toolBinding) ||
     (channel === "web" && !definition.public)
   ) {
     await persist(SAFE_TOOL_DENIED, []);
@@ -414,7 +421,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
       employeeId: employee.id,
       conversationId: conversation.id,
       toolName: definition.name,
-      args,
+      args: toolBinding ? { ...args, __toolBinding: toolBinding } : args,
       idempotencyKey,
       status: "proposed",
       confirmationTokenHash: hashToken(token),
@@ -423,7 +430,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
       ).toISOString(),
     });
 
-    const summary = definition.summarize(args);
+    const summary = definition.summarize(args, employee.organizationId);
     const text = `Before I do that: ${summary} Confirm to proceed, or tell me what to change.`;
 
     await persist(text, [], {
@@ -650,11 +657,12 @@ async function executeClaimedAction(input: {
       }),
     );
 
-    await persist(SAFE_TOOL_FAILURE, { verified: false, failed: true });
+    const text = isAppError(error) ? error.publicMessage : SAFE_TOOL_FAILURE;
+    await persist(text, { verified: false, failed: true });
     await audit("action.failed", { reason: "tool_error" });
 
     return {
-      text: SAFE_TOOL_FAILURE,
+      text,
       citations: [],
       action: actionView(action.id, "failed", "The request did not complete"),
     };
@@ -712,8 +720,11 @@ export async function confirmBrainAction(
     });
   }
 
+  const { __toolBinding, ...boundArguments } = action.arguments;
+  const currentBinding = definition.binding?.(employee.organizationId);
   const allowed =
     employee.allowedTools.includes(definition.name) &&
+    (!definition.binding || (Boolean(currentBinding) && currentBinding === __toolBinding)) &&
     (conversation.channel === "internal" || definition.public);
 
   if (!allowed) {
@@ -738,7 +749,7 @@ export async function confirmBrainAction(
     metadata: { actionId, toolName: definition.name },
   });
 
-  const parsed = definition.schema.safeParse(action.arguments);
+  const parsed = definition.schema.safeParse(definition.binding ? boundArguments : action.arguments);
   if (!parsed.success) {
     await failAction(service, {
       actionId,

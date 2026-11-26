@@ -23,7 +23,7 @@ human handoffs it produces.
 | 7 | Browser voice | Private playground dictation, sending, and reply playback verified in Chrome. Continuous voice conversation and live public-widget QA are pending. |
 | 8 | Phone channel | Private call rehearsal, inbound carrier events, and two-way audio with a self-hosted speech bridge implemented. Outbound rehearsal asks permission before continuing. Includes opt-in requested callbacks tested with a simulated carrier. Live carrier and Telugu call quality verification remain pending. |
 | 9 | WhatsApp channel | Opt-in follow-up templates and linked text replies tested with simulated Meta responses. Live delivery verification is pending. |
-| 10 | External business tools and integrations | Not implemented beyond internal handoff |
+| 10 | External business tools and integrations | Calendar availability and confirmed Google Calendar bookings tested with fixtures. Live calendar verification and scheduled reminders are pending. |
 | 11 | Leads and campaigns | Not implemented |
 | 12 | Analytics and billing | Not implemented |
 | 13 | Premium experience | Not implemented |
@@ -66,6 +66,7 @@ Prerequisites: Node.js 20+ (verified on 24) and npm.
    supabase/migrations/20261125120000_inbound_audio_start.sql
    supabase/migrations/20261126100000_outbound_callbacks.sql
    supabase/migrations/20261126110000_whatsapp_followups.sql
+   supabase/migrations/20261126120000_calendar_bookings.sql
    ```
 
    The knowledge migration requires the `vector` extension, which Supabase provides.
@@ -496,3 +497,29 @@ events for other accounts or sender lines. Playground conversations are ineligib
 
 [Meta message API](https://developers.facebook.com/documentation/business-messaging/whatsapp/reference/whatsapp-business-phone-number/message-api) ·
 [Meta message webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages)
+
+#### Google Calendar booking pilot
+
+Apply `20261126120000_calendar_bookings.sql` after the earlier migrations.
+For an approved pilot, share a dedicated booking calendar with the configured
+Google service account and grant edit access. Enable the Calendar API for that
+account’s Google Cloud project. In server settings, configure the workspace ID,
+explicit calendar ID, and service account JSON. The booking display timezone
+defaults to `Asia/Kolkata`. The integration activates when
+`GOOGLE_CALENDAR_ENABLED` is set and the tools are enabled on an employee.
+
+The availability tool checks an exact future interval. The booking tool waits
+for a one-use customer confirmation, reserves that interval against other app
+booking attempts, and rechecks Google Calendar before writing. The event stores
+the slot and a generic appointment title. It has no guests. A successful
+result requires a confirmed Google event with the selected start and end times.
+
+A lost insert response triggers a lookup of the same event ID. If verification
+fails, the outcome remains uncertain and the interval stays held to prevent
+an automatic duplicate. Inspect the calendar and the matching
+`calendar_bookings` row before resolving an uncertain attempt. The hold
+coordinates bookings through this app. External calendar editors can still
+change availability between the check and insert.
+
+[Google freeBusy API](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query) ·
+[Google event insertion API](https://developers.google.com/workspace/calendar/api/v3/reference/events/insert)

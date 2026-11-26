@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SubmitButton } from "@/components/submit-button";
-import { TOOL_NAMES } from "@/lib/brain/tool-names";
+import { TOOL_HELP, TOOL_NAMES } from "@/lib/brain/tool-names";
 import type {
   EmployeeStatus,
   KnowledgeAccess,
@@ -245,8 +245,7 @@ export function EmployeeForm({
                       {tool}
                     </span>
                     <span className="mt-0.5 block text-[10.5px] text-faint">
-                      Records a verified handoff after explicit customer
-                      confirmation.
+                      {TOOL_HELP[tool]}
                     </span>
                   </span>
                 </label>

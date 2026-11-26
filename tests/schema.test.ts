@@ -747,4 +747,58 @@ describe("Phase 2-6 schema and security", () => {
       db.query("select recipient_digest from public.whatsapp_followups"))).rejects.toThrow(/permission denied/i);
   });
 
+  it("requires a confirmed action and prevents overlapping holds on the same calendar", async () => {
+    const calendar = "b".repeat(64);
+    const tomorrow = Date.now() + 24 * 60 * 60_000;
+    const start = new Date(tomorrow).toISOString();
+    const end = new Date(tomorrow + 30 * 60_000).toISOString();
+    const next = new Date(tomorrow + 60 * 60_000).toISOString();
+    const hold = (key: string, conversation: string, from = start, to = end) => db.query(
+      "select public.reserve_calendar_booking($1,$2,$3,$4,$5,$6,$7) as ok",
+      [key, acmeId, employeeId, conversation, calendar, from, to],
+    );
+    const finish = (key: string, state: string) => db.query(
+      "select public.finish_calendar_booking($1,$2,$3) as ok", [key, acmeId, state],
+    );
+
+    await asService(db, async () => {
+      const conversation = (await db.query<{ id: string }>(
+        "insert into public.conversations(organization_id,employee_id,channel) values($1,$2,'internal') returning id",
+        [acmeId, employeeId],
+      )).rows[0]!.id;
+      const digest = "4".repeat(64);
+      async function propose(from = start, to = end) {
+        return (await db.query<{ id: string; idempotency_key: string }>(
+          `insert into public.brain_actions(organization_id,employee_id,conversation_id,tool_name,arguments,
+            status,confirmation_token_hash,confirmation_expires_at)
+            values($1,$2,$3,'book_calendar_slot',$4,'proposed',$5,now()+interval '10 minutes')
+            returning id,idempotency_key`,
+          [acmeId, employeeId, conversation, JSON.stringify({ start: from, end: to }), digest],
+        )).rows[0]!;
+      }
+      async function confirm(id: string) {
+        await db.query("select public.confirm_and_claim_brain_action($1,$2,gen_random_uuid())", [id, digest]);
+      }
+      const first = await propose();
+      const second = await propose();
+      const subsequent = await propose(end, next);
+      expect((await hold(first.idempotency_key, conversation)).rows).toEqual([{ ok: false }]);
+      await confirm(first.id);
+      await confirm(second.id);
+      await confirm(subsequent.id);
+      expect((await hold(first.idempotency_key, conversation, end, next)).rows).toEqual([{ ok: false }]);
+      expect((await hold(first.idempotency_key, conversation)).rows).toEqual([{ ok: true }]);
+      expect((await hold(first.idempotency_key, conversation)).rows).toEqual([{ ok: false }]);
+      expect((await hold(second.idempotency_key, conversation)).rows).toEqual([{ ok: false }]);
+      expect((await hold(subsequent.idempotency_key, conversation, end, next)).rows).toEqual([{ ok: true }]);
+      expect((await finish(first.idempotency_key, "rejected")).rows).toEqual([{ ok: true }]);
+      expect((await hold(second.idempotency_key, conversation)).rows).toEqual([{ ok: true }]);
+      expect((await finish(second.idempotency_key, "uncertain")).rows).toEqual([{ ok: true }]);
+      expect((await db.query("select public.calendar_slot_clear($1,$2,$3) as free", [calendar, start, end])).rows)
+        .toEqual([{ free: false }]);
+    });
+    await expect(asUser(db, TEST_USERS.alice, () =>
+      db.query("select public.calendar_slot_clear($1,$2,$3)", [calendar, start, end]))).rejects.toThrow(/permission denied/i);
+  });
+
 });
