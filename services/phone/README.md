@@ -42,6 +42,27 @@ the Next.js turn endpoint on port 3000, whisper.cpp's /inference on port
 8080, and Piper's / on port 5000, respectively. The worker reads process
 environment variables. It does not load Next.js environment files.
 
+## Telugu recognition with IndicConformer
+
+The optional local recognizer uses the Telugu IndicConformer 600M INT8 model
+with sherpa-onnx. On a Telugu line, it can replace whisper.cpp while Piper
+continues to generate speech. Install the optional dependencies and download
+`indicconformer-te.int8.onnx` and `indicconformer-tokens.txt` from the model
+repository. The model file is about 659 MB.
+
+```sh
+services/phone/.venv/bin/pip install -r services/phone/requirements-telugu.txt
+PHONE_TELUGU_MODEL_PATH=/path/to/indicconformer-te.int8.onnx \
+PHONE_TELUGU_TOKENS_PATH=/path/to/indicconformer-tokens.txt \
+services/phone/.venv/bin/python services/phone/telugu_recognizer.py
+```
+
+Set `PHONE_WHISPER_URL=http://127.0.0.1:8081/inference` in the bridge process
+and `PHONE_RECOGNITION_LANGUAGE=te`. This model is configured for Telugu and
+needs separate evaluation for conversations that switch between languages.
+
+[IndicConformer Telugu INT8 files](https://huggingface.co/Docglasses-AI/indic-conformer-600m-sherpa-onnx-int8/tree/9fa6d9a76a863c4449935086f56155d3bc3994c1)
+
 ## Telugu speech evaluation
 
 Set `PHONE_RECOGNITION_LANGUAGE=te` for a Telugu line and point
@@ -53,7 +74,8 @@ some obvious errors. Correct-script errors in prices and names can still pass.
 
 To repeat the recognition benchmark, use the Telugu test manifest and audio
 archive from FLEURS revision `70bb2e84b976b7e960aa89f1c648e09c59f894dd`.
-Start whisper.cpp with `-l te` and use the following command with FFmpeg on PATH.
+Start the recognizer on loopback. When using whisper.cpp, pass `-l te`. Run the
+following command with FFmpeg on PATH.
 
 ```sh
 python services/phone/score_fleurs.py test.tsv test.tar.gz --port 8080
@@ -69,6 +91,7 @@ Recordings were passed through 8 kHz μ-law and the bridge’s pause detector.
 | Whisper Large v3 Turbo Q5 | 152 | 97.4% |
 | Vasista Telugu Base | 101 | 64.7% |
 | Vasista Telugu Base with `-nt -nc -nf` | 84 | 53.8% |
+| IndicConformer Telugu INT8 | 42 | 26.9% |
 
 The error rate includes inserted words and can exceed 100%. In three synthetic
 checks with Telugu Piper speech, Vasista Base lost the price on the red sari,
@@ -78,7 +101,12 @@ phrases in a second synthetic run, though Piper generated new audio for that
 run. The exact WebSocket check missed the spelling for “six” on one run and
 passed all three phrases on the next. The human-recording results remain the
 stronger evidence for recognition quality.
-The speech models and recordings stay outside the repository.
+IndicConformer correctly transcribed all three price phrases through the same
+WebSocket test. On the first 32 distinct human-recorded prompts, it made 118
+word edits over 551 reference words for a 21.4% word error rate. Errors remain,
+and live conversations with noise, interruptions, and mixed Telugu and English
+still need carrier testing. The recordings and model files stay outside the
+repository.
 
 [Google FLEURS](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/te_in) ·
 [Telugu Base](https://huggingface.co/vasista22/whisper-telugu-base) ·
