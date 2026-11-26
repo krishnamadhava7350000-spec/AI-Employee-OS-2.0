@@ -7,6 +7,8 @@ import { canManageOrganization } from "@/lib/auth/roles";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import { FOLLOW_UP_STATUSES, updateFollowUp } from "@/lib/data/follow-ups";
 import { isAppError } from "@/lib/errors";
+import { createSupabaseServiceClient } from "@/lib/supabase/service";
+import { sendWhatsAppFollowup, whatsappNumber, whatsappSendingSettings } from "@/lib/whatsapp/meta";
 import { uuidSchema } from "@/lib/validation/chat";
 
 const updateSchema = z.object({
@@ -46,4 +48,28 @@ export async function updateFollowUpAction(formData: FormData) {
 
   revalidatePath("/follow-ups");
   redirect(`/follow-ups?reference=${reference}&saved=1`);
+}
+
+export async function sendWhatsAppFollowUpAction(formData: FormData) {
+  const context = await requireOrganizationContext();
+  const config = whatsappSendingSettings();
+  if (!canManageOrganization(context.role) || config?.organization !== context.activeOrganization.id) {
+    fail("WhatsApp sending is unavailable for this workspace.");
+  }
+  const id = uuidSchema.safeParse(formData.get("id"));
+  const contact = formData.get("recipient");
+  const reference = id.success ? id.data.slice(0, 8).toLowerCase() : undefined;
+  const number = typeof contact === "string" && contact.length <= 32 ? whatsappNumber(contact) : undefined;
+  if (!id.success || !number || formData.get("optIn") !== "yes") {
+    fail("Enter an international WhatsApp number and confirm that the customer opted in.", reference);
+  }
+
+  let outcome: string;
+  try {
+    outcome = await sendWhatsAppFollowup(createSupabaseServiceClient(), config, id.data, context.user.id, number);
+  } catch {
+    outcome = "unavailable";
+  }
+  revalidatePath("/follow-ups");
+  redirect(`/follow-ups?${new URLSearchParams({ reference: id.data.slice(0, 8), whatsapp: outcome })}`);
 }

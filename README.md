@@ -22,7 +22,7 @@ human handoffs it produces.
 | 6 | Injection screening, output guards, rate limits, origin checks | **Implemented (deterministic gates)** |
 | 7 | Browser voice | Private playground dictation, sending, and reply playback verified in Chrome. Continuous voice conversation and live public-widget QA are pending. |
 | 8 | Phone channel | Private call rehearsal, inbound carrier events, and two-way audio with a self-hosted speech bridge implemented. Outbound rehearsal asks permission before continuing. Includes opt-in requested callbacks tested with a simulated carrier. Live carrier and Telugu call quality verification remain pending. |
-| 9 | WhatsApp channel | Not implemented |
+| 9 | WhatsApp channel | Opt-in follow-up templates and linked text replies tested with simulated Meta responses. Live delivery verification is pending. |
 | 10 | External business tools and integrations | Not implemented beyond internal handoff |
 | 11 | Leads and campaigns | Not implemented |
 | 12 | Analytics and billing | Not implemented |
@@ -65,6 +65,7 @@ Prerequisites: Node.js 20+ (verified on 24) and npm.
    supabase/migrations/20261125110000_phone_conversations.sql
    supabase/migrations/20261125120000_inbound_audio_start.sql
    supabase/migrations/20261126100000_outbound_callbacks.sql
+   supabase/migrations/20261126110000_whatsapp_followups.sql
    ```
 
    The knowledge migration requires the `vector` extension, which Supabase provides.
@@ -356,7 +357,7 @@ the whole codebase into `handover/` (git-ignored). Runtime secrets are never par
 
 1. Apply the migrations and exercise a live sign-in, ingestion and public chat with real
    credentials.
-2. Keep signed-in browser voice and live public-widget verification on the QA list. Use the employee Playground for incoming calls, sales introductions, and requested callbacks. Connect live telephony after provider approval, then add WhatsApp in its own phase.
+2. Keep signed-in browser voice and live public-widget verification on the QA list. Use the employee Playground for incoming calls, sales introductions, and requested callbacks. Live telephony and WhatsApp verification depend on approved provider setup.
 3. Add external tools one at a time, each with a verified effect and an idempotency key.
 4. Add analytics and billing only after usage and action data are trustworthy.
 
@@ -465,3 +466,33 @@ hang up. Promotional calls stay in the private rehearsal.
 
 [Exotel create leg](https://developer.exotel.com/docs/legs/api-reference/create-leg) ·
 [Exotel HTTPS events](https://developer.exotel.com/docs/exoml/event-endpoint)
+
+#### WhatsApp follow-up pilot
+
+Apply `20261126110000_whatsapp_followups.sql` after the earlier migrations.
+Configure one workspace, WhatsApp Business Account, and sender phone number ID.
+For Meta’s webhook, register the HTTPS `/api/whatsapp/webhook` URL and
+subscribe to `messages`. Keep the app secret, the dedicated verification token
+and a stable recipient hash key in server settings. Use distinct random values
+of at least 32 characters for the verification token and hash key.
+
+For an approved sending pilot, supply a Meta token with permission to send
+from that number, a supported Graph API version, and a Meta-approved utility
+template with no variables and its exact language code. Check the template
+content and current delivery costs in Meta before enabling
+`WHATSAPP_ENABLE_FOLLOWUPS`.
+
+In **Follow-ups**, an owner or admin can send one template per open customer
+follow-up after confirming that the customer agreed to receive it. An accepted
+send records Meta’s message ID and a note in the original conversation.
+Meta acceptance records submission. Delivery and read receipts are outside
+this pilot. If the send is uncertain, review it in Meta before contacting the
+customer again.
+
+Text replies quoting the template are linked by message ID and sender. An
+unquoted reply links when the sender has exactly one matching follow-up.
+The webhook ignores ambiguous replies, media, business-scoped user IDs, and
+events for other accounts or sender lines. Playground conversations are ineligible for sending.
+
+[Meta message API](https://developers.facebook.com/documentation/business-messaging/whatsapp/reference/whatsapp-business-phone-number/message-api) ·
+[Meta message webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages)

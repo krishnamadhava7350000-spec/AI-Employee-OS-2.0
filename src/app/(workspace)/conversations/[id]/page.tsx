@@ -13,6 +13,7 @@ export const metadata: Metadata = { title: "Conversation" };
 export const dynamic = "force-dynamic";
 
 function metadataLabel(metadata: Record<string, unknown>): string | null {
+  if (metadata.channel === "whatsapp") return "WhatsApp";
   if (metadata.knowledgeGap === true) return "knowledge gap";
   if (metadata.uncertain === true) return "uncertain";
   if (metadata.verified === true) return "verified action";

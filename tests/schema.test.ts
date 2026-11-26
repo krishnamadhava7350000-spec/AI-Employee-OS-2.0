@@ -684,4 +684,67 @@ describe("Phase 2-6 schema and security", () => {
       db.query("select recipient_digest from public.phone_outbound_attempts"))).rejects.toThrow(/permission denied/i);
   });
 
+  it("adds a WhatsApp reply once and checks recipient, conversation, and tenant before linking it", async () => {
+    const fixture = await asService(db, async () => {
+      async function createFollowUp(tag: string, channel: "internal" | "web") {
+        const session = channel === "web" ? (await db.query<{ id: string }>(
+          "insert into public.employee_sessions(organization_id,employee_id,token_hash) values($1,$2,$3) returning id",
+          [acmeId, employeeId, tag.repeat(64)],
+        )).rows[0]!.id : null;
+        const thread = (await db.query<{ id: string }>(
+          "insert into public.conversations(organization_id,employee_id,session_id,channel) values($1,$2,$3,$4) returning id",
+          [acmeId, employeeId, session, channel],
+        )).rows[0]!.id;
+        const handoff = (await db.query<{ id: string }>(
+          "insert into public.handoffs(organization_id,employee_id,conversation_id,reason,idempotency_key) values($1,$2,$3,'Approved callback request',gen_random_uuid()) returning id",
+          [acmeId, employeeId, thread],
+        )).rows[0]!.id;
+        return { thread, handoff };
+      }
+      return {
+        first: await createFollowUp("1", "web"), second: await createFollowUp("2", "web"),
+        rehearsal: await createFollowUp("3", "internal"),
+      };
+    });
+    const phone = "12345";
+    const recipient = "9".repeat(64);
+    const reserve = (id: string, actor: string = TEST_USERS.alice) => db.query(
+      "select public.reserve_whatsapp_followup($1,$2,$3,$4,$5) as ok", [id, acmeId, actor, phone, recipient],
+    );
+    const accepted = (id: string, sent: string) => db.query(
+      "select public.finish_whatsapp_followup($1,$2,'accepted',$3) as ok", [id, acmeId, sent],
+    );
+    const record = (id: string, quoted: string | null, digest = recipient, org = acmeId) => db.query(
+      "select public.record_whatsapp_reply($1,$2,$3,$4,$5,'Please explain.') as state",
+      [org, phone, digest, id, quoted],
+    );
+    await asService(db, async () => {
+      expect((await reserve(fixture.rehearsal.handoff)).rows).toEqual([{ ok: false }]);
+      expect((await reserve(fixture.first.handoff, TEST_USERS.bob)).rows).toEqual([{ ok: false }]);
+      expect((await reserve(fixture.first.handoff)).rows).toEqual([{ ok: true }]);
+      expect((await reserve(fixture.first.handoff)).rows).toEqual([{ ok: false }]);
+      expect((await record("pending", "first-sent")).rows).toEqual([{ state: "retry" }]);
+      expect((await accepted(fixture.first.handoff, "first-sent")).rows).toEqual([{ ok: true }]);
+      expect((await record("unquoted-first", null)).rows).toEqual([{ state: "recorded" }]);
+      expect((await reserve(fixture.second.handoff)).rows).toEqual([{ ok: true }]);
+      expect((await accepted(fixture.second.handoff, "second-sent")).rows).toEqual([{ ok: true }]);
+      expect((await record("ambiguous", null)).rows).toEqual([{ state: "ignored" }]);
+      expect((await record("unrelated-quote", "unknown")).rows).toEqual([{ state: "ignored" }]);
+      expect((await record("wrong-recipient", "first-sent", "8".repeat(64))).rows).toEqual([{ state: "ignored" }]);
+      expect((await record("other-org", "first-sent", recipient, TEST_USERS.carol)).rows).toEqual([{ state: "ignored" }]);
+      expect((await record("quoted", "second-sent")).rows).toEqual([{ state: "recorded" }]);
+      expect((await record("quoted", "second-sent")).rows).toEqual([{ state: "ignored" }]);
+    });
+    const reads = () => db.query(
+      "select role,content from public.messages where conversation_id=$1 order by created_at,role", [fixture.second.thread],
+    );
+    expect((await asUser(db, TEST_USERS.alice, reads)).rows).toEqual([
+      { role: "system", content: "WhatsApp follow-up accepted by Meta." },
+      { role: "user", content: "Please explain." },
+    ]);
+    expect((await asUser(db, TEST_USERS.carol, reads)).rows).toEqual([]);
+    await expect(asUser(db, TEST_USERS.alice, () =>
+      db.query("select recipient_digest from public.whatsapp_followups"))).rejects.toThrow(/permission denied/i);
+  });
+
 });
