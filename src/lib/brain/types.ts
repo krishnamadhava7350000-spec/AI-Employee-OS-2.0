@@ -43,6 +43,7 @@ export type BrainReply = {
   citations: BrainCitation[];
   action?: BrainActionView;
   blocked?: boolean;
+  endCall?: boolean;
   flagged?: string[];
 };
 

@@ -1,3 +1,4 @@
+import { eventEnvelope, statusFor } from "@/lib/phone/events";
 import { hasPhoneAuthorization, readPhoneBody } from "@/lib/phone/http";
 import { after } from "next/server";
 import { reserveAudioStart } from "@/lib/phone/start-audio";
@@ -11,33 +12,6 @@ const bindingSchema = z.object({
   line: z.string().min(1),
   password: z.string().min(32),
 });
-
-const envelope = z.object({
-  event_sid: z.string().min(1).max(128),
-  event_name: z.string(),
-  event_timestamp: z.iso.datetime({ offset: true }),
-  data: z.object({
-    account_sid: z.string(),
-    exophone: z.string(),
-    leg_sid: z.string().min(1).max(128),
-    direction: z.string().optional(),
-    terminal_status: z.string().nullish(),
-  }),
-});
-
-function statusFor(name: string, terminal?: string | null) {
-  switch (name) {
-    case "leg_incoming":
-    case "leg_ringing": return "ringing";
-    case "leg_answered": return "answered";
-    case "leg_failed_to_create": return "failed";
-    case "leg_terminated":
-      if (terminal === "no-answer") return "no_answer";
-      if (terminal === "busy" || terminal === "failed" || terminal === "completed") return terminal;
-      return "ended";
-    default: return null;
-  }
-}
 
 export async function POST(request: Request) {
   const binding = bindingSchema.safeParse({
@@ -56,7 +30,7 @@ export async function POST(request: Request) {
   const body = await readPhoneBody(request);
   if ("status" in body) return new Response(null, { status: body.status });
 
-  const parsed = envelope.safeParse(body.payload);
+  const parsed = eventEnvelope.safeParse(body.payload);
   if (!parsed.success) return new Response(null, { status: 400 });
   const event = parsed.data;
   if (event.event_sid !== request.headers.get("x-exotel-event-sid")) {

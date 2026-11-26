@@ -32,14 +32,14 @@ class Config:
 
     @classmethod
     def load(cls):
-        config = cls(os.environ["EXOTEL_ACCOUNT_SID"], os.environ["EXOTEL_INBOUND_EXOPHONE"],
+        config = cls(os.environ["EXOTEL_ACCOUNT_SID"], os.getenv("EXOTEL_INBOUND_EXOPHONE", ""),
                      os.environ["EXOTEL_MEDIA_SIGNING_KEY"], os.environ["PHONE_SPEECH_BRIDGE_KEY"],
                      os.getenv("PHONE_TURN_URL", "http://127.0.0.1:3000/api/phone/turn"),
                      os.getenv("PHONE_WHISPER_URL", "http://127.0.0.1:8080/inference"),
                      os.getenv("PHONE_PIPER_URL", "http://127.0.0.1:5000/"),
                      os.getenv("PHONE_TELUGU_PIPER_URL") or None,
                      os.getenv("PHONE_RECOGNITION_LANGUAGE") or None)
-        if (not config.account or not config.line or min(len(config.media_signing_key), len(config.bridge_key)) < 32
+        if (not config.account or min(len(config.media_signing_key), len(config.bridge_key)) < 32
                 or config.media_signing_key == config.bridge_key):
             raise ValueError("Set the line binding and two distinct bridge credentials.")
         if config.recognition_language and not re.fullmatch(r"auto|[a-z]{2,3}", config.recognition_language):
@@ -98,8 +98,10 @@ class Speech:
                 raise ValueError("Invalid transcription.")
             return text.strip()
 
-    async def reply(self, leg, turn, text=None):
+    async def reply(self, leg, turn, text=None, outbound=False):
         body = {"legId": leg, "turn": turn}
+        if outbound:
+            body["direction"] = "outbound"
         if turn == 0 and self.config.recognition_language == "te" and self.config.telugu_piper_url:
             body["language"] = "te"
         if text is not None:
@@ -110,7 +112,13 @@ class Speech:
             reply = json.loads(await bounded_body(response, 65536))
             if reply.get("turn") != turn or not isinstance(reply.get("text"), str) or not reply["text"].strip():
                 raise ValueError("Invalid conversation reply.")
-            return reply["text"]
+            return reply["text"], outbound and reply.get("endCall") is True
+
+    async def hangup(self, leg):
+        headers = {"Authorization": "Bearer " + self.config.bridge_key}
+        async with self.http.post(self.config.turn_url, json={"legId": leg, "hangup": True}, headers=headers,
+                                  allow_redirects=False) as response:
+            await bounded_body(response, 4096)
 
     async def synthesize(self, text, rate):
         url = self.config.piper_url
@@ -180,7 +188,7 @@ async def at_stage(stage, operation):
         raise
 
 
-async def stream(ws, leg, config, speech):
+async def stream(ws, leg, config, speech, outbound=False):
     async def read_event():
         item = await ws.receive()
         if item.type not in (WSMsgType.TEXT, WSMsgType.BINARY):
@@ -199,7 +207,7 @@ async def stream(ws, leg, config, speech):
     mulaw = encoding in ("audio/x-mulaw", "mulaw")
     if (start.get("event") != "start" or not isinstance(sid, str) or not 0 < len(sid) <= 128
             or start.get("stream_sid", sid) != sid or details.get("account_sid") != config.account
-            or details.get("to") != config.line or rate not in (8000, 16000, 24000)
+            or (not outbound and (not config.line or details.get("to") != config.line)) or rate not in (8000, 16000, 24000)
             or (encoding not in ("raw", "audio/x-raw") and not (mulaw and rate == 8000))):
         raise ValueError("Stream binding or format mismatch.")
 
@@ -207,6 +215,8 @@ async def stream(ws, leg, config, speech):
     capture = Utterances(rate)
     generation = 0
     playback = None
+    closing = False
+    playback_finished = asyncio.Event()
 
     async def send(event, **fields):
         await ws.send_json({"event": event, "stream_sid": sid, **fields})
@@ -228,8 +238,11 @@ async def stream(ws, leg, config, speech):
             await asyncio.sleep(3200 / (rate * (1 if mulaw else 2)))
         if playback and revision == generation:
             await send("mark", mark={"name": playback})
+        else:
+            playback_finished.set()
 
     async def answer():
+        nonlocal closing
         turn = 0
         revision = 0
         while True:
@@ -242,7 +255,17 @@ async def stream(ws, leg, config, speech):
                               else "Could you say that again?")
                     await play(prompt, revision, f"repeat-{revision}")
                     continue
-            reply = await at_stage("conversation", speech.reply(leg, turn, text))
+            reply, end_call = await at_stage("conversation", speech.reply(leg, turn, text, outbound))
+            if end_call:
+                closing = True
+                playback_finished.clear()
+                await play(reply, generation, f"turn-{turn}")
+                try:
+                    await asyncio.wait_for(playback_finished.wait(), timeout=2)
+                except TimeoutError:
+                    pass
+                await at_stage("hangup", speech.hangup(leg))
+                return
             await play(reply, revision, f"turn-{turn}")
             turn += 1
 
@@ -259,7 +282,8 @@ async def stream(ws, leg, config, speech):
                 return
             if kind == "mark" and event["mark"]["name"] == playback:
                 playback = None
-            if kind != "media":
+                playback_finished.set()
+            if kind != "media" or closing:
                 continue
             data = base64.b64decode(event["media"]["payload"], validate=True)
             if not 0 < len(data) <= 100000 or (not mulaw and len(data) % 2):
@@ -301,6 +325,11 @@ def application(config):
         leg = request.match_info["leg"]
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", leg):
             raise web.HTTPBadRequest()
+        direction = request.query.get("direction", "inbound")
+        if direction not in ("inbound", "outbound"):
+            raise web.HTTPBadRequest()
+        outbound = direction == "outbound"
+        scope = "\noutbound" if outbound else ""
         auth = request.headers.get("Authorization", "")
         try:
             scheme, encoded = auth.split(" ", 1)
@@ -311,7 +340,7 @@ def application(config):
             expires, signature = match.groups()
             now = int(time.time())
             expected = hmac.digest(config.media_signing_key.encode(),
-                                   f"{config.account}\n{leg}\n{expires}".encode(), "sha256").hex()
+                                   f"{config.account}\n{leg}\n{expires}{scope}".encode(), "sha256").hex()
             if not now <= int(expires) <= now + 150 or not hmac.compare_digest(signature, expected):
                 raise ValueError
         except (UnicodeError, ValueError):
@@ -324,7 +353,7 @@ def application(config):
             await ws.prepare(request)
             try:
                 async with asyncio.timeout(3600):
-                    await stream(ws, leg, config, app[speech_key])
+                    await stream(ws, leg, config, app[speech_key], outbound)
             except Exception:
                 # Keep caller audio, transcripts, upstream URLs and credentials out of logs.
                 await ws.close(code=1011, message=b"Stream unavailable")

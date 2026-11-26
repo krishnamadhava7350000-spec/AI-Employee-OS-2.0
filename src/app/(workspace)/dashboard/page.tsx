@@ -289,8 +289,7 @@ export default async function DashboardPage() {
 
       <p className="mt-4 px-1 text-[10.5px] leading-relaxed text-faint">
         {memberCount} member{memberCount === 1 ? "" : "s"} in this workspace.
-        Voice, phone and WhatsApp channels remain future phases and are not
-        enabled by this build.
+        Open an employee’s Playground to test browser voice or rehearse a call.
       </p>
     </>
   );

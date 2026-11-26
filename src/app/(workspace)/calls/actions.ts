@@ -1,5 +1,7 @@
 "use server";
 
+import { z } from "zod";
+import { indianMobile, outboundDialEnabled, startRequestedCallback } from "@/lib/phone/outbound";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireOrganizationContext } from "@/lib/auth/session";
@@ -24,4 +26,21 @@ export async function importCall(form: FormData) {
   }
   revalidatePath("/calls");
   redirect("/calls?result=synced");
+}
+
+export async function requestCallback(form: FormData) {
+  const { activeOrganization, role, user } = await requireOrganizationContext();
+  const carrier = outboundDialEnabled();
+  if (!canManageOrganization(role) || carrier?.organization !== activeOrganization.id) {
+    redirect("/calls?callback=unavailable");
+  }
+  const attempt = z.uuid().safeParse(form.get("attempt"));
+  const raw = form.get("phone");
+  const number = typeof raw === "string" && raw.length <= 32 ? indianMobile(raw) : undefined;
+  if (!attempt.success || !number || form.get("confirmed") !== "yes") redirect("/calls?callback=invalid");
+  const outcome = await startRequestedCallback(createSupabaseServiceClient(), carrier, {
+    id: attempt.data, number,
+  }, user.id);
+  revalidatePath("/calls");
+  redirect(`/calls?callback=${outcome}`);
 }

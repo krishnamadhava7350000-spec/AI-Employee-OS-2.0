@@ -290,9 +290,8 @@ export default async function SettingsPage({
         </section>
 
         <p className="px-1 text-[10.5px] leading-relaxed text-faint">
-          Organization deletion, invitations and audit exports are intentionally
-          deferred. Voice, phone, WhatsApp, billing and launch hardening are
-          later roadmap phases and are not enabled by this build.
+          Browser voice is available in the Playground. The Calls page uses
+          the server’s carrier configuration.
         </p>
       </div>
     </>

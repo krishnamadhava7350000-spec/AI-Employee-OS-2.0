@@ -642,4 +642,46 @@ describe("Phase 2-6 schema and security", () => {
     });
   });
 
+  it("binds one authorized callback attempt and reconciles early events without losing a refusal", async () => {
+    const id = "f1111111-1111-4111-8111-111111111111";
+    const digest = "7".repeat(64);
+    const leg = "callback-leg";
+    const reserve = (actor: string) => db.query(
+      "select public.reserve_outbound_phone($1,$2,$3,$4,$5) as ok", [id, acmeId, employeeId, actor, digest],
+    );
+    const record = (state: string, sid: string | null = null, key = digest, status = "answered") => db.query(
+      "select public.record_outbound_phone($1,$2,$3,$4,$5,$6,$7,clock_timestamp()) as ok",
+      [id, acmeId, employeeId, key, state, sid, status],
+    );
+    const begin = async (turn: number) => (await db.query<{ state: { conversationId?: string } }>(
+      "select public.begin_phone_turn($1,$2,$3,$4,'repeat-proof','Requested callback','outbound') as state",
+      [acmeId, employeeId, leg, turn],
+    )).rows[0]?.state;
+    const hangup = () => db.query("select public.claim_phone_hangup($1,$2,$3) as ok", [acmeId, employeeId, leg]);
+    await asService(db, async () => {
+      expect((await reserve(TEST_USERS.bob)).rows).toEqual([{ ok: false }]);
+      expect((await reserve(TEST_USERS.alice)).rows).toEqual([{ ok: true }]);
+      expect((await reserve(TEST_USERS.alice)).rows).toEqual([{ ok: false }]);
+      expect((await record("accepted", leg, "8".repeat(64))).rows).toEqual([{ ok: false }]);
+      expect((await record("accepted", leg)).rows).toEqual([{ ok: true }]);
+      expect((await record("accepted", "unrelated-leg")).rows).toEqual([{ ok: false }]);
+      expect((await record("uncertain")).rows).toEqual([{ ok: false }]);
+      expect((await record("accepted", leg, digest, "ringing")).rows).toEqual([{ ok: true }]);
+      expect(await begin(0)).toEqual({ kind: "reply", text: "Requested callback" });
+      expect((await hangup()).rows).toEqual([{ ok: false }]);
+      const next = await begin(1);
+      expect(next).toMatchObject({ kind: "generate" });
+      await db.query("select public.finish_phone_turn($1,1,'Goodbye',true)", [next?.conversationId]);
+      expect(await begin(1)).toEqual({ kind: "reply", text: "Goodbye", endCall: true });
+      expect(await begin(2)).toEqual({ kind: "conflict" });
+      expect((await hangup()).rows).toEqual([{ ok: true }]);
+      expect((await hangup()).rows).toEqual([{ ok: false }]);
+    });
+    const attempts = () => db.query("select id,state from public.phone_outbound_attempts where id=$1", [id]);
+    expect((await asUser(db, TEST_USERS.alice, attempts)).rows).toEqual([{ id, state: "accepted" }]);
+    expect((await asUser(db, TEST_USERS.carol, attempts)).rows).toEqual([]);
+    await expect(asUser(db, TEST_USERS.alice, () =>
+      db.query("select recipient_digest from public.phone_outbound_attempts"))).rejects.toThrow(/permission denied/i);
+  });
+
 });

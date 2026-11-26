@@ -1,12 +1,15 @@
+import { randomUUID } from "node:crypto";
+import { outboundDialEnabled } from "@/lib/phone/outbound";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { SubmitButton } from "@/components/submit-button";
 import { PageHeader } from "@/components/workspace/page-header";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import { formatDate } from "@/lib/format";
 
 import { canManageOrganization } from "@/lib/auth/roles";
 import { exotelConfig } from "@/lib/phone/exotel";
-import { importCall } from "./actions";
+import { importCall, requestCallback } from "./actions";
 
 const audioStates: Record<string, string> = {
   starting: "Starting audio",
@@ -15,10 +18,19 @@ const audioStates: Record<string, string> = {
   rejected: "Audio start rejected",
 };
 
+const callbackMessages = {
+  accepted: "Carrier accepted the callback. Watch call history for the result.",
+  unavailable: "Callback dispatch is unavailable.",
+  invalid: "Enter an Indian mobile number and confirm the customer requested the call.",
+  rejected: "The carrier rejected the callback.",
+  uncertain: "The carrier may have placed the call. Check the latest attempts before trying again.",
+  duplicate: "This request was already received, or the employee is unavailable.",
+};
+
 export const metadata: Metadata = { title: "Calls" };
 
-export default async function CallsPage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
-  const { result } = await searchParams;
+export default async function CallsPage({ searchParams }: { searchParams: Promise<{ result?: string; callback?: string }> }) {
+  const { result, callback } = await searchParams;
   const { supabase, activeOrganization, role } = await requireOrganizationContext();
   const { data, error } = await supabase.from("phone_calls")
     .select("*, employee:ai_employees(name)")
@@ -26,6 +38,11 @@ export default async function CallsPage({ searchParams }: { searchParams: Promis
     .order("occurred_at", { ascending: false })
     .order("id").limit(50);
   const missingTable = error?.code === "PGRST205" || error?.code === "42P01";
+
+  const mayDial = canManageOrganization(role) && outboundDialEnabled()?.organization === activeOrganization.id;
+  const attempts = mayDial ? await supabase.from("phone_outbound_attempts")
+    .select("id,state,created_at").eq("organization_id", activeOrganization.id)
+    .order("created_at", { ascending: false }).limit(5) : undefined;
 
   return (
     <>
@@ -37,6 +54,36 @@ export default async function CallsPage({ searchParams }: { searchParams: Promis
           </label>
           <button className="btn btn-primary" type="submit">Import call details</button>
         </form>
+      )}
+      {mayDial && attempts && !attempts.error && (
+        <section className="panel mb-4 p-4">
+          <h2 className="mb-3 font-medium">Requested callback</h2>
+          <form action={requestCallback} className="grid max-w-sm gap-3">
+            <input type="hidden" name="attempt" value={randomUUID()} />
+            <label>
+              <span className="field-label">Indian mobile number</span>
+              <input className="input mt-1" name="phone" type="tel" autoComplete="off" maxLength={32} required />
+            </label>
+            <label className="flex items-start gap-2">
+              <input className="mt-1" type="checkbox" name="confirmed" value="yes" required />
+              The customer requested this callback.
+            </label>
+            <SubmitButton className="btn btn-primary justify-self-start" pendingLabel="Requesting callback…">
+              Place callback
+            </SubmitButton>
+          </form>
+          {!!attempts.data?.length && (
+            <ul className="mt-4 grid gap-1 text-sm" aria-label="Recent outbound attempts">
+              {attempts.data.map((attempt) => (
+                <li key={attempt.id}>{formatDate(attempt.created_at)} · {attempt.state}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      {attempts?.error && <p className="notice mb-4" role="alert">Callback history is unavailable.</p>}
+      {callback && Object.hasOwn(callbackMessages, callback) && (
+        <p className="notice mb-4" role="status">{callbackMessages[callback as keyof typeof callbackMessages]}</p>
       )}
       {result === "synced" && <p className="notice mb-4" role="status">Call details imported.</p>}
       {result === "invalid" && <p className="notice mb-4" role="alert">Enter a 32-character Exotel call ID.</p>}

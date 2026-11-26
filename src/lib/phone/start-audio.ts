@@ -5,8 +5,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 type Line = { account: string; organization: string; employee: string };
 
 // Returns work for Next's after() only after the durable claim succeeds.
-export async function reserveAudioStart(service: SupabaseClient, line: Line, leg: string) {
-  if (process.env.EXOTEL_ENABLE_INBOUND_AUDIO !== "true") return;
+export async function reserveAudioStart(service: SupabaseClient, line: Line, leg: string, direction: "inbound" | "outbound" = "inbound") {
+  const enabled = direction === "inbound" ? process.env.EXOTEL_ENABLE_INBOUND_AUDIO : process.env.EXOTEL_ENABLE_OUTBOUND_CALLS;
+  if (enabled !== "true") return;
   const key = process.env.EXOTEL_API_KEY;
   const token = process.env.EXOTEL_API_TOKEN;
   const signingKey = process.env.EXOTEL_MEDIA_SIGNING_KEY;
@@ -17,8 +18,9 @@ export async function reserveAudioStart(service: SupabaseClient, line: Line, leg
     throw new Error("Invalid inbound audio configuration.");
   }
   const transition = async (state: string) => {
-    const { data, error } = await service.rpc("transition_inbound_audio", {
+    const { data, error } = await service.rpc(direction === "inbound" ? "transition_inbound_audio" : "transition_phone_audio", {
       p_org: line.organization, p_employee: line.employee, p_leg: leg, p_state: state,
+      ...(direction === "outbound" && { p_direction: direction }),
     });
     if (error) throw new Error("Could not record inbound audio dispatch.");
     return data === true;
@@ -26,8 +28,10 @@ export async function reserveAudioStart(service: SupabaseClient, line: Line, leg
   if (!await transition("starting")) return;
   return async () => {
     const expires = Math.floor(Date.now() / 1000) + 120;
-    const signature = createHmac("sha256", signingKey).update(`${line.account}\n${leg}\n${expires}`).digest("hex");
+    const scope = direction === "outbound" ? "\noutbound" : "";
+    const signature = createHmac("sha256", signingKey).update(`${line.account}\n${leg}\n${expires}${scope}`).digest("hex");
     const streamUrl = new URL("/media/" + leg, origin);
+    if (direction === "outbound") streamUrl.searchParams.set("direction", direction);
     streamUrl.username = "exotel";
     streamUrl.password = `${expires}.${signature}`;
     let state = "unconfirmed";

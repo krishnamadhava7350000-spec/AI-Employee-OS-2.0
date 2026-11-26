@@ -24,8 +24,8 @@ export const CALL_REHEARSAL_INSTRUCTIONS: Record<CallDirection, string> = {
 export const CALLBACK_REHEARSAL_INSTRUCTIONS = "This is a requested service callback. Ask if now is a good time. Once they agree, ask what they need help with unless they already told you. Do not assume what they requested, pitch products, or invent a previous conversation. If they decline, thank them and end the call.";
 
 export function outboundPermission(text: string): "accepted" | "declined" | "unclear" {
-  const response = text.trim().toLowerCase().replace(/[.!?]+$/, "");
-  if (/^(?:no(?:\s+thanks?)?|no thank you|not now|stop|i(?:'m| am) busy|call (?:me )?later|i(?:'m| am) not interested|వద్దు|ఇప్పుడు కాదు|తర్వాత మాట్లాడదాం)$/u.test(response)) {
+  const response = text.trim().toLowerCase().replaceAll("’", "'").replace(/[.!?]+$/, "").trim();
+  if (/^(?:no(?:[,\s]+(?:thanks?|thank you|not now|i(?:'m| am) busy))?|not now|(?:please )?stop(?: calling me)?|i(?:'m| am) busy|call (?:me )?later|(?:i(?:'m| am) )?not interested|(?:please )?don(?:'t| not) call(?: me)?|వద్దు|ఇప్పుడు కాదు|తర్వాత మాట్లాడదాం)$/u.test(response)) {
     return "declined";
   }
   if (/^(?:yes|sure|okay|ok|go ahead|now is fine|you can continue|అవును|సరే|చెప్పండి)(?:[,\s]+please)?$/u.test(response)) {

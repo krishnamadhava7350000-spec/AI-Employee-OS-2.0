@@ -21,6 +21,7 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         self.synthesis_paths = []
         self.transcript = "How much is the bus?"
         self.answer = "The bus costs six lakhs."
+        self.end_call = False
         self.reply_wave = wav_bytes(b"\x00\x20" * 1600, 16000)
         self.password = "fixture-media-password".ljust(32, "-")
         self.secret = "fixture-bridge-key".ljust(32, "-")
@@ -30,10 +31,13 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(request.headers["Authorization"], "Bearer " + self.secret)
             body = await request.json()
             self.turns.append(body)
+            if body.get("hangup"):
+                return web.Response(status=204)
             reply = "Hello, I am Aria." if body["turn"] == 0 else self.answer
             if body.get("language") == "te":
                 reply = "నమస్కారం. నా పేరు ఆరియా."
-            return web.json_response({"turn": body["turn"], "text": reply})
+            return web.json_response({"turn": body["turn"], "text": reply,
+                                      "endCall": self.end_call and body["turn"] > 0})
 
         async def transcribe(request):
             form = await request.post()
@@ -64,11 +68,13 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(client.close)
         return client
 
-    async def connect(self, client, to="line", encoding="audio/x-raw"):
+    async def connect(self, client, to="line", encoding="audio/x-raw", outbound=False):
         expires = int(time.time()) + 120
-        signature = hmac.digest(self.password.encode(), f"account\nfixture-leg\n{expires}".encode(), "sha256").hex()
+        scope = "\noutbound" if outbound else ""
+        signature = hmac.digest(self.password.encode(), f"account\nfixture-leg\n{expires}{scope}".encode(), "sha256").hex()
         auth = encode_basic_auth("exotel", f"{expires}.{signature}")
-        ws = await client.ws_connect("/media/fixture-leg", headers={"Authorization": auth})
+        path = "/media/fixture-leg?direction=outbound" if outbound else "/media/fixture-leg"
+        ws = await client.ws_connect(path, headers={"Authorization": auth})
         await ws.send_json({"event": "connected"})
         await ws.send_json({"event": "start", "stream_sid": "stream",
                             "start": {"account_sid": "account", "stream_sid": "stream", "to": to,
@@ -107,6 +113,21 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.input_wavs[0][:3], (16000, 1, 2))
         await ws.send_json({"event": "stop", "stream_sid": "stream"})
         self.assertEqual((await ws.receive()).type, WSMsgType.CLOSE)
+
+    async def test_outbound_decline_plays_goodbye_before_requesting_hangup(self):
+        self.end_call = True
+        self.answer = "Thank you for your time."
+        self.transcript = "No thanks."
+        ws = await self.connect(self.client, to="callee", outbound=True)
+        await self.playback(ws, 0)
+        await self.send_audio(ws, b"\x00\x20" * 2400 + bytes(11200))
+        await self.playback(ws, 1)
+        self.assertEqual((await ws.receive(timeout=5)).type, WSMsgType.CLOSE)
+        self.assertEqual(self.turns, [
+            {"legId": "fixture-leg", "turn": 0, "direction": "outbound"},
+            {"legId": "fixture-leg", "turn": 1, "direction": "outbound", "text": "No thanks."},
+            {"legId": "fixture-leg", "hangup": True},
+        ])
 
     async def test_telugu_reply_uses_the_configured_telugu_voice(self):
         self.answer = "బస్సు ధర ఆరు లక్షల రూపాయలు."

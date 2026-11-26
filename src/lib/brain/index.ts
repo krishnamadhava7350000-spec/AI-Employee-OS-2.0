@@ -93,8 +93,8 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     actor,
   } = input;
 
-  const callDirection = channel === "phone" ? "inbound" : channel === "internal" ? input.callDirection : undefined;
-  const requestedCallback = callDirection === "outbound" && input.requestedCallback === true;
+  const callDirection = channel === "phone" ? (input.callDirection ?? "inbound") : channel === "internal" ? input.callDirection : undefined;
+  const requestedCallback = callDirection === "outbound" && (channel === "phone" || input.requestedCallback === true);
   const requestId = randomUUID();
   const userText = input.userText.trim().slice(0, channel === "web" ? 2000 : 4000);
   const screen = screenInput(userText);
@@ -165,7 +165,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
         : (telugu ? "సరే. మీ సమయానికి ధన్యవాదాలు." : "Of course. Thank you for your time.");
       await persist(text, [], { outboundEnded: true }, "closed");
       await audit("chat.replied", { citationCount: 0, outboundEnded: true });
-      return { text, citations: [] };
+      return { text, citations: [], ...(channel === "phone" && { endCall: true }) };
     }
     if (!outboundAccepted && response !== "accepted") {
       const text = telugu ? "ఇప్పుడు మాట్లాడవచ్చా?" : "Is now a good time to talk?";
@@ -281,7 +281,9 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     {
       role: "system",
       content: buildSystemPrompt({ employee, organizationName, knowledge }) +
-        (channel === "phone"
+        (channel === "phone" && requestedCallback
+          ? `\n${CALLBACK_REHEARSAL_INSTRUCTIONS} The customer has agreed to talk. Use short spoken replies. Only answer questions. No external actions are available.`
+          : channel === "phone"
           ? "\nThis is an incoming phone call. Use short, spoken replies in the caller’s language. The opening greeting is already in the transcript. Only answer questions. No actions or callbacks are available on this line."
           : callDirection
           ? `\nPrivate phone rehearsal. ${requestedCallback ? CALLBACK_REHEARSAL_INSTRUCTIONS : CALL_REHEARSAL_INSTRUCTIONS[callDirection]} ${outboundAccepted ? " The customer has agreed to talk." : ""} Use brief, spoken replies and never claim to have placed a call, booked anything, or sent a follow-up. Do not flag knowledge gaps in this rehearsal.`

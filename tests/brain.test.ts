@@ -220,6 +220,21 @@ describe("Brain lifecycle", () => {
     expect(calls()).toBe(0);
   });
 
+  it("asks before continuing a real callback and emits a terminal refusal", async () => {
+    const { service } = setup();
+    const { provider, calls } = fakeProvider("The price is ₹200.");
+    const input = {
+      service, employee, organizationName: "Acme", conversation: { ...conversation, channel: "phone" as const },
+      channel: "phone" as const, callDirection: "outbound" as const,
+      actor: { type: "customer" as const, id: CONVERSATION_ID }, provider,
+    };
+    expect((await runBrain({ ...input, userText: "Hi" })).text).toBe("Is now a good time to talk?");
+    expect(await runBrain({ ...input, userText: "No, I’m busy." })).toMatchObject({
+      text: "Of course. Thank you for your time.", endCall: true,
+    });
+    expect(calls()).toBe(0);
+  });
+
   it("rehearses a requested callback without treating acceptance as permission for a sales pitch", async () => {
     const { fake, service } = setup();
     const rpc = vi.spyOn(fake, "rpc");

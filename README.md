@@ -21,7 +21,7 @@ human handoffs it produces.
 | 5 | Public web employee and embeddable widget | **Implemented** |
 | 6 | Injection screening, output guards, rate limits, origin checks | **Implemented (deterministic gates)** |
 | 7 | Browser voice | Private playground dictation, sending, and reply playback verified in Chrome. Continuous voice conversation and live public-widget QA are pending. |
-| 8 | Phone channel | Private call rehearsal, inbound carrier events, and two-way audio with a self-hosted speech bridge implemented. Outbound rehearsal asks permission before continuing. Live carrier verification, Telugu call quality, and individual outbound dialing are pending. |
+| 8 | Phone channel | Private call rehearsal, inbound carrier events, and two-way audio with a self-hosted speech bridge implemented. Outbound rehearsal asks permission before continuing. Includes opt-in requested callbacks tested with a simulated carrier. Live carrier and Telugu call quality verification remain pending. |
 | 9 | WhatsApp channel | Not implemented |
 | 10 | External business tools and integrations | Not implemented beyond internal handoff |
 | 11 | Leads and campaigns | Not implemented |
@@ -61,14 +61,15 @@ Prerequisites: Node.js 20+ (verified on 24) and npm.
    supabase/migrations/20261023170000_public_chat.sql
    supabase/migrations/20261123140000_follow_up_inbox.sql
    supabase/migrations/20261125090000_phone_calls.sql
+   supabase/migrations/20261125100000_phone_leg_outcomes.sql
+   supabase/migrations/20261125110000_phone_conversations.sql
+   supabase/migrations/20261125120000_inbound_audio_start.sql
+   supabase/migrations/20261126100000_outbound_callbacks.sql
    ```
 
    The knowledge migration requires the `vector` extension, which Supabase provides.
 
-   Or paste the whole schema at once: [supabase/apply-all.sql](supabase/apply-all.sql)
-   concatenates those five files in order inside a single `begin`/`commit`, so a
-   failure leaves the database empty and the file can be re-run from the start.
-   Regenerate it after editing any migration — do not edit it directly.
+   Apply only pending migrations to an existing database.
 
 3. **Allow auth callbacks** in Supabase → Authentication → URL Configuration:
 
@@ -416,7 +417,7 @@ updates the same row. “Ended” means the carrier reported termination without
 recognized outcome. Caller numbers and audio are omitted from these records.
 This receiver uses leg IDs. The manual importer uses carrier call IDs. The
 receiver has been exercised locally with fixtures. Live delivery, spoken answers,
-and outbound dialing still require verification.
+and outbound dialing still require carrier verification.
 [Exotel event endpoint](https://developer.exotel.com/docs/exoml/event-endpoint)
 
 **Inbound phone conversations.** After applying `20261125110000_phone_conversations.sql`,
@@ -444,3 +445,23 @@ The India pilot keeps carrier audio dispatch off by default. Once explicitly
 enabled for an approved line, an answered event reserves one stream start. The
 Calls page shows whether Exotel accepted the request, rejected it, or left its
 outcome uncertain. Carrier acceptance alone does not verify audible playback.
+
+**Requested callbacks.** For an approved India service pilot, apply through
+`20261126100000_outbound_callbacks.sql`. With the same Exotel account and speech
+bridge configured, set `EXOTEL_OUTBOUND_EXOPHONE` to the approved outbound line
+and set `EXOTEL_OUTBOUND_WEBHOOK_ORIGIN` to the HTTPS application origin. Register
+authenticated ExoML events for the account using the `exotel` username and
+the configured webhook password. Callbacks use `/api/phone/exotel/outbound`.
+Then explicitly enable `EXOTEL_ENABLE_OUTBOUND_CALLS`.
+
+Workspace owners and admins can open **Calls → Requested callback**, enter
+an Indian mobile number and confirm the customer requested the call.
+The attempt reserves one carrier request with a five-minute call limit.
+A transport timeout is shown as uncertain. Check the carrier before creating
+a new attempt. Call history shows carrier progress when events arrive.
+After pickup, Aria introduces itself as an AI assistant and asks whether
+now is a good time. On refusal it plays a goodbye and asks the carrier to
+hang up. Promotional calls stay in the private rehearsal.
+
+[Exotel create leg](https://developer.exotel.com/docs/legs/api-reference/create-leg) ·
+[Exotel HTTPS events](https://developer.exotel.com/docs/exoml/event-endpoint)
