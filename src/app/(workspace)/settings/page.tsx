@@ -166,6 +166,7 @@ export default async function SettingsPage({
               ["AI provider", provider.label],
               ["Chat model", provider.model],
               ["Embedding model", provider.embeddingModel],
+              ["Spending policy", provider.spendPolicy],
               [
                 "Server-only service key",
                 serviceRole ? "Configured" : "Not configured",

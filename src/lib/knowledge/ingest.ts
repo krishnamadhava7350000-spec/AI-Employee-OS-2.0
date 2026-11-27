@@ -4,6 +4,7 @@ import { randomUUID, createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isAppError, AppError } from "@/lib/errors";
 import { logger } from "@/lib/logging/logger";
+import { getAiProvider } from "@/lib/providers";
 import { MAX_CHUNKS } from "@/lib/validation/knowledge";
 import { chunkText } from "./chunk";
 import { embedTexts } from "./embed";
@@ -36,10 +37,10 @@ async function findDuplicate(
   supabase: SupabaseClient,
   organizationId: string,
   checksum: string,
-): Promise<IngestResult | null> {
+): Promise<{ status: string; result: IngestResult } | null> {
   const { data, error } = await supabase
     .from("knowledge_documents")
-    .select("id, chunk_count, embedding_model")
+    .select("id, status, chunk_count, embedding_model")
     .eq("organization_id", organizationId)
     .eq("checksum", checksum)
     .maybeSingle();
@@ -52,11 +53,20 @@ async function findDuplicate(
   if (!data) return null;
 
   return {
-    documentId: String(data.id),
-    duplicate: true,
-    chunkCount: Number(data.chunk_count ?? 0),
-    embeddingModel: String(data.embedding_model ?? ""),
+    status: String(data.status),
+    result: {
+      documentId: String(data.id),
+      duplicate: true,
+      chunkCount: Number(data.chunk_count ?? 0),
+      embeddingModel: String(data.embedding_model ?? ""),
+    },
   };
+}
+
+function indexingConflict() {
+  return new AppError("conflict", "Knowledge indexing already in progress", {
+    publicMessage: "This document is already being indexed. Try again when that finishes.",
+  });
 }
 
 export async function ingestKnowledge(
@@ -66,7 +76,8 @@ export async function ingestKnowledge(
   const checksum = checksumText(text);
 
   const duplicate = await findDuplicate(supabase, organizationId, checksum);
-  if (duplicate) return duplicate;
+  if (duplicate?.status === "ready") return duplicate.result;
+  if (duplicate?.status === "processing") throw indexingConflict();
 
   const chunks = chunkText(text);
   if (chunks.length === 0) {
@@ -80,9 +91,13 @@ export async function ingestKnowledge(
     });
   }
 
-  const { data: document, error: documentError } = await supabase
-    .from("knowledge_documents")
-    .insert({
+  await getAiProvider().verifyEmbeddingSpend?.();
+
+  const documents = supabase.from("knowledge_documents");
+  const claim = duplicate
+    ? documents.update({ status: "processing", error_message: null })
+      .eq("id", duplicate.result.documentId).eq("organization_id", organizationId).eq("status", "failed")
+    : documents.insert({
       organization_id: organizationId,
       title,
       source_type: sourceType,
@@ -92,24 +107,29 @@ export async function ingestKnowledge(
       checksum,
       content: text,
       status: "processing",
-    })
-    .select("id")
-    .single();
+    });
+  const { data: document, error: documentError } = await claim.select("id").maybeSingle();
 
-  if (documentError) {
-    if (documentError.code === "23505") {
-      const race = await findDuplicate(supabase, organizationId, checksum);
-      if (race) return race;
-    }
+  if (documentError && documentError.code !== "23505") {
     throw new AppError("internal", "Failed to create knowledge document", {
       cause: documentError,
     });
+  }
+  if (!document) {
+    const race = await findDuplicate(supabase, organizationId, checksum);
+    if (race?.status === "ready") return race.result;
+    throw indexingConflict();
   }
 
   const documentId = String(document.id);
   const requestId = randomUUID();
 
   try {
+    if (duplicate) {
+      const { error } = await supabase.from("knowledge_chunks").delete()
+        .eq("document_id", documentId).eq("organization_id", organizationId);
+      if (error) throw new AppError("internal", "Failed to clear incomplete knowledge chunks", { cause: error });
+    }
     const embedding = await embedTexts(
       chunks.map((chunk) => chunk.content),
       requestId,

@@ -97,6 +97,7 @@ export type AiProvider = {
   readonly embeddingModel?: string;
   generateChat?(input: ChatCompletionInput): Promise<ChatCompletionResult>;
   generateText?(input: TextGenerationInput): Promise<TextGenerationResult>;
+  verifyEmbeddingSpend?(): Promise<void>;
   embed?(input: EmbeddingInput): Promise<EmbeddingResult>;
 };
 

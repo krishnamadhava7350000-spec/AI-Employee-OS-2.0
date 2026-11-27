@@ -4,6 +4,7 @@ import { AppError } from "@/lib/errors";
 import { resolveExperientialChatModel } from "@/lib/env";
 import { createExperientialProvider } from "./experiential";
 import { createChatFailoverProvider, rankedFreeChatModels } from "./chat-failover";
+import { isFreeChatAlias, parseKeySpendLimit } from "./spending";
 import type { AiProvider } from "./types";
 
 export type ProviderMode = "experiential" | "disabled";
@@ -15,6 +16,8 @@ export type ProviderStatus = {
   embeddingModel: string;
   dimensions: number;
   detail: string;
+  spendPolicy: string;
+  indexingAllowed: boolean;
 };
 
 export type ProviderHealthStatus = "available" | "not_configured";
@@ -45,12 +48,20 @@ let cached: AiProvider | undefined;
 function readSettings() {
   const apiKey = process.env.EXPLABS_API_KEY?.trim();
   const autoSwitch = process.env.EXPLABS_AUTO_SWITCH === "true";
-  const freeModels = rankedFreeChatModels(process.env.EXPLABS_FREE_CHAT_MODELS);
-  const configurationIssue = !apiKey
-    ? "Set EXPLABS_API_KEY to enable employee chat and knowledge indexing."
-    : autoSwitch && freeModels.length === 0
-      ? "Auto-switch needs at least one approved model in EXPLABS_FREE_CHAT_MODELS."
-      : undefined;
+  const maximumSpendUsd = parseKeySpendLimit(process.env.EXPLABS_MAX_KEY_SPEND_USD);
+  const freeModels = rankedFreeChatModels(process.env.EXPLABS_FREE_CHAT_MODELS)
+    .filter((model) => maximumSpendUsd !== 0 || isFreeChatAlias(model));
+  const model = autoSwitch && freeModels[0] ? freeModels[0] : resolveExperientialChatModel(process.env.EXPLABS_MODEL);
+  let configurationIssue: string | undefined;
+  if (!apiKey) {
+    configurationIssue = "Set EXPLABS_API_KEY to enable employee chat and knowledge indexing.";
+  } else if (maximumSpendUsd === null) {
+    configurationIssue = "EXPLABS_MAX_KEY_SPEND_USD must be a nonnegative USD amount.";
+  } else if (maximumSpendUsd === 0 && (autoSwitch ? freeModels.length === 0 : !isFreeChatAlias(model))) {
+    configurationIssue = "Free-only mode needs an approved :free chat alias.";
+  } else if (autoSwitch && freeModels.length === 0) {
+    configurationIssue = "Auto-switch needs at least one approved model in EXPLABS_FREE_CHAT_MODELS.";
+  }
 
   return {
     apiKey,
@@ -58,7 +69,8 @@ function readSettings() {
     autoSwitch,
     freeModels,
     baseUrl: process.env.EXPLABS_BASE_URL?.trim() || undefined,
-    model: autoSwitch && freeModels[0] ? freeModels[0] : resolveExperientialChatModel(process.env.EXPLABS_MODEL),
+    model,
+    maximumSpendUsd,
     embeddingModel:
       process.env.EXPLABS_EMBEDDING_MODEL?.trim() || "text-embedding-3-small",
     dimensions: Number(process.env.EMBEDDING_DIMENSIONS || 1536),
@@ -67,16 +79,22 @@ function readSettings() {
 
 export function getProviderStatus(): ProviderStatus {
   const settings = readSettings();
+  const spendPolicy = settings.maximumSpendUsd === undefined ? "Gateway settings only"
+    : settings.maximumSpendUsd === null ? "Invalid spending ceiling"
+    : settings.maximumSpendUsd === 0 ? "Free-only chat"
+    : `Verified gateway key cap up to USD ${settings.maximumSpendUsd} required`;
 
   if (!settings.configurationIssue) {
     return {
       mode: "experiential",
       label: "Experiential Labs",
       model: settings.model,
-      embeddingModel: settings.embeddingModel,
+      embeddingModel: settings.maximumSpendUsd === 0 ? "Unavailable in free-only mode" : settings.embeddingModel,
       dimensions: settings.dimensions,
+      spendPolicy,
+      indexingAllowed: settings.maximumSpendUsd !== 0,
       detail: settings.autoSwitch
-        ? "Chat switches among the configured free Experiential models after a model-specific rejection."
+        ? "Chat switches among approved Experiential models after a model-specific rejection. Free allowance exhaustion can switch only to a :free alias."
         : "Chat and embeddings are routed through the approved Experiential Labs gateway. Automatic switching is off.",
     };
   }
@@ -87,6 +105,8 @@ export function getProviderStatus(): ProviderStatus {
     model: "—",
     embeddingModel: "—",
     dimensions: settings.dimensions,
+    spendPolicy,
+    indexingAllowed: false,
     detail: settings.configurationIssue,
   };
 }
@@ -108,6 +128,7 @@ export function getAiProvider(): AiProvider {
     model: settings.model,
     embeddingModel: settings.embeddingModel,
     dimensions: settings.dimensions,
+    maximumSpendUsd: settings.maximumSpendUsd ?? undefined,
   };
   cached = settings.autoSwitch
     ? createChatFailoverProvider(config, settings.freeModels)

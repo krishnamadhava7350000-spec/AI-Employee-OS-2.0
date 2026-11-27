@@ -1,4 +1,5 @@
 import { AppError, ConfigError } from "@/lib/errors";
+import { ensureGatewaySpendAllowed, EXPERIENTIAL_ORIGIN, isFreeChatAlias } from "./spending";
 import type {
   AiProvider,
   ChatCompletionInput,
@@ -15,10 +16,10 @@ export type ExperientialConfig = {
   embeddingModel: string;
   dimensions: number;
   timeoutMs?: number;
+  maximumSpendUsd?: number;
 };
 
-const DEFAULT_BASE_URL = "https://api.experientiallabs.ai/v1";
-const GATEWAY_ORIGIN = new URL(DEFAULT_BASE_URL).origin;
+const DEFAULT_BASE_URL = `${EXPERIENTIAL_ORIGIN}/v1`;
 const GATEWAY_CHAT_MODELS = new Set([
   "claude-haiku-5.5",
   "deepseek-v4.1-flash",
@@ -42,6 +43,10 @@ async function postJson(
   let requestUrl: URL;
   try {
     requestUrl = new URL(`${resolveBaseUrl(config)}${path}`);
+    const isFreeChat = path === "/chat/completions" && isFreeChatAlias(config.model);
+    if (config.maximumSpendUsd !== undefined) {
+      await ensureGatewaySpendAllowed(requestUrl, config.apiKey, config.maximumSpendUsd, isFreeChat);
+    }
     response = await fetch(requestUrl.href, {
       method: "POST",
       headers: {
@@ -51,8 +56,10 @@ async function postJson(
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(config.timeoutMs ?? 45_000),
       cache: "no-store",
+      ...(config.maximumSpendUsd !== undefined && { redirect: "error" as const }),
     });
   } catch (error) {
+    if (error instanceof AppError) throw error;
     throw new AppError("provider_unavailable", "AI provider request failed", {
       publicMessage:
         "The AI provider could not be reached. Nothing was executed; please try again.",
@@ -83,7 +90,7 @@ async function postJson(
   }
 
   try {
-    const sameGateway = requestUrl.origin === GATEWAY_ORIGIN && (!response.url || new URL(response.url).origin === GATEWAY_ORIGIN);
+    const sameGateway = requestUrl.origin === EXPERIENTIAL_ORIGIN && (!response.url || new URL(response.url).origin === EXPERIENTIAL_ORIGIN);
     const header = sameGateway ? response.headers.get("x-request-id") : null;
     const gatewayRequestId = header && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(header) ? header : undefined;
     return { body: (await response.json()) as unknown, gatewayRequestId };
@@ -285,6 +292,9 @@ export function createExperientialProvider(config: ExperientialConfig): AiProvid
     capabilities: ["text-generation", "embeddings"],
     model: config.model,
     embeddingModel: config.embeddingModel,
+    ...(config.maximumSpendUsd !== undefined && {
+      verifyEmbeddingSpend: () => ensureGatewaySpendAllowed(new URL(resolveBaseUrl(config)), config.apiKey, config.maximumSpendUsd, false),
+    }),
 
     async generateChat(input: ChatCompletionInput): Promise<ChatCompletionResult> {
       const body: Record<string, unknown> = {
@@ -306,7 +316,7 @@ export function createExperientialProvider(config: ExperientialConfig): AiProvid
         body.tool_choice = "auto";
       }
 
-      const chatConfig = GATEWAY_CHAT_MODELS.has(config.model)
+      const chatConfig = GATEWAY_CHAT_MODELS.has(config.model) || isFreeChatAlias(config.model)
         ? { ...config, baseUrl: DEFAULT_BASE_URL }
         : config;
       const reply = await postJson(chatConfig, "/chat/completions", body);

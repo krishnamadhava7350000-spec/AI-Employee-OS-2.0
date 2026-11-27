@@ -25,7 +25,7 @@ human handoffs it produces.
 | 9 | WhatsApp channel | Opt-in follow-up templates and linked text replies tested with simulated Meta responses. Live delivery verification is pending. |
 | 10 | External business tools and integrations | Calendar availability and confirmed Google Calendar bookings tested with fixtures. Live calendar verification and scheduled reminders are pending. |
 | 11 | Leads and campaigns | India lead list, phone consent, campaign approval, and rehearsal. Live bulk dialing requires approved carrier setup and verification. |
-| 12 | Analytics and billing | Read-only workspace analytics and provider-reported token metering for chat and embeddings. Spend limits and billing are pending. |
+| 12 | Analytics and billing | Workspace analytics, token metering, and optional gateway spend controls. Live comparison and invoices are pending. |
 | 13 | Premium experience | Not implemented |
 | 14 | Production hardening and launch | Not implemented |
 
@@ -120,6 +120,7 @@ Prerequisites: Node.js 20+ (verified on 24) and npm.
    | `EXPLABS_API_KEY` | Chat / knowledge indexing | Server-only gateway key |
    | `EXPLABS_BASE_URL`, `EXPLABS_MODEL`, `EXPLABS_EMBEDDING_MODEL` | No | Provider overrides; defaults match the 1536-dimension schema |
    | `EXPLABS_AUTO_SWITCH`, `EXPLABS_FREE_CHAT_MODELS` | No | Set auto-switch to `true` and provide a comma-separated list of verified-free chat model IDs |
+   | `EXPLABS_MAX_KEY_SPEND_USD` | No | `0` for free-only chat, or a positive USD ceiling for the cap on the gateway key |
    | `EMBEDDING_DIMENSIONS` | No | Must be `1536` for the stored vector column |
    | `CHAT_IP_SALT` | Production | Salt for hashed rate-limit IP buckets |
    | `LOG_LEVEL` | No | `debug`, `info` (default), `warn`, `error` |
@@ -367,7 +368,7 @@ the whole codebase into `handover/` (git-ignored). Runtime secrets are never par
    credentials.
 2. Keep signed-in browser voice and live public-widget verification on the QA list. Use the employee Playground for incoming calls, sales introductions, and requested callbacks. Live telephony and WhatsApp verification depend on approved provider setup.
 3. Add external tools one at a time, each with a verified effect and an idempotency key.
-4. Verify provider usage and rates before adding spend limits or billing.
+4. Verify settled usage and provider rates before issuing invoices.
 
 ### Planned capabilities by phase
 
@@ -401,8 +402,8 @@ Time and count new web and phone conversations by their start date. The employee
 breakdown shows Playground conversations separately and counts verified customer
 bookings and handoffs by completion date. Reported call duration comes from
 completed Exotel call-detail imports. It shows duration coverage and excludes
-webhook leg records so the two sources do not double-count a call. Billing rates,
-spend limits, and invoices still require independently verified usage and costs.
+webhook leg records so the two sources do not double-count a call. Billing rates
+and invoices still require independently verified usage and costs.
 
 Apply `20261127120000_provider_usage.sql` to enable token metering. Analytics
 groups chat, knowledge lookup, and indexing by employee and model. It stores
@@ -427,6 +428,25 @@ missing counters, unavailable records, and rows without a request link. It reads
 only token and status metadata. Earlier rows stay unlinked, and this sample
 does not cover attempts that never produced an app metering row.
 [Experiential Labs settled generation lookup](https://docs.experientiallabs.ai/reference/openrouter-get-generation)
+
+#### Experiential spending policy
+
+Set `EXPLABS_MAX_KEY_SPEND_USD=0` for chat using exact `:free` aliases from your
+gateway catalog. With auto-switch, put those aliases in `EXPLABS_FREE_CHAT_MODELS`.
+Without auto-switch, set `EXPLABS_MODEL` to an approved `:free` alias. Free-only
+mode pauses new indexing. Existing indexed knowledge is available to keyword search.
+When a free allowance runs out, auto-switch can try another `:free` alias.
+
+For capped usage, first attach a budget to the inference key in Experiential
+Labs **Access → API Keys**. Then set `EXPLABS_MAX_KEY_SPEND_USD` to the maximum
+approved USD amount per budget window. Before a request that could draw gateway
+credits, the app checks that the key reports a cap within the ceiling and some
+remaining budget. The gateway reserves and enforces the actual budget across
+concurrent calls. The check covers the shared gateway key's charged platform
+credits. The gateway budget needs BYOK accounting enabled to cover charges on
+connected provider accounts. Leaving the app setting blank uses the gateway's
+existing settings. See **Settings → Runtime capabilities** for the app policy.
+[Key cap reference](https://docs.experientiallabs.ai/reference/openrouter-get-current-key) · [Gateway budgets](https://docs.experientiallabs.ai/docs/access-control)
 
 #### India leads and campaign rehearsal
 

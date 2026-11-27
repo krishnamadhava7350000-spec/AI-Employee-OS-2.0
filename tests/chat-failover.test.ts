@@ -111,3 +111,22 @@ it("surfaces the last error when every approved model is rejected", async () => 
     .rejects.toThrow("AI provider returned HTTP 404");
   expect(fetchMock).toHaveBeenCalledTimes(models.length);
 });
+
+it("tries another free alias after a free allowance is exhausted", async () => {
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(Response.json({ error: { code: "free_limit_reached" } }, { status: 429 }))
+    .mockResolvedValueOnce(Response.json({ choices: [{ message: { content: "Second free model" } }] }));
+  vi.stubGlobal("fetch", fetchMock);
+  const models = ["gpt-6-luna:free", "gpt-6-luna", "deepseek-v4.1-flash:free"];
+  const reply = await createChatFailoverProvider(config, models).generateChat!(input);
+  expect(reply.text).toBe("Second free model");
+  expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body).model)).toEqual(["gpt-6-luna:free", "deepseek-v4.1-flash:free"]);
+});
+
+it("does not cross into a potentially chargeable alias after all free allowances are exhausted", async () => {
+  const fetchMock = vi.fn(async () => Response.json({ error: { code: "free_limit_reached" } }, { status: 429 }));
+  vi.stubGlobal("fetch", fetchMock);
+  const models = ["gpt-6-luna:free", "deepseek-v4.1-flash:free", "gpt-6-luna"];
+  await expect(createChatFailoverProvider(config, models).generateChat!(input)).rejects.toThrow("HTTP 429");
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});

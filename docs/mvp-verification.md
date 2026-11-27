@@ -101,3 +101,17 @@ the isolated app against simulated settled responses. Tests covered workspace
 scoping, older rows without IDs, incomplete counts, disagreements, and gateway
 errors. TypeScript, lint, all 215 tests, and the production build passed. Live
 app reconciliation, spend limits, and billing remain pending.
+
+## Phase 12 spending policy checkpoint
+
+In isolated Chromium, an uncapped key stopped a knowledge submission before a
+document or embedding request was created. A suitable cap allowed indexing and
+chat. An exhausted cap stopped both inference requests in a normal chat turn.
+Free-only chat skipped embeddings and changed to a second `:free` alias after
+the first one's allowance was exhausted. Automated tests covered a deliberate
+retry of an indexing attempt rejected during dispatch.
+
+The configured live key returned no cap, and its callable model catalog listed
+no `:free` aliases. These were read-only checks. Activation of either policy
+depends on the gateway configuration chosen by the workspace operator. TypeScript,
+lint, all 230 tests, and the production build passed. Live billing remains pending.

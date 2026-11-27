@@ -85,14 +85,13 @@ export default async function KnowledgePage({
         </div>
       )}
 
-      {provider.mode === "disabled" && (
+      {!provider.indexingAllowed && (
         <div className="notice notice-error mb-4" role="alert">
-          No embedding provider is configured. Uploads cannot be indexed until
-          an Experiential Labs key is added.
+          {provider.mode === "disabled" ? provider.detail : "Free-only mode pauses new knowledge indexing. Existing knowledge is still available for keyword search."}
         </div>
       )}
 
-      {canManage && (
+      {canManage && provider.indexingAllowed && (
         <div className="mb-3 grid gap-3 lg:grid-cols-2">
           <section className="panel">
             <div className="panel-head">

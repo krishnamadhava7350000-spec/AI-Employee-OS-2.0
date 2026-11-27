@@ -1,5 +1,6 @@
 import { AppError } from "@/lib/errors";
 import { createExperientialProvider, type ExperientialConfig } from "./experiential";
+import { isFreeChatAlias } from "./spending";
 import type { AiProvider } from "./types";
 
 const rankedModels = [
@@ -32,12 +33,13 @@ const modelRejectionCodes = new Set([
   "unsupported_capability",
 ]);
 
-function rejectionKind(error: unknown): "model" | "account" | undefined {
+function rejectionKind(error: unknown): "model" | "account" | "free_limit" | undefined {
   if (!(error instanceof AppError) || error.code !== "provider_unavailable") return;
   const cause = error.cause;
   if (!cause || typeof cause !== "object" || !("status" in cause)) return;
   const code = "gatewayCode" in cause ? cause.gatewayCode : undefined;
 
+  if (code === "free_limit_reached") return "free_limit";
   if (typeof code === "string" && modelRejectionCodes.has(code)) return "model";
   // No model-level signal: treat the key's own permissions and balance as final.
   if (cause.status === 401 || cause.status === 402 || cause.status === 403) return "account";
@@ -56,7 +58,9 @@ export function createChatFailoverProvider(
     ...primary,
     async generateChat(input) {
       let lastRejection: unknown;
+      let requireFreeAlias = config.maximumSpendUsd === 0;
       for (const candidate of candidates) {
+        if (requireFreeAlias && !isFreeChatAlias(candidate.model ?? "")) continue;
         try {
           return await candidate.generateChat!(input);
         } catch (error) {
@@ -64,6 +68,7 @@ export function createChatFailoverProvider(
           if (!kind) throw error;
           lastRejection = error;
           if (kind === "account") break;
+          if (kind === "free_limit") requireFreeAlias = true;
         }
       }
 
