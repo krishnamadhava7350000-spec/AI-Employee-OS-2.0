@@ -32,6 +32,7 @@ export default async function BillingReviewPage({ searchParams }: { searchParams
         actions={<div className="flex flex-wrap gap-2">
           <Link href="/analytics" className="btn btn-sm btn-ghost">Back to Analytics</Link>
           <Link href="/billing/pricing" className="btn btn-sm btn-ghost">Customer pricing draft</Link>
+          <Link href="/billing/invoices" className="btn btn-sm btn-ghost">Invoice preparation</Link>
         </div>} />
       <nav className="mb-4 flex flex-wrap gap-1" aria-label="Billing month">
         {months.map((month) => <Link key={month.period} href={`/billing?month=${month.period}`} prefetch={false}

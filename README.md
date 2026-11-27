@@ -25,7 +25,7 @@ human handoffs it produces.
 | 9 | WhatsApp channel | Opt-in follow-up templates and linked text replies tested with simulated Meta responses. Live delivery verification is pending. |
 | 10 | External business tools and integrations | Calendar availability and confirmed Google Calendar bookings tested with fixtures. Live calendar verification and scheduled reminders are pending. |
 | 11 | Leads and campaigns | India lead list, phone consent, campaign approval, and rehearsal. Live bulk dialing requires approved carrier setup and verification. |
-| 12 | Analytics and billing | Workspace analytics, token metering, optional gateway spend controls, and owner-only cost review and pricing drafts. Live reconciliation and invoices are pending. |
+| 12 | Analytics and billing | Workspace analytics, token metering, optional gateway spend controls, owner-only cost review, and INR invoice drafts. Live reconciliation, tax invoice issuance, and payments are pending. |
 | 13 | Premium experience | Not implemented |
 | 14 | Production hardening and launch | Not implemented |
 
@@ -311,7 +311,7 @@ remain unverified on a live deployment.
 - **Remaining live checks:** the public surfaces have not run against a deployed URL or a real
   third-party host page. [`/setup`](src/app/setup/page.tsx) is the intended path.
 - Browser voice is available in the private employee Playground. Live phone, WhatsApp and Google Calendar pilots still need provider verification. Scheduled reminders are pending.
-- Live campaign dialing, customer invoices, and payments are pending.
+- Live campaign dialing, tax invoice issuance, and payments are pending.
 - No file/object storage: uploads are converted to text and discarded.
 - Member invitations, role changes and organization deletion are not implemented.
 - Public widget is iframe-based; there is no hosted CDN bundle or versioned widget release.
@@ -477,8 +477,16 @@ each million chat input, chat output, or embedding tokens and for each minute
 of call time. Use a blank for an unset rate or `0.00` to propose free use.
 The example calculator uses manually entered quantities, prorates seconds by
 the minute, and rounds each line to the nearest paise. It displays a subtotal
-before tax. Draft rates remain inactive. Approved customer rates, tax invoices,
-and payments are pending.
+before tax. Proposed rates remain inactive.
+
+Apply `20261127160000_invoice_preparation.sql` after customer pricing drafts.
+In **Billing review → Invoice preparation**, an owner can approve a saved rate
+revision for drafts, then enter quantities cross-checked against a reconciliation
+reference for an elapsed service period in India Standard Time. The saved draft
+retains its quantities, rates, and exact before-tax amounts after later revisions.
+Owners can reopen or download a text copy for review. Tax invoice issuance and
+payments still require verified live usage, approved tax and commercial terms,
+and an authorized payment setup.
 
 #### India leads and campaign rehearsal
 

@@ -1,4 +1,4 @@
-# MVP verification through Phase 10
+# MVP verification through Phase 12
 
 Verified on the development branch on 26–27 November 2026. The browser checks used
 isolated PostgreSQL with pgvector, GoTrue, and PostgREST. The app used a local
@@ -146,3 +146,27 @@ TypeScript, lint, all 239 tests, and the production build passed. The migration
 was applied to the isolated database. Live cost review still needs the missing
 Supabase migrations and a valid service credential. Draft rates, invoicing, and
 payments remain inactive.
+
+## Phase 12 invoice preparation checkpoint
+
+In isolated Chromium, a workspace owner approved a proposed rate revision and
+prepared a draft from reviewed quantities. An unset rate blocked a draft
+with usage for that activity. Explicit zero rates were accepted. The fixture
+draft and text download both showed ₹19.81 before tax. Approving new rates
+rejected a stale form and kept the earlier draft at its original amounts.
+The preparation and detail screens fit a 390-pixel viewport. Admins, owners
+of other workspaces, and signed-out visitors could not download it. Database
+tests covered owner-only writes, exact paise calculation, stale approvals,
+elapsed service periods, and safe replay of a draft request.
+
+The cumulative browser rerun passed account signup, workspace isolation,
+employee activation, text and file indexing, grounded chat, confirmed handoffs,
+public chat and widget origin checks, and sign-out. Speech controls passed
+with browser fixtures. Simulated phone, WhatsApp, and Calendar workflows
+passed, as did campaign consent and rehearsal, analytics, and billing review.
+
+TypeScript, lint, all 241 tests, the production build, and the generated
+Supabase bundle check passed. The invoice migration ran in isolated PostgreSQL.
+The configured Supabase service credential still returned HTTP 401, and the
+configured project is awaiting live verification of its billing migrations.
+Live reconciliation, tax invoice issuance, and payments remain open.
