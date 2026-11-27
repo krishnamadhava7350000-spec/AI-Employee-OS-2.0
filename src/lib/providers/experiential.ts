@@ -18,6 +18,7 @@ export type ExperientialConfig = {
 };
 
 const DEFAULT_BASE_URL = "https://api.experientiallabs.ai/v1";
+const GATEWAY_ORIGIN = new URL(DEFAULT_BASE_URL).origin;
 const GATEWAY_CHAT_MODELS = new Set([
   "claude-haiku-5.5",
   "deepseek-v4.1-flash",
@@ -36,10 +37,12 @@ async function postJson(
   config: ExperientialConfig,
   path: string,
   body: Record<string, unknown>,
-): Promise<unknown> {
+) {
   let response: Response;
+  let requestUrl: URL;
   try {
-    response = await fetch(`${resolveBaseUrl(config)}${path}`, {
+    requestUrl = new URL(`${resolveBaseUrl(config)}${path}`);
+    response = await fetch(requestUrl.href, {
       method: "POST",
       headers: {
         authorization: `Bearer ${config.apiKey}`,
@@ -80,7 +83,10 @@ async function postJson(
   }
 
   try {
-    return (await response.json()) as unknown;
+    const sameGateway = requestUrl.origin === GATEWAY_ORIGIN && (!response.url || new URL(response.url).origin === GATEWAY_ORIGIN);
+    const header = sameGateway ? response.headers.get("x-request-id") : null;
+    const gatewayRequestId = header && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(header) ? header : undefined;
+    return { body: (await response.json()) as unknown, gatewayRequestId };
   } catch (error) {
     throw new AppError("provider_unavailable", "AI provider returned invalid JSON", {
       publicMessage: "The AI provider returned an unreadable response.",
@@ -303,8 +309,8 @@ export function createExperientialProvider(config: ExperientialConfig): AiProvid
       const chatConfig = GATEWAY_CHAT_MODELS.has(config.model)
         ? { ...config, baseUrl: DEFAULT_BASE_URL }
         : config;
-      const raw = await postJson(chatConfig, "/chat/completions", body);
-      return parseChatResponse(raw, "experiential-labs", config.model);
+      const reply = await postJson(chatConfig, "/chat/completions", body);
+      return { ...parseChatResponse(reply.body, "experiential-labs", config.model), gatewayRequestId: reply.gatewayRequestId };
     },
 
     async embed(input: EmbeddingInput): Promise<EmbeddingResult> {
@@ -319,18 +325,18 @@ export function createExperientialProvider(config: ExperientialConfig): AiProvid
       const vectors: number[][] = [];
       for (let offset = 0; offset < input.texts.length; offset += 64) {
         const batch = input.texts.slice(offset, offset + 64);
-        const raw = await postJson(config, "/embeddings", {
+        const reply = await postJson(config, "/embeddings", {
           model: config.embeddingModel,
           input: batch,
           encoding_format: "float",
         });
         const parsed = parseEmbeddingResponse(
-          raw,
+          reply.body,
           batch.length,
           "experiential-labs",
           config.embeddingModel,
         );
-        input.onBatchUsage?.({ providerId: parsed.providerId, model: parsed.model, usage: parsed.usage });
+        input.onBatchUsage?.({ providerId: parsed.providerId, model: parsed.model, usage: parsed.usage, gatewayRequestId: reply.gatewayRequestId });
         vectors.push(...parsed.vectors);
       }
 

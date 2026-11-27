@@ -88,3 +88,16 @@ Earlier workflows through Phase 11 also passed in the isolated browser with
 the same kinds of fixtures. The provider usage migration was applied to the
 isolated database. Live usage reconciliation, spend limits, and billing remain
 pending.
+
+## Phase 12 reconciliation checkpoint
+
+The configured Experiential key could read a live settled usage entry and its
+generation details. The gateway's two reads agreed on token counts. The live
+Supabase project lacked the metering table and rejected its service credential,
+so that check did not compare the gateway entry with a live app row.
+
+The read-only command matched all 10 chat and embedding rows generated through
+the isolated app against simulated settled responses. Tests covered workspace
+scoping, older rows without IDs, incomplete counts, disagreements, and gateway
+errors. TypeScript, lint, all 215 tests, and the production build passed. Live
+app reconciliation, spend limits, and billing remain pending.

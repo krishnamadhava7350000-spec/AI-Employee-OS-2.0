@@ -413,6 +413,21 @@ after the migration and does not backfill old responses. Rejected requests and
 timeouts have no verified usage in this report. The ledger is best-effort, so
 compare it with the provider's usage records before making billing decisions.
 
+Apply `20261127130000_provider_reconciliation.sql` to link new metering rows to
+the request IDs returned by Experiential Labs. Then run the read-only comparison
+with the app's existing Supabase and Experiential environment settings on Node 24:
+
+```bash
+node scripts/reconcile-provider-usage.ts WORKSPACE_UUID 10
+```
+
+The command compares the latest 1–25 recorded responses for the supplied
+workspace against settled gateway records. It reports matches, differences,
+missing counters, unavailable records, and rows without a request link. It reads
+only token and status metadata. Earlier rows stay unlinked, and this sample
+does not cover attempts that never produced an app metering row.
+[Experiential Labs settled generation lookup](https://docs.experientiallabs.ai/reference/openrouter-get-generation)
+
 #### India leads and campaign rehearsal
 
 Apply `20261127100000_leads_and_campaigns.sql` to an existing database after its

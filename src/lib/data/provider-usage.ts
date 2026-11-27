@@ -27,7 +27,8 @@ export async function recordProviderUsage(scope: UsageScope, requestId: string, 
 
   try {
     const service = scope.service ?? createSupabaseServiceClient();
-    const { error } = await service.from("provider_usage_events").upsert(samples.map((sample, part) => ({
+    const signal = AbortSignal.timeout(2000);
+    const rows = samples.map((sample, part) => ({
       organization_id: scope.organizationId,
       employee_id: scope.employeeId ?? null,
       request_id: requestId,
@@ -37,8 +38,19 @@ export async function recordProviderUsage(scope: UsageScope, requestId: string, 
       model: safeIdentifier(sample.model),
       input_tokens: reportedTokens(sample.usage?.inputTokens),
       output_tokens: kind === "chat" ? reportedTokens(sample.usage?.outputTokens) : null,
-    })), { onConflict: "organization_id,request_id,kind,part", ignoreDuplicates: true })
-      .abortSignal(AbortSignal.timeout(2000));
+    }));
+    const write = (values: typeof rows) => service.from("provider_usage_events")
+      .upsert(values, { onConflict: "organization_id,request_id,kind,part", ignoreDuplicates: true })
+      .abortSignal(signal);
+    const linked = rows.map((row, part) => {
+      const id = samples[part]?.gatewayRequestId;
+      return id ? { ...row, gateway_request_id: id } : row;
+    });
+    let { error } = await write(linked);
+    if (error?.code === "PGRST204" && error.message.includes("'gateway_request_id'")) {
+      // Preserve the original token metering until the new column is visible.
+      ({ error } = await write(rows));
+    }
     if (!error) return;
   } catch {
     // Usage recording must not discard a successful reply or document.

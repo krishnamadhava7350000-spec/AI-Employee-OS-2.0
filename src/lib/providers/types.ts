@@ -46,6 +46,7 @@ export type ChatCompletionInput = {
 export type ProviderUsageSample = {
   providerId: string;
   model: string;
+  gatewayRequestId?: string;
   usage?: { inputTokens?: number; outputTokens?: number };
 };
 
