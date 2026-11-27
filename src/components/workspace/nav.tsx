@@ -8,6 +8,7 @@ type NavItem = {
   href: string;
   label: string;
   icon: ComponentType;
+  managersOnly?: boolean;
 };
 
 function OverviewIcon() {
@@ -85,6 +86,8 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/conversations", label: "Conversations", icon: ConversationsIcon },
   { href: "/calls", label: "Calls", icon: ConversationsIcon },
   { href: "/follow-ups", label: "Follow-ups", icon: FollowUpsIcon },
+  { href: "/leads", label: "Leads", icon: TeamIcon, managersOnly: true },
+  { href: "/campaigns", label: "Campaigns", icon: EmployeesIcon, managersOnly: true },
   { href: "/team", label: "Team", icon: TeamIcon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];
@@ -93,12 +96,12 @@ function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function SidebarNav() {
+export function SidebarNav({ canManage }: { canManage: boolean }) {
   const pathname = usePathname();
 
   return (
     <nav aria-label="Workspace" className="space-y-0.5">
-      {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+      {NAV_ITEMS.filter((item) => canManage || !item.managersOnly).map(({ href, label, icon: Icon }) => {
         const active = isActive(pathname, href);
         return (
           <Link
@@ -117,12 +120,12 @@ export function SidebarNav() {
   );
 }
 
-export function MobileNav() {
+export function MobileNav({ canManage }: { canManage: boolean }) {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Workspace" className="flex items-center gap-0.5">
-      {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+    <nav aria-label="Workspace" className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
+      {NAV_ITEMS.filter((item) => canManage || !item.managersOnly).map(({ href, label, icon: Icon }) => {
         const active = isActive(pathname, href);
         return (
           <Link
@@ -132,8 +135,8 @@ export function MobileNav() {
             aria-current={active ? "page" : undefined}
             className={
               active
-                ? "grid h-8 w-8 place-items-center rounded-lg bg-raised-2 text-ink"
-                : "grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-raised-2 hover:text-ink"
+                ? "grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-raised-2 text-ink"
+                : "grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-raised-2 hover:text-ink"
             }
           >
             <Icon />

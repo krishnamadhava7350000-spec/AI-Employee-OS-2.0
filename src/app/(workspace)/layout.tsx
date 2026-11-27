@@ -3,7 +3,7 @@ import { switchOrganizationAction } from "@/app/(workspace)/actions";
 import { Logo } from "@/components/logo";
 import { MobileNav, SidebarNav } from "@/components/workspace/nav";
 import { requireOrganizationContext } from "@/lib/auth/session";
-import { roleLabel } from "@/lib/auth/roles";
+import { canManageOrganization, roleLabel } from "@/lib/auth/roles";
 
 export default async function WorkspaceLayout({
   children,
@@ -12,6 +12,7 @@ export default async function WorkspaceLayout({
 }) {
   const context = await requireOrganizationContext();
   const { user, role, memberships, activeOrganization } = context;
+  const canManage = canManageOrganization(role);
 
   return (
     <div className="workspace">
@@ -61,7 +62,7 @@ export default async function WorkspaceLayout({
 
         <div className="mt-6">
           <p className="eyebrow mb-2 px-2 text-[8.5px]">Workspace</p>
-          <SidebarNav />
+          <SidebarNav canManage={canManage} />
         </div>
 
         <div className="mt-auto border-t border-line pt-3">
@@ -77,18 +78,18 @@ export default async function WorkspaceLayout({
       </aside>
 
       <div className="workspace-main">
-        <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5 lg:hidden">
+        <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5 lg:hidden">
           <Logo />
-          <div className="flex items-center gap-2">
-            <MobileNav />
-            <form action={signOutAction}>
-              <button
-                type="submit"
-                className="rounded-lg px-2 py-1.5 text-[11px] text-muted hover:text-ink"
-              >
-                Exit
-              </button>
-            </form>
+          <form action={signOutAction}>
+            <button
+              type="submit"
+              className="rounded-lg px-2 py-1.5 text-[11px] text-muted hover:text-ink"
+            >
+              Exit
+            </button>
+          </form>
+          <div className="col-span-2 min-w-0">
+            <MobileNav canManage={canManage} />
           </div>
         </header>
 

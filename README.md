@@ -24,7 +24,7 @@ human handoffs it produces.
 | 8 | Phone channel | Private call rehearsal, inbound carrier events, and two-way audio with a self-hosted speech bridge implemented. Outbound rehearsal asks permission before continuing. Includes opt-in requested callbacks tested with a simulated carrier. Live carrier and Telugu call quality verification remain pending. |
 | 9 | WhatsApp channel | Opt-in follow-up templates and linked text replies tested with simulated Meta responses. Live delivery verification is pending. |
 | 10 | External business tools and integrations | Calendar availability and confirmed Google Calendar bookings tested with fixtures. Live calendar verification and scheduled reminders are pending. |
-| 11 | Leads and campaigns | Not implemented |
+| 11 | Leads and campaigns | India lead list, phone consent, campaign approval, and rehearsal. Live bulk dialing requires approved carrier setup and verification. |
 | 12 | Analytics and billing | Not implemented |
 | 13 | Premium experience | Not implemented |
 | 14 | Production hardening and launch | Not implemented |
@@ -392,6 +392,20 @@ apply the `20261123140000_follow_up_inbox.sql` migration once. Owners and admins
 assign a teammate and update status. Workspace members can look up the reference and
 open the conversation transcript. A knowledge improvement queue can build on these
 transcripts after the phone phase.
+
+#### India leads and campaign rehearsal
+
+Apply `20261127100000_leads_and_campaigns.sql` to an existing database after its
+earlier migrations. Owners and admins can open **Leads**, add Indian mobile
+contacts, and record call consent with a source or reference. An opt-out takes
+effect for all pending rehearsals in the workspace.
+
+Open **Campaigns** to choose an active employee, up to 50 eligible contacts,
+and the outbound opening script. Review the draft, approve it, then run the
+rehearsal. The rehearsal records eligibility at run time and skips a contact
+whose consent changed after approval or whose lead is closed. It places zero
+calls. Live bulk dialing awaits an approved carrier setup for the intended
+traffic, recipient preference checks, and a live pilot.
 
 #### India phone pilot
 

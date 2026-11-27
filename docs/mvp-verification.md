@@ -39,3 +39,20 @@ The Git history scan flagged one mocked API-key fixture and found no confirmed
 secret. The Next.js and PostCSS patches cleared the production dependency audit.
 The full dependency audit still reports a moderate development-only advisory in
 the ESLint dependency chain, with no automatic fix on the current release line.
+
+## Phase 11 regression check
+
+The cumulative application suite passed 202 tests. In the isolated browser,
+Phases 1–7 passed the earlier login, onboarding, grounded chat, handoff, public
+widget, workspace isolation, and voice control checks. Phone, WhatsApp, and
+calendar passed with the same kinds of simulated provider responses described
+above.
+
+The India campaign preview passed lead creation, normalized duplicate detection,
+lead search, consent recording, draft review, approval, and rehearsal. A contact
+who withdrew consent after approval was skipped. The run stayed in history after
+reload and could not be repeated. Zero calls were placed. The dashboard, lead
+list, campaign list, and campaign details fit a 390-pixel viewport. Database
+tests also checked manager access, workspace isolation, stale updates, cancellation,
+and invalid transitions. Live bulk dialing and the previously listed live
+checks remain pending.
