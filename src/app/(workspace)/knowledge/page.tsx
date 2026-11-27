@@ -108,7 +108,6 @@ export default async function KnowledgePage({
             </div>
             <form
               action={uploadKnowledgeAction}
-              encType="multipart/form-data"
               className="space-y-4 p-5"
             >
               <div>

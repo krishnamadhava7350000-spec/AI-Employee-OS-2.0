@@ -1,0 +1,41 @@
+# MVP verification through Phase 10
+
+Verified on the development branch on 26–27 November 2026. The browser checks used
+isolated PostgreSQL with pgvector, GoTrue, and PostgREST. The app used a local
+fixture for chat and embeddings. Audio engine tests ran on loopback. Carrier,
+Meta and Google Calendar responses were simulated. The configured Supabase
+project received only read-only probes.
+
+| Phase | Verified | Still open |
+| --- | --- | --- |
+| 1 · Foundation | Password signup and sign-in, workspace onboarding, sign-out, protected routing, and cross-workspace employee isolation in Chromium. The configured Google login route starts OAuth and includes the callback. | Live Google sign-in and sign-out with a user account. |
+| 2 · Employees | Draft creation, activation, and widget settings through the editor. | Live workspace smoke test after configuration recovery. |
+| 3 · Knowledge | Text note and text file ingestion, indexing, duplicate detection, retrieval and a visible source. | Live embeddings through Experiential Labs. |
+| 4 · Central Brain | Chat used the indexed source. A handoff was recorded only after confirmation and appeared in Follow-ups. | Live model behavior. |
+| 5 · Public chat and widget | Public chat in a fresh Chromium context. The widget loaded and answered inside an allowlisted cross-origin page. Chromium blocked a different origin. | Public deployment smoke test. |
+| 6 · Security gates | Credential-free readiness reporting, tenant isolation, origin enforcement, and automated tests for database policies, validation, rate limits and confirmation. | Deployment configuration review. |
+| 7 · Browser voice | Chromium with speech fixtures exercised editable dictation, reply playback controls and microphone-denial recovery. The phone bridge separately used real local speech engines. | Native continuous browser voice and interruption on a supported browser with live microphone access. |
+| 8 · Phone | A simulated incoming Exotel call received a greeting and a grounded reply, ended, and appeared in Calls with its transcript. Eight phone bridge tests covered local English and Telugu audio, hangup, and outbound refusal. Application tests covered duplicate dispatch and uncertain outcomes. | An approved Indian Exotel line, live inbound and outbound calls, and live Telugu conversation quality. |
+| 9 · WhatsApp | Staff approved a template send with a simulated Meta response. A signed customer reply delivered twice appeared once in the original conversation. | Approved Meta sender, template and live delivery. |
+| 10 · Calendar | In the Playground, an appointment was proposed, confirmed, and verified against a simulated Google response. An overlapping booking was rejected. Automated tests covered calendar binding and lost-response recovery. | Live Google Calendar verification and scheduled reminders. |
+
+## Configured environment
+
+- The Supabase browser key passed the database health probe. The server-only
+  service key returned HTTP 401. It must match the existing project before live
+  Brain, indexing, and public chat can be verified.
+- Experiential Labs auto-switch is enabled and the approved-model list is empty.
+  Chat and embeddings require a valid provider configuration. Populate the list
+  with models already approved for this workspace and its spending rules.
+- Exotel, Meta and Google Calendar credentials for the corresponding live pilots
+  are absent in this environment.
+
+The audit refreshed the fresh-install SQL, fixed service-key readiness reporting,
+and removed a redundant multipart attribute from the knowledge upload form. The
+generated bundle applied to the isolated PostgreSQL database in one transaction.
+TypeScript, lint, all 199 application tests, and the production build passed.
+
+The Git history scan flagged one mocked API-key fixture and found no confirmed
+secret. The Next.js and PostCSS patches cleared the production dependency audit.
+The full dependency audit still reports a moderate development-only advisory in
+the ESLint dependency chain, with no automatic fix on the current release line.

@@ -1,13 +1,10 @@
--- AI Employee OS — complete schema, one paste.
--- Generated from supabase/migrations/*.sql in filename order. Do not edit here;
--- edit the timestamped migration and regenerate instead.
---
--- How to use: Supabase Dashboard -> SQL Editor -> New query -> paste all of this
--- -> Run. The whole file is one transaction: if any statement fails, nothing is
--- applied, so fix the cause and run the entire file again from scratch.
--- pgvector is installed by the knowledge section below; no dashboard toggle needed.
+-- AI Employee OS — complete schema for an empty database.
+-- Generated from supabase/migrations/*.sql in filename order.
+-- Regenerate with node scripts/generate-supabase-bundle.mjs.
+-- Existing databases should apply only their pending migrations.
 
 begin;
+
 
 -- ============================================================
 -- 20261023120000_foundation.sql
@@ -248,7 +245,6 @@ $$;
 revoke all on function public.health_check() from public;
 grant execute on function public.health_check() to anon, authenticated;
 
-
 -- ============================================================
 -- 20261023140000_employees.sql
 -- ============================================================
@@ -429,7 +425,6 @@ grant delete on table public.ai_employees to authenticated;
 -- The service role performs Brain reads/writes for public chats. RLS bypass
 -- does not grant table privileges, so they are explicit and minimal.
 grant select, insert, update, delete on table public.ai_employees to service_role;
-
 
 -- ============================================================
 -- 20261023150000_knowledge.sql
@@ -953,7 +948,6 @@ revoke all on function public.match_employee_knowledge_service(
 grant execute on function public.match_employee_knowledge_service(
   uuid, vector, text, text, integer
 ) to service_role;
-
 
 -- ============================================================
 -- 20261023160000_brain.sql
@@ -1490,7 +1484,6 @@ grant execute on function public.complete_brain_action(uuid, uuid, integer, json
 grant execute on function public.fail_brain_action(uuid, uuid, integer, text) to service_role;
 grant execute on function public.mark_brain_action_uncertain(uuid, uuid, integer, text) to service_role;
 
-
 -- ============================================================
 -- 20261023170000_public_chat.sql
 -- ============================================================
@@ -1585,7 +1578,6 @@ revoke all on function public.prune_rate_limit_windows() from public;
 grant execute on function public.consume_rate_limit(text, integer, integer) to service_role;
 grant execute on function public.prune_rate_limit_windows() to service_role;
 
-
 -- ============================================================
 -- 20261123140000_follow_up_inbox.sql
 -- ============================================================
@@ -1612,7 +1604,10 @@ with check (public.is_org_admin(organization_id));
 
 grant update (assigned_to, status) on public.handoffs to authenticated;
 
+-- ============================================================
 -- 20261125090000_phone_calls.sql
+-- ============================================================
+
 -- Persist carrier call summaries independently of private browser rehearsals.
 create table public.phone_calls (
   id uuid primary key default gen_random_uuid(),
@@ -1652,5 +1647,488 @@ create function public.record_phone_call_event(
 $$;
 revoke all on function public.record_phone_call_event(uuid,uuid,text,text,text,text,timestamptz,integer) from public, anon, authenticated;
 grant execute on function public.record_phone_call_event(uuid,uuid,text,text,text,text,timestamptz,integer) to service_role;
+
+-- ============================================================
+-- 20261125100000_phone_leg_outcomes.sql
+-- ============================================================
+
+-- A carrier can report that a leg ended without reporting its disposition.
+alter table public.phone_calls drop constraint phone_calls_status_check;
+alter table public.phone_calls add constraint phone_calls_status_check
+  check (status in ('ringing','answered','completed','busy','failed','no_answer','ended'));
+
+create or replace function public.record_phone_call_event(
+  p_organization_id uuid, p_employee_id uuid, p_carrier text, p_carrier_call_id text,
+  p_direction text, p_status text, p_occurred_at timestamptz, p_duration_seconds integer
+) returns void language sql security definer set search_path = '' as $$
+  insert into public.phone_calls as saved
+    (organization_id, employee_id, carrier, carrier_call_id, direction, status, occurred_at, duration_seconds)
+  values (p_organization_id, p_employee_id, p_carrier, p_carrier_call_id, p_direction, p_status, p_occurred_at, p_duration_seconds)
+  on conflict (organization_id, carrier, carrier_call_id) do update
+    set status = excluded.status, occurred_at = excluded.occurred_at,
+        duration_seconds = coalesce(excluded.duration_seconds, saved.duration_seconds)
+    where saved.employee_id = excluded.employee_id and saved.direction = excluded.direction
+      and excluded.occurred_at >= saved.occurred_at
+      and (saved.status = excluded.status or saved.status = 'ringing'
+        or (saved.status = 'ended' and excluded.status in ('completed','failed','busy','no_answer'))
+        or (saved.status = 'answered' and excluded.status in ('completed','failed','ended')));
+$$;
+
+-- ============================================================
+-- 20261125110000_phone_conversations.sql
+-- ============================================================
+
+alter type public.conversation_channel add value 'phone';
+alter table public.conversations drop constraint conversations_channel_session;
+alter table public.conversations add constraint conversations_channel_session check (
+  (channel = 'web' and session_id is not null)
+  or (channel::text in ('internal','phone') and session_id is null)
+);
+
+alter table public.phone_calls
+  add column conversation_id uuid unique,
+  add constraint phone_calls_conversation_fk foreign key (conversation_id, employee_id, organization_id)
+    references public.conversations (id, employee_id, organization_id);
+
+-- Only the speech bridge needs the replay cursor. Customer audio is never stored.
+create table public.phone_turn_cursors (
+  call_id uuid primary key references public.phone_calls(id) on delete cascade,
+  turn integer not null,
+  text_digest text not null,
+  reply text
+);
+alter table public.phone_turn_cursors enable row level security;
+revoke all on public.phone_turn_cursors from public, authenticated, anon;
+
+create function public.begin_inbound_phone_turn(
+  p_organization uuid, p_employee uuid, p_leg text, p_turn integer, p_digest text, p_greeting text
+) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  leg public.phone_calls;
+  cursor_row public.phone_turn_cursors;
+begin
+  select * into leg from public.phone_calls
+  where organization_id=p_organization and employee_id=p_employee and carrier='exotel-leg'
+    and carrier_call_id=p_leg and direction='inbound'
+  for update;
+  if not found or leg.status <> 'answered' or not exists (
+    select 1 from public.ai_employees where id=p_employee and organization_id=p_organization and status='active'
+  ) then return jsonb_build_object('kind','unavailable'); end if;
+
+  if leg.conversation_id is null then
+    if p_turn <> 0 then return jsonb_build_object('kind','conflict'); end if;
+    insert into public.conversations (organization_id, employee_id, channel)
+      values (p_organization,p_employee,'phone') returning id into leg.conversation_id;
+    insert into public.messages (organization_id,conversation_id,role,content)
+      values (p_organization,leg.conversation_id,'assistant',p_greeting);
+    update public.phone_calls set conversation_id=leg.conversation_id where id=leg.id;
+    insert into public.phone_turn_cursors values (leg.id,0,p_digest,p_greeting);
+    return jsonb_build_object('kind','reply','text',p_greeting);
+  end if;
+
+  select * into strict cursor_row from public.phone_turn_cursors where call_id=leg.id;
+  if cursor_row.turn=p_turn and cursor_row.text_digest=p_digest and cursor_row.reply is not null then
+    return jsonb_build_object('kind','reply','text',cursor_row.reply);
+  end if;
+  if cursor_row.reply is null or p_turn <> cursor_row.turn+1 then
+    return jsonb_build_object('kind','conflict');
+  end if;
+  update public.phone_turn_cursors set turn=p_turn,text_digest=p_digest,reply=null where call_id=leg.id;
+  return jsonb_build_object('kind','generate','conversationId',leg.conversation_id);
+end;
+$$;
+
+create function public.finish_inbound_phone_turn(p_conversation uuid,p_turn integer,p_reply text)
+returns boolean language sql security definer set search_path = '' as $$
+  with finished as (
+    update public.phone_turn_cursors c set reply=p_reply from public.phone_calls p
+      where p.conversation_id=p_conversation and c.call_id=p.id and c.turn=p_turn and c.reply is null
+      returning p.status
+  ) select exists(select 1 from finished where status='answered');
+$$;
+
+revoke all on function public.begin_inbound_phone_turn(uuid,uuid,text,integer,text,text),
+  public.finish_inbound_phone_turn(uuid,integer,text) from public, anon, authenticated;
+grant execute on function public.begin_inbound_phone_turn(uuid,uuid,text,integer,text,text),
+  public.finish_inbound_phone_turn(uuid,integer,text) to service_role;
+
+create function public.close_phone_conversation() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.conversations set status='closed'
+    where id=new.conversation_id and organization_id=new.organization_id and channel::text='phone';
+  return new;
+end;
+$$;
+revoke all on function public.close_phone_conversation() from public, authenticated, anon;
+create trigger close_phone_conversation after update of status on public.phone_calls
+  for each row when (new.conversation_id is not null and old.status='answered' and new.status <> 'answered')
+  execute function public.close_phone_conversation();
+
+-- ============================================================
+-- 20261125120000_inbound_audio_start.sql
+-- ============================================================
+
+alter table public.phone_calls add column audio_start_state text
+  check (audio_start_state in ('starting','requested','rejected','unconfirmed'));
+
+-- The carrier may repeat an answered notification. Reserve the only send before
+-- contacting it, even if the response is subsequently lost.
+create function public.transition_inbound_audio(p_org uuid, p_employee uuid, p_leg text, p_state text)
+returns boolean language plpgsql security definer set search_path='' as $$
+begin
+  if p_state not in ('starting','requested','rejected','unconfirmed') or p_state is null then
+    raise exception 'Invalid audio dispatch state';
+  end if;
+  update public.phone_calls c set audio_start_state=p_state
+    where organization_id=p_org and employee_id=p_employee and carrier='exotel-leg'
+      and carrier_call_id=p_leg and direction='inbound'
+      and ((p_state='starting' and audio_start_state is null and status='answered'
+          and occurred_at between now()-interval '2 minutes' and now()+interval '30 seconds'
+          and exists (select 1 from public.ai_employees e where e.id=p_employee
+                        and e.organization_id=p_org and e.status='active'))
+        or (p_state <> 'starting' and audio_start_state='starting'));
+  return found;
+end;
+$$;
+revoke all on function public.transition_inbound_audio(uuid,uuid,text,text) from public,anon,authenticated;
+grant execute on function public.transition_inbound_audio(uuid,uuid,text,text) to service_role;
+
+-- ============================================================
+-- 20261126100000_outbound_callbacks.sql
+-- ============================================================
+
+create table public.phone_outbound_attempts (
+  id uuid primary key,
+  organization_id uuid not null,
+  employee_id uuid not null,
+  approved_by uuid not null,
+  recipient_digest text not null check (length(recipient_digest)=64),
+  state text not null default 'sending' check (state in ('sending','accepted','rejected','uncertain')),
+  leg_id text,
+  created_at timestamptz not null default now(),
+  constraint phone_attempt_employee_fk foreign key (employee_id, organization_id)
+    references public.ai_employees(id, organization_id),
+  unique (organization_id,leg_id)
+);
+alter table public.phone_outbound_attempts enable row level security;
+revoke all on public.phone_outbound_attempts from public, anon, authenticated, service_role;
+grant select (id,organization_id,state,created_at) on public.phone_outbound_attempts to authenticated;
+create policy phone_outbound_attempt_read on public.phone_outbound_attempts
+  for select to authenticated using (public.is_org_member(organization_id));
+
+create function public.reserve_outbound_phone(p_id uuid,p_org uuid,p_employee uuid,p_actor uuid,p_digest text)
+returns boolean language plpgsql security definer set search_path='' as $$
+begin
+  insert into public.phone_outbound_attempts (id,organization_id,employee_id,approved_by,recipient_digest)
+    select p_id,p_org,p_employee,p_actor,p_digest
+    where exists (select 1 from public.ai_employees where id=p_employee and organization_id=p_org and status='active')
+      and exists (select 1 from public.memberships where organization_id=p_org and user_id=p_actor and role in ('owner','admin'))
+    on conflict (id) do nothing;
+  return found;
+end;
+$$;
+
+-- Carrier events may arrive before the dial response. Both can establish the
+-- same binding, and a later transport failure cannot demote an accepted leg.
+create function public.record_outbound_phone(
+  p_id uuid,p_org uuid,p_employee uuid,p_digest text,p_state text,
+  p_leg text default null,p_status text default null,p_at timestamptz default null
+) returns boolean language plpgsql security definer set search_path='' as $$
+begin
+  if p_state='accepted' and p_leg is not null and p_at is not null and p_status is not null then
+    update public.phone_outbound_attempts set state='accepted',leg_id=p_leg
+      where id=p_id and organization_id=p_org and employee_id=p_employee and recipient_digest=p_digest
+        and state in ('sending','uncertain','accepted') and (leg_id is null or leg_id=p_leg);
+    if not found then return false; end if;
+    perform public.record_phone_call_event(p_org,p_employee,'exotel-leg',p_leg,'outbound',p_status,p_at,null);
+    if not exists (
+      select 1 from public.phone_calls where organization_id=p_org and employee_id=p_employee
+        and carrier='exotel-leg' and carrier_call_id=p_leg and direction='outbound'
+    ) then raise exception 'Call leg binding mismatch'; end if;
+    return true;
+  end if;
+  if p_state not in ('rejected','uncertain') then return false; end if;
+  update public.phone_outbound_attempts set state=p_state
+    where id=p_id and organization_id=p_org and employee_id=p_employee and recipient_digest=p_digest and state='sending';
+  return found;
+end;
+$$;
+
+alter table public.phone_turn_cursors add column end_call boolean not null default false;
+alter table public.phone_calls add column hangup_requested boolean not null default false;
+
+create function public.begin_phone_turn(
+  p_organization uuid, p_employee uuid, p_leg text, p_turn integer, p_digest text, p_greeting text, p_direction text
+) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  leg public.phone_calls;
+  cursor_row public.phone_turn_cursors;
+begin
+  select * into leg from public.phone_calls
+  where organization_id=p_organization and employee_id=p_employee and carrier='exotel-leg'
+    and carrier_call_id=p_leg and direction=p_direction and p_direction in ('inbound','outbound')
+  for update;
+  if not found or leg.status <> 'answered' or not exists (
+    select 1 from public.ai_employees where id=p_employee and organization_id=p_organization and status='active'
+  ) then return jsonb_build_object('kind','unavailable'); end if;
+
+  if leg.conversation_id is null then
+    if p_turn <> 0 then return jsonb_build_object('kind','conflict'); end if;
+    insert into public.conversations (organization_id, employee_id, channel)
+      values (p_organization,p_employee,'phone') returning id into leg.conversation_id;
+    insert into public.messages (organization_id,conversation_id,role,content)
+      values (p_organization,leg.conversation_id,'assistant',p_greeting);
+    update public.phone_calls set conversation_id=leg.conversation_id where id=leg.id;
+    insert into public.phone_turn_cursors (call_id, turn, text_digest, reply) values (leg.id,0,p_digest,p_greeting);
+    return jsonb_build_object('kind','reply','text',p_greeting);
+  end if;
+
+  select * into strict cursor_row from public.phone_turn_cursors where call_id=leg.id;
+  if cursor_row.turn=p_turn and cursor_row.text_digest=p_digest and cursor_row.reply is not null then
+    return jsonb_build_object('kind','reply','text',cursor_row.reply,'endCall',cursor_row.end_call);
+  end if;
+  if cursor_row.end_call or cursor_row.reply is null or p_turn <> cursor_row.turn+1 then
+    return jsonb_build_object('kind','conflict');
+  end if;
+  update public.phone_turn_cursors set turn=p_turn,text_digest=p_digest,reply=null where call_id=leg.id;
+  return jsonb_build_object('kind','generate','conversationId',leg.conversation_id);
+end;
+$$;
+
+create function public.finish_phone_turn(p_conversation uuid,p_turn integer,p_reply text,p_end boolean)
+returns boolean language sql security definer set search_path='' as $$
+  with finished as (
+    update public.phone_turn_cursors c set reply=p_reply,end_call=p_end from public.phone_calls p
+      where p.conversation_id=p_conversation and c.call_id=p.id and c.turn=p_turn and c.reply is null
+        and (not p_end or p.direction='outbound')
+      returning p.status
+  ) select exists(select 1 from finished where status='answered');
+$$;
+
+create function public.claim_phone_hangup(p_org uuid,p_employee uuid,p_leg text)
+returns boolean language plpgsql security definer set search_path='' as $$
+begin
+  update public.phone_calls p set hangup_requested=true
+    where p.organization_id=p_org and p.employee_id=p_employee and p.carrier='exotel-leg'
+      and p.carrier_call_id=p_leg and p.direction='outbound' and p.status='answered'
+      and not p.hangup_requested and exists (select 1 from public.phone_turn_cursors c
+                                            where c.call_id=p.id and c.end_call);
+  return found;
+end;
+$$;
+
+revoke all on function public.reserve_outbound_phone(uuid,uuid,uuid,uuid,text),
+  public.record_outbound_phone(uuid,uuid,uuid,text,text,text,text,timestamptz),
+  public.begin_phone_turn(uuid,uuid,text,integer,text,text,text),
+  public.finish_phone_turn(uuid,integer,text,boolean),public.claim_phone_hangup(uuid,uuid,text)
+  from public,anon,authenticated;
+grant execute on function public.reserve_outbound_phone(uuid,uuid,uuid,uuid,text),
+  public.record_outbound_phone(uuid,uuid,uuid,text,text,text,text,timestamptz),
+  public.begin_phone_turn(uuid,uuid,text,integer,text,text,text),
+  public.finish_phone_turn(uuid,integer,text,boolean),public.claim_phone_hangup(uuid,uuid,text)
+  to service_role;
+
+create function public.transition_phone_audio(p_org uuid, p_employee uuid, p_leg text, p_state text, p_direction text)
+returns boolean language plpgsql security definer set search_path='' as $$
+begin
+  if p_state not in ('starting','requested','rejected','unconfirmed') or p_state is null then
+    raise exception 'Invalid audio dispatch state';
+  end if;
+  update public.phone_calls c set audio_start_state=p_state
+    where organization_id=p_org and employee_id=p_employee and carrier='exotel-leg'
+      and carrier_call_id=p_leg and direction=p_direction and p_direction in ('inbound','outbound')
+      and ((p_state='starting' and audio_start_state is null and status='answered'
+          and occurred_at between now()-interval '2 minutes' and now()+interval '30 seconds'
+          and exists (select 1 from public.ai_employees e where e.id=p_employee
+                        and e.organization_id=p_org and e.status='active'))
+        or (p_state <> 'starting' and audio_start_state='starting'));
+  return found;
+end;
+$$;
+revoke all on function public.transition_phone_audio(uuid,uuid,text,text,text) from public,anon,authenticated;
+grant execute on function public.transition_phone_audio(uuid,uuid,text,text,text) to service_role;
+
+-- ============================================================
+-- 20261126110000_whatsapp_followups.sql
+-- ============================================================
+
+create table public.whatsapp_followups (
+  handoff_id uuid primary key references public.handoffs(id),
+  organization_id uuid not null references public.organizations(id),
+  phone_number_id text not null,
+  recipient_digest text not null check (length(recipient_digest)=64),
+  approved_by uuid not null,
+  state text not null default 'sending' check (state in ('sending','accepted','rejected','uncertain')),
+  provider_message_id text,
+  created_at timestamptz not null default now(),
+  unique (phone_number_id, provider_message_id)
+);
+
+create index whatsapp_followups_recipient_idx
+  on public.whatsapp_followups(organization_id,phone_number_id,recipient_digest);
+alter table public.whatsapp_followups enable row level security;
+revoke all on public.whatsapp_followups from public,anon,authenticated,service_role;
+grant select (organization_id,handoff_id,state) on public.whatsapp_followups to authenticated;
+create policy whatsapp_followups_workspace_read on public.whatsapp_followups for select to authenticated
+  using (public.is_org_admin(organization_id));
+
+create table public.whatsapp_received (
+  phone_number_id text not null,
+  provider_message_id text not null,
+  handoff_id uuid not null references public.whatsapp_followups(handoff_id),
+  primary key (phone_number_id,provider_message_id)
+);
+alter table public.whatsapp_received enable row level security;
+revoke all on public.whatsapp_received from public,anon,authenticated,service_role;
+
+create function public.reserve_whatsapp_followup(
+  p_id uuid,p_org uuid,p_actor uuid,p_phone text,p_digest text
+) returns boolean language plpgsql security definer set search_path='' as $$
+begin
+  insert into public.whatsapp_followups (handoff_id,organization_id,approved_by,phone_number_id,recipient_digest)
+    select h.id,h.organization_id,p_actor,p_phone,p_digest
+    from public.handoffs h join public.conversations c
+      on c.id=h.conversation_id and c.organization_id=h.organization_id
+    where h.id=p_id and h.organization_id=p_org and h.status <> 'closed' and c.channel <> 'internal'
+      and exists (select 1 from public.memberships m
+                  where m.organization_id=p_org and m.user_id=p_actor and m.role in ('owner','admin'))
+    on conflict (handoff_id) do nothing;
+  return found;
+end;
+$$;
+
+create function public.finish_whatsapp_followup(
+  p_id uuid,p_org uuid,p_state text,p_message text default null
+) returns boolean language plpgsql security definer set search_path='' as $$
+declare
+  thread uuid;
+begin
+  if p_state is null or p_state not in ('accepted','rejected','uncertain')
+     or (p_state='accepted' and p_message is null) then return false; end if;
+  update public.whatsapp_followups set state=p_state,provider_message_id=p_message
+    where handoff_id=p_id and organization_id=p_org and state='sending';
+  if not found then return false; end if;
+  if p_state='accepted' then
+    select conversation_id into strict thread from public.handoffs where id=p_id and organization_id=p_org;
+    insert into public.messages (organization_id,conversation_id,role,content,metadata)
+      values (p_org,thread,'system','WhatsApp follow-up accepted by Meta.',jsonb_build_object('channel','whatsapp'));
+    update public.conversations set last_message_at=now() where id=thread and organization_id=p_org;
+  end if;
+  return true;
+end;
+$$;
+
+create function public.record_whatsapp_reply(
+  p_org uuid,p_phone text,p_digest text,p_message text,p_context text,p_text text
+) returns text language plpgsql security definer set search_path='' as $$
+declare
+  matched uuid[];
+  handoff uuid;
+  thread uuid;
+begin
+  if exists (select 1 from public.whatsapp_received
+      where phone_number_id=p_phone and provider_message_id=p_message)
+  then return 'ignored'; end if;
+
+  select array(
+    select w.handoff_id from public.whatsapp_followups w
+    where w.organization_id=p_org and w.phone_number_id=p_phone and w.recipient_digest=p_digest
+      and w.state='accepted'
+      and (p_context is null or w.provider_message_id=p_context)
+    limit 2
+  ) into matched;
+  if exists (
+    select 1 from public.whatsapp_followups where organization_id=p_org and phone_number_id=p_phone
+      and recipient_digest=p_digest and state='sending' and created_at > now()-interval '2 minutes'
+  ) and (p_context is null or cardinality(matched)=0) then return 'retry'; end if;
+  if cardinality(matched) <> 1 then return 'ignored'; end if;
+
+  handoff := matched[1];
+  select conversation_id into thread from public.handoffs
+    where id=handoff and organization_id=p_org and status <> 'closed' for update;
+  if not found then return 'ignored'; end if;
+  insert into public.whatsapp_received values (p_phone,p_message,handoff) on conflict do nothing;
+  if not found then return 'ignored'; end if;
+  insert into public.messages (organization_id,conversation_id,role,content,metadata)
+    values (p_org,thread,'user',p_text,jsonb_build_object('channel','whatsapp'));
+  update public.conversations set last_message_at=now() where id=thread and organization_id=p_org;
+  return 'recorded';
+end;
+$$;
+
+revoke all on function public.reserve_whatsapp_followup(uuid,uuid,uuid,text,text),
+  public.finish_whatsapp_followup(uuid,uuid,text,text),public.record_whatsapp_reply(uuid,text,text,text,text,text)
+  from public,anon,authenticated;
+grant execute on function public.reserve_whatsapp_followup(uuid,uuid,uuid,text,text),
+  public.finish_whatsapp_followup(uuid,uuid,text,text),public.record_whatsapp_reply(uuid,text,text,text,text,text)
+  to service_role;
+
+-- ============================================================
+-- 20261126120000_calendar_bookings.sql
+-- ============================================================
+
+create table public.calendar_bookings (
+  action_key uuid primary key references public.brain_actions(idempotency_key),
+  organization_id uuid not null references public.organizations(id),
+  calendar_key text not null check (length(calendar_key)=64),
+  starts_at timestamptz not null,
+  ends_at timestamptz not null,
+  state text not null default 'held' check (state in ('held','booked','rejected','uncertain')),
+  created_at timestamptz not null default now(),
+  check (ends_at > starts_at)
+);
+create index calendar_booking_slots on public.calendar_bookings (calendar_key, starts_at)
+  where state in ('held','booked','uncertain');
+alter table public.calendar_bookings enable row level security;
+revoke all on public.calendar_bookings from public,anon,authenticated,service_role;
+
+create function public.calendar_slot_clear(p_calendar text,p_start timestamptz,p_end timestamptz)
+returns boolean language sql stable security definer set search_path='' as $$
+  select not exists (
+    select 1 from public.calendar_bookings
+    where calendar_key=p_calendar and state in ('held','booked','uncertain')
+      and starts_at < p_end and ends_at > p_start
+  );
+$$;
+
+create function public.reserve_calendar_booking(
+  p_key uuid,p_org uuid,p_employee uuid,p_conversation uuid,p_calendar text,p_start timestamptz,p_end timestamptz
+) returns boolean language plpgsql security definer set search_path='' as $$
+begin
+  if p_start <= now() or p_end-p_start not between interval '15 minutes' and interval '8 hours' then return false; end if;
+  if not exists (
+    select 1 from public.brain_actions
+    where idempotency_key=p_key and organization_id=p_org and employee_id=p_employee
+      and conversation_id=p_conversation and tool_name='book_calendar_slot'
+      and status='executing' and confirmed_at is not null and lease_expires_at > now()
+      and (arguments->>'start')::timestamptz=p_start and (arguments->>'end')::timestamptz=p_end
+  ) then return false; end if;
+
+  -- Serialize overlapping requests for the configured calendar before any provider write.
+  perform pg_advisory_xact_lock(hashtextextended(p_calendar,0));
+  if not public.calendar_slot_clear(p_calendar,p_start,p_end) then return false; end if;
+  insert into public.calendar_bookings (action_key,organization_id,calendar_key,starts_at,ends_at)
+    values (p_key,p_org,p_calendar,p_start,p_end) on conflict do nothing;
+  return found;
+end;
+$$;
+
+create function public.finish_calendar_booking(p_key uuid,p_org uuid,p_state text)
+returns boolean language plpgsql security definer set search_path='' as $$
+begin
+  if p_state is null or p_state not in ('booked','rejected','uncertain') then return false; end if;
+  update public.calendar_bookings set state=p_state
+    where action_key=p_key and organization_id=p_org and state='held';
+  return found;
+end;
+$$;
+
+revoke all on function public.calendar_slot_clear(text,timestamptz,timestamptz),
+  public.reserve_calendar_booking(uuid,uuid,uuid,uuid,text,timestamptz,timestamptz),
+  public.finish_calendar_booking(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.calendar_slot_clear(text,timestamptz,timestamptz),
+  public.reserve_calendar_booking(uuid,uuid,uuid,uuid,text,timestamptz,timestamptz),
+  public.finish_calendar_booking(uuid,uuid,text) to service_role;
 
 commit;

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import {
@@ -71,6 +72,10 @@ async function createDocument(
 
   return id;
 }
+
+it("ships the same ordered migrations in the fresh-install SQL bundle", () => {
+  execFileSync(process.execPath, ["scripts/generate-supabase-bundle.mjs", "--check"]);
+});
 
 describe("Phase 2-6 schema and security", () => {
   beforeAll(async () => {

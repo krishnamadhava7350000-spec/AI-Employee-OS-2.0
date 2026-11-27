@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   mode: "experiential" as ProviderMode,
   configured: true,
   databaseOk: true,
+  serviceStatus: 200,
 }));
 
 vi.mock("@/lib/env", async (importOriginal) => {
@@ -35,10 +36,20 @@ vi.mock("@/lib/providers", async (importOriginal) => {
 
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
-    rpc: async () =>
-      state.databaseOk
+    rpc: () => ({
+      abortSignal: async () => state.databaseOk
         ? { data: true, error: null }
         : { data: null, error: { message: "database down" } },
+    }),
+  }),
+}));
+
+vi.mock("@/lib/supabase/service", () => ({
+  isServiceRoleConfigured: () => state.serviceStatus !== 0,
+  createSupabaseServiceClient: () => ({
+    from: () => ({ select: () => ({ limit: () => ({
+      abortSignal: async () => ({ error: state.serviceStatus >= 400 ? {} : null, status: state.serviceStatus }),
+    }) }) }),
   }),
 }));
 
@@ -53,6 +64,7 @@ beforeEach(() => {
   state.mode = "experiential";
   state.configured = true;
   state.databaseOk = true;
+  state.serviceStatus = 200;
 });
 
 describe("GET /api/health", () => {
@@ -66,10 +78,20 @@ describe("GET /api/health", () => {
       checks: {
         environment: "ok",
         database: "reachable",
+        serviceRole: "reachable",
         providers: "available",
       },
     });
   });
+
+  it.each([[401, "rejected"], [403, "rejected"], [404, "unreachable"], [0, "not_configured"]])(
+    "degrades readiness when the service credential status is %s", async (serviceStatus, expected) => {
+      state.serviceStatus = serviceStatus;
+      const { status, body } = await health();
+      expect(status).toBe(503);
+      expect(body.checks).toMatchObject({ database: "reachable", serviceRole: expected });
+    },
+  );
 
   it("degrades readiness when no provider can answer chat", async () => {
     state.mode = "disabled";

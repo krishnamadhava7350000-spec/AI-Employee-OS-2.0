@@ -33,6 +33,8 @@ No paid provider is configured by default, and no fallback is activated automati
 
 Deployment and live-verification steps for these gates are tracked in the
 [Phase 6 checklist](docs/phase-6-checklist.md).
+See the [Phase 1–10 MVP verification report](docs/mvp-verification.md) for
+the latest cumulative checks and live configuration blockers.
 
 ## Stack
 
@@ -71,6 +73,9 @@ Prerequisites: Node.js 20+ (verified on 24) and npm.
 
    The knowledge migration requires the `vector` extension, which Supabase provides.
 
+   For an empty project, [supabase/apply-all.sql](supabase/apply-all.sql) contains
+   the same migrations in one transaction. Regenerate the bundle with
+   `node scripts/generate-supabase-bundle.mjs` after adding a migration.
    Apply only pending migrations to an existing database.
 
 3. **Allow auth callbacks** in Supabase → Authentication → URL Configuration:
@@ -273,8 +278,10 @@ Coverage highlights:
   invariants, provider capability gates and provider failure handling.
 
 Route behavior was exercised with and without placeholder Supabase configuration: unconfigured
-protected routes redirect to `/setup`; configured but signed-out routes redirect to `/login`;
-`/api/health` returns `503` when the database is unreachable.
+protected routes redirect to `/setup`. Configured but signed-out routes redirect to `/login`.
+`/api/health` checks the browser key and server credential separately. It returns
+`503` when either required database check fails or chat is unconfigured. Its
+provider field reports configuration readiness.
 
 **Live runs:** against the configured Supabase project this workspace has exercised a password
 sign-in, a completed Google sign-in (same email, landing in the existing workspace rather than
@@ -302,7 +309,7 @@ remain unverified on a live deployment.
 
 - **Remaining live checks:** the public surfaces have not run against a deployed URL or a real
   third-party host page. [`/setup`](src/app/setup/page.tsx) is the intended path.
-- Browser voice is turn-based and available in the private employee playground. Phone and WhatsApp channels are pending. External tool integrations are limited to internal handoff.
+- Browser voice is available in the private employee Playground. Live phone, WhatsApp and Google Calendar pilots still need provider verification. Scheduled reminders are pending.
 - No leads, campaigns, analytics dashboards or billing.
 - No file/object storage: uploads are converted to text and discarded.
 - Member invitations, role changes and organization deletion are not implemented.
