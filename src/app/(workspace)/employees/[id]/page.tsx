@@ -215,7 +215,7 @@ export default async function EmployeeDetailPage({
                       </div>
                       <div>
                         <p className="eyebrow text-[8.5px]">Widget snippet</p>
-                        <pre className="mt-1.5 overflow-x-auto rounded-lg border border-line bg-[#0a0c0e] p-3 font-mono text-[9.5px] leading-relaxed text-[#d7e6b4]">
+                        <pre className="mt-1.5 overflow-x-auto rounded-lg border border-line bg-field p-3 font-mono text-[9.5px] leading-relaxed text-ink">
                           {widgetSnippet}
                         </pre>
                       </div>

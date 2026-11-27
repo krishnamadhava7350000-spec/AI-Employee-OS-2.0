@@ -1,7 +1,9 @@
+import { cookies } from "next/headers";
 import { signOutAction } from "@/app/(auth)/actions";
 import { switchOrganizationAction } from "@/app/(workspace)/actions";
 import { Logo } from "@/components/logo";
 import { MobileNav, SidebarNav } from "@/components/workspace/nav";
+import { ThemeSwitch } from "@/components/workspace/theme-switch";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import { canManageOrganization, roleLabel } from "@/lib/auth/roles";
 
@@ -10,12 +12,13 @@ export default async function WorkspaceLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const context = await requireOrganizationContext();
+  const [context, cookieStore] = await Promise.all([requireOrganizationContext(), cookies()]);
   const { user, role, memberships, activeOrganization } = context;
   const canManage = canManageOrganization(role);
+  const theme = cookieStore.get("aios-workspace-theme")?.value === "light" ? "light" : "dark";
 
   return (
-    <div className="workspace">
+    <div className="workspace" data-theme={theme}>
       <aside className="sidebar">
         <div className="px-2 pb-6">
           <Logo />
@@ -66,6 +69,7 @@ export default async function WorkspaceLayout({
         </div>
 
         <div className="mt-auto border-t border-line pt-3">
+          <div className="mb-2 px-2"><ThemeSwitch theme={theme} /></div>
           <p className="truncate px-2 pb-2 text-[11px] text-faint">
             {user.email}
           </p>
@@ -80,14 +84,17 @@ export default async function WorkspaceLayout({
       <div className="workspace-main">
         <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5 lg:hidden">
           <Logo />
-          <form action={signOutAction}>
-            <button
-              type="submit"
-              className="rounded-lg px-2 py-1.5 text-[11px] text-muted hover:text-ink"
-            >
-              Exit
-            </button>
-          </form>
+          <div className="flex items-center gap-2">
+            <ThemeSwitch theme={theme} />
+            <form action={signOutAction}>
+              <button
+                type="submit"
+                className="rounded-lg px-2 py-1.5 text-[11px] text-muted hover:text-ink"
+              >
+                Exit
+              </button>
+            </form>
+          </div>
           <div className="col-span-2 min-w-0">
             <MobileNav canManage={canManage} />
           </div>

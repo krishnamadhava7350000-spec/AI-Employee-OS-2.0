@@ -115,6 +115,9 @@ export async function createEmployeeAction(formData: FormData): Promise<void> {
   if (!canManageOrganization(context.role)) {
     fail("/employees/new", "Only owners and admins can create employees.");
   }
+  if (field(formData, "organizationId") !== context.activeOrganization.id) {
+    fail("/employees/new", "The active workspace changed. Review the employee setup before saving.");
+  }
 
   const parsed = readForm(formData);
   if (!parsed.success) {

@@ -134,7 +134,7 @@ export default async function KnowledgePage({
                   required
                 />
               </div>
-              <div className="rounded-lg border border-line bg-[#0a0c0e] p-3">
+              <div className="rounded-lg border border-line bg-field p-3">
                 <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-faint">
                   Accepted
                 </p>

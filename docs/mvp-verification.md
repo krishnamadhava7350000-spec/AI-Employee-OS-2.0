@@ -1,4 +1,4 @@
-# MVP verification through Phase 12
+# MVP verification through Phase 13
 
 Verified on the development branch on 26–27 November 2026. The browser checks used
 isolated PostgreSQL with pgvector, GoTrue, and PostgREST. The app used a local
@@ -170,3 +170,23 @@ Supabase bundle check passed. The invoice migration ran in isolated PostgreSQL.
 The configured Supabase service credential still returned HTTP 401, and the
 configured project is awaiting live verification of its billing migrations.
 Live reconciliation, tax invoice issuance, and payments remain open.
+
+## Phase 13 workspace experience checkpoint
+
+In isolated Chromium, reception, sales, and support templates filled the editable
+profile fields. Changing a template retained the employee name, language, and
+knowledge settings. Submitting created a private draft. A stale form could not
+create an employee after a workspace switch. Light and dark themes fit a
+390-pixel viewport, and the theme persisted on reload.
+
+Conversations passed combined channel, status, and knowledge-gap filters,
+including finding WhatsApp activity on its original thread. A transcript with
+101 messages could be read across pages. Returning restored the selected list
+filters. Malformed transcript IDs returned 404, another workspace could not
+read the transcript, and sign-in resumed the requested employee page.
+
+TypeScript, lint, 244 tests, the production build, and the generated SQL bundle
+check passed. The cumulative preview covered account and employee setup, grounded
+chat, voice controls with speech fixtures, public chat and widget origin checks,
+phone, WhatsApp, and Calendar simulations, campaign rehearsals, analytics,
+owner billing review, and invoice draft approval and download.

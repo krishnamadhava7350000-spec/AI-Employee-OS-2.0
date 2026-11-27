@@ -26,7 +26,7 @@ human handoffs it produces.
 | 10 | External business tools and integrations | Calendar availability and confirmed Google Calendar bookings tested with fixtures. Live calendar verification and scheduled reminders are pending. |
 | 11 | Leads and campaigns | India lead list, phone consent, campaign approval, and rehearsal. Live bulk dialing requires approved carrier setup and verification. |
 | 12 | Analytics and billing | Workspace analytics, token metering, optional gateway spend controls, owner-only cost review, and INR invoice drafts. Live reconciliation, tax invoice issuance, and payments are pending. |
-| 13 | Premium experience | Not implemented |
+| 13 | Premium experience | Employee role templates, a filterable Conversations workspace, and persistent light and dark themes. Verified in the isolated preview. |
 | 14 | Production hardening and launch | Not implemented |
 
 No paid provider is configured by default, and no fallback is activated automatically.
@@ -387,6 +387,17 @@ what the employee did, and which follow-up is still owed.
 
 Evaluate external services when their phase starts. Compare channel coverage, cost, and
 data handling before asking for approval to connect accounts or activate paid services.
+
+### Workspace experience
+
+In **Employees → New employee**, choose Receptionist, Sales advisor, Support specialist,
+or Custom. The template fills in the role, persona, tone, goals, and greeting. Review and
+edit them before saving the employee as a private draft.
+
+**Conversations** can filter by channel, status, and knowledge gaps. WhatsApp activity
+shows on the original conversation. Opening a transcript preserves the list filters, and
+long transcripts can be read across pages. Activity timestamps use India Standard Time.
+Use **Light** or **Dark** in the workspace navigation to save a theme in your browser.
 
 The Follow-ups inbox uses existing confirmed handoff requests. For an existing database,
 apply the `20261123140000_follow_up_inbox.sql` migration once. Owners and admins can

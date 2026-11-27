@@ -9,14 +9,14 @@ export function LogoMark({ size = 22 }: { size?: number }) {
       fill="none"
       aria-hidden="true"
     >
-      <rect x="2" y="2" width="9" height="9" rx="2.6" fill="#f1f4f0" />
+      <rect x="2" y="2" width="9" height="9" rx="2.6" fill="var(--color-ink)" />
       <rect
         x="13"
         y="2"
         width="9"
         height="9"
         rx="2.6"
-        fill="#f1f4f0"
+        fill="var(--color-ink)"
         opacity="0.28"
       />
       <rect
@@ -25,10 +25,10 @@ export function LogoMark({ size = 22 }: { size?: number }) {
         width="9"
         height="9"
         rx="2.6"
-        fill="#f1f4f0"
+        fill="var(--color-ink)"
         opacity="0.28"
       />
-      <rect x="13" y="13" width="9" height="9" rx="2.6" fill="#c9f26b" />
+      <rect x="13" y="13" width="9" height="9" rx="2.6" fill="var(--color-accent)" />
     </svg>
   );
 }

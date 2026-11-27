@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { z } from "zod";
 import { PageHeader } from "@/components/workspace/page-header";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import {
   getConversation,
   listConversationMessages,
 } from "@/lib/data/conversations";
-import { formatDate } from "@/lib/format";
+import {
+  CONVERSATION_CHANNELS, CONVERSATION_STATUSES, conversationQuery,
+  formatConversationTime, readConversationFilters, readPage,
+} from "@/lib/conversation-filters";
 
 export const metadata: Metadata = { title: "Conversation" };
 export const dynamic = "force-dynamic";
@@ -25,11 +29,14 @@ function metadataLabel(metadata: Record<string, unknown>): string | null {
 
 export default async function ConversationDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const context = await requireOrganizationContext();
   const { id } = await params;
+  if (!z.uuid().safeParse(id).success) notFound();
   const conversation = await getConversation(
     context.supabase,
     context.activeOrganization.id,
@@ -37,11 +44,23 @@ export default async function ConversationDetailPage({
   );
   if (!conversation) notFound();
 
-  const messages = await listConversationMessages(
+  const search = await searchParams;
+  const filters = conversationQuery(readConversationFilters(search));
+  const transcriptPage = readPage(search.transcript);
+  const { messages, hasNextPage } = await listConversationMessages(
     context.supabase,
     context.activeOrganization.id,
     id,
+    transcriptPage,
   );
+  const channel = CONVERSATION_CHANNELS.find((option) => option.value === conversation.channel);
+  const status = CONVERSATION_STATUSES.find((option) => option.value === conversation.status);
+  function transcriptHref(page: number) {
+    if (page <= 1) return `/conversations/${id}${filters}`;
+    const query = new URLSearchParams(filters);
+    query.set("transcript", String(page));
+    return `/conversations/${id}?${query}`;
+  }
   const unansweredQuestions = new Set(
     messages
       .filter((message) => message.role === "assistant" && message.metadata.knowledgeGap === true)
@@ -51,22 +70,14 @@ export default async function ConversationDetailPage({
   return (
     <>
       <PageHeader
-        eyebrow={`${conversation.channel} conversation`}
+        eyebrow={channel?.label ?? conversation.channel}
         title={conversation.employeeName}
-        description={`Started ${formatDate(conversation.startedAt)}. Transcripts are append-only and scoped to this organization.`}
+        description={`Started ${formatConversationTime(conversation.startedAt)} IST`}
         actions={
           <div className="flex items-center gap-2">
-            <span
-              className={
-                conversation.status === "handoff"
-                  ? "badge badge-warn"
-                  : "badge"
-              }
-            >
-              {conversation.status}
-            </span>
-            <Link href="/conversations" className="btn btn-ghost btn-sm">
-              Back
+            <span className={status?.badge ?? "badge"}>{status?.label ?? conversation.status}</span>
+            <Link href={`/conversations${filters}`} className="btn btn-ghost btn-sm">
+              Back to conversations
             </Link>
           </div>
         }
@@ -75,12 +86,12 @@ export default async function ConversationDetailPage({
       <section className="panel mx-auto max-w-[820px] overflow-hidden">
         <div className="panel-head">
           <h2 className="text-[13.5px] font-medium">Transcript</h2>
-          <span className="badge">{messages.length} messages</span>
+          <span className="text-sm text-muted">{messages.length} on this page</span>
         </div>
 
         {messages.length === 0 ? (
           <p className="p-6 text-[12.5px] text-muted">
-            No messages have been stored for this conversation yet.
+            {transcriptPage > 1 ? "No messages on this page." : "No messages have been stored for this conversation yet."}
           </p>
         ) : (
           <div className="chat-log" style={{ maxHeight: "none" }}>
@@ -89,9 +100,10 @@ export default async function ConversationDetailPage({
                 return (
                   <p
                     key={message.id}
-                    className="py-1 text-center font-mono text-[9.5px] uppercase tracking-[0.1em] text-faint"
+                    className="break-words py-1 text-center text-xs text-muted"
                   >
                     {message.content}
+                    {message.metadata.channel === "whatsapp" && <span className="badge ml-2">WhatsApp</span>}
                   </p>
                 );
               }
@@ -110,6 +122,12 @@ export default async function ConversationDetailPage({
                   }`}
                 >
                   <div className="chat-bubble">
+                    <p className="mb-1 text-xs font-medium">
+                      {message.role === "user" ? conversation.channel === "internal" ? "Tester" : "Customer"
+                        : message.role === "assistant" ? conversation.employeeName : "Tool"}
+                      <span aria-hidden="true"> · </span>
+                      <time dateTime={message.createdAt}>{formatConversationTime(message.createdAt)} IST</time>
+                    </p>
                     <p className="whitespace-pre-wrap">{message.content}</p>
                     {message.role === "user" && unansweredQuestions.has(message.id) && (
                       <span className="badge badge-warn mt-2">Needs a knowledge check</span>
@@ -139,12 +157,14 @@ export default async function ConversationDetailPage({
             })}
           </div>
         )}
+        {(transcriptPage > 1 || hasNextPage) && (
+          <nav aria-label="Transcript pages" className="flex flex-wrap items-center gap-3 border-t border-line p-4 text-sm text-muted">
+            {transcriptPage > 1 && <Link href={transcriptHref(transcriptPage - 1)} className="btn btn-ghost btn-sm">Earlier messages</Link>}
+            <span aria-current="page">Page {transcriptPage}</span>
+            {hasNextPage && <Link href={transcriptHref(transcriptPage + 1)} className="btn btn-ghost btn-sm">Later messages</Link>}
+          </nav>
+        )}
       </section>
-
-      <p className="mx-auto mt-4 max-w-[820px] px-1 text-[10.5px] leading-relaxed text-faint">
-        Message content is displayed only in this workspace. Audit metadata stores
-        action ids and outcomes, never raw message text.
-      </p>
     </>
   );
 }

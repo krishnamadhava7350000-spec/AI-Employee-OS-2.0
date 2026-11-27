@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ConversationFilters } from "@/lib/conversation-filters";
 import { AppError } from "@/lib/errors";
 
 export type ConversationSummary = {
@@ -12,6 +13,7 @@ export type ConversationSummary = {
   startedAt: string;
   lastMessageAt: string;
   hasKnowledgeGap: boolean;
+  hasWhatsAppActivity: boolean;
 };
 
 export type ConversationMessage = {
@@ -32,6 +34,7 @@ type ConversationRow = {
   last_message_at: string;
   ai_employees: { name: string } | { name: string }[] | null;
   knowledge_gaps?: { id: string }[];
+  whatsapp_activity?: { id: string }[];
 };
 
 type MessageRow = {
@@ -61,6 +64,7 @@ function mapConversation(row: ConversationRow): ConversationSummary {
     startedAt: row.started_at,
     lastMessageAt: row.last_message_at,
     hasKnowledgeGap: Boolean(row.knowledge_gaps?.length),
+    hasWhatsAppActivity: Boolean(row.whatsapp_activity?.length),
   };
 }
 
@@ -103,23 +107,61 @@ export async function getConversation(
   return data ? mapConversation(data as unknown as ConversationRow) : null;
 }
 
+const conversationPageSize = 24;
+
+export async function listConversationPage(
+  supabase: SupabaseClient,
+  organizationId: string,
+  filters: ConversationFilters,
+) {
+  const query = supabase.from("conversations")
+    .select(`id, employee_id, channel, status, started_at, last_message_at, ai_employees(name),
+      knowledge_gaps:messages!messages_conversation_fk${filters.knowledgeGap ? "!inner" : ""}(id),
+      whatsapp_activity:messages!messages_conversation_fk${filters.channel === "whatsapp" ? "!inner" : ""}(id)`)
+    .eq("organization_id", organizationId)
+    .eq("knowledge_gaps.role", "assistant")
+    .contains("knowledge_gaps.metadata", { knowledgeGap: true })
+    .limit(1, { referencedTable: "knowledge_gaps" })
+    .contains("whatsapp_activity.metadata", { channel: "whatsapp" })
+    .limit(1, { referencedTable: "whatsapp_activity" });
+  if (filters.channel && filters.channel !== "whatsapp") query.eq("channel", filters.channel);
+  if (filters.status) query.eq("status", filters.status);
+
+  const offset = (filters.page - 1) * conversationPageSize;
+  const { data, error } = await query
+    .order("last_message_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(offset, offset + conversationPageSize);
+  if (error) throw dbError("Failed to load conversations", error);
+
+  const rows = (data ?? []) as unknown as ConversationRow[];
+  return {
+    conversations: rows.slice(0, conversationPageSize).map(mapConversation),
+    hasNextPage: filters.page < 9999 && rows.length > conversationPageSize,
+  };
+}
+
 export async function listConversationMessages(
   supabase: SupabaseClient,
   organizationId: string,
   conversationId: string,
-  limit = 100,
-): Promise<ConversationMessage[]> {
+  page: number,
+) {
+  const pageSize = 100;
+  const offset = (page - 1) * pageSize;
   const { data, error } = await supabase
     .from("messages")
     .select("id, role, content, citations, metadata, created_at")
     .eq("organization_id", organizationId)
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: true })
-    .limit(Math.min(Math.max(limit, 1), 200));
+    .order("id", { ascending: true })
+    .range(offset, offset + pageSize);
 
   if (error) throw dbError("Failed to load conversation messages", error);
 
-  return ((data ?? []) as unknown as MessageRow[]).map((row) => ({
+  const rows = (data ?? []) as unknown as MessageRow[];
+  const messages: ConversationMessage[] = rows.slice(0, pageSize).map((row) => ({
     id: row.id,
     role: row.role as ConversationMessage["role"],
     content: row.content,
@@ -132,6 +174,7 @@ export async function listConversationMessages(
         : {},
     createdAt: row.created_at,
   }));
+  return { messages, hasNextPage: page < 9999 && rows.length > pageSize };
 }
 
 export async function countConversations(

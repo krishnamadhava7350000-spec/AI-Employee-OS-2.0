@@ -183,7 +183,7 @@ export default async function SettingsPage({
                     value === "Not configured" ||
                     value === "Disabled" ||
                     value === "Blocked — no provider"
-                      ? "font-mono text-[10.5px] text-[#f7c896]"
+                      ? "font-mono text-[10.5px] text-warning"
                       : "font-mono text-[10.5px] text-muted"
                   }
                 >

@@ -27,6 +27,8 @@ export function EmployeeForm({
   defaults,
   documents,
   employeeId,
+  organizationId,
+  profileKey,
   canManage,
   submitLabel,
   readOnlyReason,
@@ -35,6 +37,8 @@ export function EmployeeForm({
   defaults: EmployeeFormDefaults;
   documents: { id: string; title: string; status: string }[];
   employeeId?: string;
+  organizationId?: string;
+  profileKey?: string;
   canManage: boolean;
   submitLabel: string;
   readOnlyReason?: string;
@@ -46,6 +50,7 @@ export function EmployeeForm({
       {employeeId && (
         <input type="hidden" name="employeeId" value={employeeId} />
       )}
+      {organizationId && <input type="hidden" name="organizationId" value={organizationId} />}
 
       {readOnlyReason && (
         <div className="notice">
@@ -57,7 +62,6 @@ export function EmployeeForm({
       <section className="panel">
         <div className="panel-head">
           <h2 className="text-[13.5px] font-medium">Identity and voice</h2>
-          <span className="badge">Required</span>
         </div>
         <div className="grid gap-5 p-5 sm:grid-cols-2">
           <div>
@@ -81,6 +85,7 @@ export function EmployeeForm({
               Role
             </label>
             <input
+              key={profileKey}
               id="roleTitle"
               name="roleTitle"
               className="input"
@@ -97,6 +102,7 @@ export function EmployeeForm({
               Persona
             </label>
             <textarea
+              key={profileKey}
               id="persona"
               name="persona"
               className="input min-h-[108px] resize-y"
@@ -117,6 +123,7 @@ export function EmployeeForm({
               Tone
             </label>
             <input
+              key={profileKey}
               id="tone"
               name="tone"
               className="input"
@@ -136,7 +143,7 @@ export function EmployeeForm({
               name="languages"
               className="input"
               defaultValue={defaults.languages.join(", ")}
-              placeholder="en, pt-BR"
+              placeholder="en, hi-IN, te-IN"
               disabled={!canManage}
             />
             <p className="mt-2 text-[10.5px] text-faint">
@@ -149,6 +156,7 @@ export function EmployeeForm({
               Goals
             </label>
             <textarea
+              key={profileKey}
               id="goals"
               name="goals"
               className="input min-h-[92px] resize-y"
@@ -167,7 +175,6 @@ export function EmployeeForm({
       <section className="panel">
         <div className="panel-head">
           <h2 className="text-[13.5px] font-medium">Knowledge and tools</h2>
-          <span className="badge">Allowlist</span>
         </div>
         <div className="space-y-5 p-5">
           <div>
@@ -202,7 +209,7 @@ export function EmployeeForm({
                 {documents.map((document) => (
                   <label
                     key={document.id}
-                    className="flex items-start gap-2.5 rounded-lg border border-line bg-[#0a0c0e] px-3 py-2.5 text-[12px]"
+                    className="flex items-start gap-2.5 rounded-lg border border-line bg-field px-3 py-2.5 text-[12px]"
                   >
                     <input
                       type="checkbox"
@@ -230,7 +237,7 @@ export function EmployeeForm({
               {TOOL_NAMES.map((tool) => (
                 <label
                   key={tool}
-                  className="flex items-start gap-2.5 rounded-lg border border-line bg-[#0a0c0e] px-3 py-2.5 text-[12px]"
+                  className="flex items-start gap-2.5 rounded-lg border border-line bg-field px-3 py-2.5 text-[12px]"
                 >
                   <input
                     type="checkbox"
@@ -258,7 +265,6 @@ export function EmployeeForm({
       <section className="panel">
         <div className="panel-head">
           <h2 className="text-[13.5px] font-medium">Customer surface</h2>
-          <span className="badge">Phase 5</span>
         </div>
         <div className="grid gap-5 p-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -266,6 +272,7 @@ export function EmployeeForm({
               Greeting
             </label>
             <input
+              key={profileKey}
               id="greeting"
               name="greeting"
               className="input"

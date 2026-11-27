@@ -15,6 +15,18 @@ import { isAppError } from "@/lib/errors";
 import { logger } from "@/lib/logging/logger";
 import { createOrgSchema } from "@/lib/validation/org";
 
+export async function setWorkspaceThemeAction(formData: FormData): Promise<void> {
+  const theme = formData.get("theme");
+  if (theme !== "light" && theme !== "dark") return;
+  const cookieStore = await cookies();
+  cookieStore.set("aios-workspace-theme", theme, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+  });
+}
+
 export async function switchOrganizationAction(
   formData: FormData,
 ): Promise<void> {
