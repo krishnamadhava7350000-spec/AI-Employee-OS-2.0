@@ -132,3 +132,17 @@ TypeScript, lint, all 235 tests, and the production build passed. The live
 gateway accepted a read-only settled usage request. The live app metering table
 and a valid Supabase service key are still needed before importing live costs.
 Customer pricing, invoices, and payments are pending.
+
+## Phase 12 customer pricing draft checkpoint
+
+In isolated Chromium, a workspace owner saved an INR rate card with separate
+blank and zero rates. The example calculator withheld a subtotal when a rate
+was missing and returned ₹19.81 before tax for known test rates. It fit a
+390-pixel viewport. A stale tab and a save after switching workspaces were both
+rejected, and a workspace admin could not open the rate form. Database tests
+covered exact paise values, stale revisions, and owner-only workspace access.
+
+TypeScript, lint, all 239 tests, and the production build passed. The migration
+was applied to the isolated database. Live cost review still needs the missing
+Supabase migrations and a valid service credential. Draft rates, invoicing, and
+payments remain inactive.

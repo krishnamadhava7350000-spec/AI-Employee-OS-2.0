@@ -25,7 +25,7 @@ human handoffs it produces.
 | 9 | WhatsApp channel | Opt-in follow-up templates and linked text replies tested with simulated Meta responses. Live delivery verification is pending. |
 | 10 | External business tools and integrations | Calendar availability and confirmed Google Calendar bookings tested with fixtures. Live calendar verification and scheduled reminders are pending. |
 | 11 | Leads and campaigns | India lead list, phone consent, campaign approval, and rehearsal. Live bulk dialing requires approved carrier setup and verification. |
-| 12 | Analytics and billing | Workspace analytics, token metering, optional gateway spend controls, and owner-only settled cost review. Live reconciliation and invoices are pending. |
+| 12 | Analytics and billing | Workspace analytics, token metering, optional gateway spend controls, and owner-only cost review and pricing drafts. Live reconciliation and invoices are pending. |
 | 13 | Premium experience | Not implemented |
 | 14 | Production hardening and launch | Not implemented |
 
@@ -469,8 +469,16 @@ regularly for month-to-month review.
 The report groups responses by their app-recorded month in UTC and sums confirmed
 gateway credit charges in USD. It shows gaps for unlinked, unsettled, or unpriced
 responses and excludes external provider estimates. It covers recorded app
-responses and omits unmatched gateway activity. Customer rates, tax invoices,
-and payments are pending. [Settled usage fields](https://docs.experientiallabs.ai/reference/openrouter-list-usage-requests)
+responses and omits unmatched gateway activity. [Settled usage fields](https://docs.experientiallabs.ai/reference/openrouter-list-usage-requests)
+
+Apply `20261127150000_customer_pricing_drafts.sql` to enable **Billing review →
+Customer pricing draft**. Workspace owners can save proposed INR prices for
+each million chat input, chat output, or embedding tokens and for each minute
+of call time. Use a blank for an unset rate or `0.00` to propose free use.
+The example calculator uses manually entered quantities, prorates seconds by
+the minute, and rounds each line to the nearest paise. It displays a subtotal
+before tax. Draft rates remain inactive. Approved customer rates, tax invoices,
+and payments are pending.
 
 #### India leads and campaign rehearsal
 
