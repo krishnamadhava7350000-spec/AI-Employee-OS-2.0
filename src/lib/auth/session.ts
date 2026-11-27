@@ -59,7 +59,7 @@ export async function getOrganizationContext(): Promise<OrganizationContext | nu
   const session = await getSessionContext();
   if (!session) return null;
 
-  const memberships = await listMemberships(session.supabase);
+  const memberships = await listMemberships(session.supabase, session.user.id);
   if (memberships.length === 0) return null;
 
   const cookieStore = await cookies();

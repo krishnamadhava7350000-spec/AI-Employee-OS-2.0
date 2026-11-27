@@ -28,7 +28,7 @@ export async function createOrganizationAction(formData: FormData): Promise<void
   const parsed = createOrgSchema.safeParse({ name: formData.get("name") });
   if (!parsed.success) redirect("/onboarding?error=invalid_name");
 
-  const existing = await listMemberships(session.supabase);
+  const existing = await listMemberships(session.supabase, session.user.id);
   if (existing.length > 0) redirect("/dashboard");
 
   const base = slugifyOrgName(parsed.data.name);

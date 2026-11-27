@@ -17,10 +17,11 @@ export const dynamic = "force-dynamic";
  */
 async function landingPath(
   supabase: SupabaseClient,
+  userId: string,
   next: string,
 ): Promise<string> {
   try {
-    const memberships = await listMemberships(supabase);
+    const memberships = await listMemberships(supabase, userId);
     if (memberships.length === 0) return "/onboarding";
     if (next !== "/onboarding") return next;
 
@@ -66,13 +67,13 @@ export async function GET(request: NextRequest) {
 
   if (code) {
     const supabase = await createSupabaseServerClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) {
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    if (!error && data.user) {
       return NextResponse.redirect(
-        new URL(await landingPath(supabase, next), origin),
+        new URL(await landingPath(supabase, data.user.id, next), origin),
       );
     }
-    logger.warn("auth.callback_failed", { code: error.code });
+    logger.warn("auth.callback_failed", { code: error?.code ?? "missing_user" });
   }
 
   return NextResponse.redirect(

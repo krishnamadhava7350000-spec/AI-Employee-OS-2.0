@@ -1,4 +1,7 @@
 import { describe, expect, it, beforeEach } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { listMemberships } from "@/lib/data/orgs";
+import { FakeSupabase } from "./helpers/fake-supabase";
 import {
   getSupabaseEnvStatus,
   getSupabasePublicConfig,
@@ -80,6 +83,18 @@ describe("role permissions", () => {
   it("rejects unknown roles", () => {
     expect(isOrgRole("superadmin")).toBe(false);
     expect(isOrgRole(null)).toBe(false);
+  });
+
+  it("uses only the signed-in user's membership even when teammates' rows are visible", async () => {
+    const fake = new FakeSupabase();
+    const organization = { id: "shared", name: "Shared workspace", slug: "shared-workspace", created_at: "2026-01-01" };
+    fake.table("memberships").push(
+      { id: "teammate", user_id: "owner", role: "owner", created_at: "2026-01-01", organizations: organization },
+      { id: "mine", user_id: "admin", role: "admin", created_at: "2026-01-02", organizations: organization },
+    );
+    expect(await listMemberships(fake as unknown as SupabaseClient, "admin")).toMatchObject([
+      { membershipId: "mine", role: "admin", organization: { id: "shared" } },
+    ]);
   });
 });
 

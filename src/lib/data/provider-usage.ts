@@ -13,6 +13,9 @@ export type UsageScope = {
 
 export const USAGE_KINDS = ["chat", "knowledge_query", "knowledge_indexing"] as const;
 export type UsageKind = typeof USAGE_KINDS[number];
+export const USAGE_KIND_LABELS: Record<UsageKind, string> = {
+  chat: "Chat", knowledge_query: "Knowledge lookup", knowledge_indexing: "Knowledge indexing",
+};
 
 function reportedTokens(value: number | undefined) {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 2_147_483_647 ? value : null;

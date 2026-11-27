@@ -115,3 +115,20 @@ The configured live key returned no cap, and its callable model catalog listed
 no `:free` aliases. These were read-only checks. Activation of either policy
 depends on the gateway configuration chosen by the workspace operator. TypeScript,
 lint, all 230 tests, and the production build passed. Live billing remains pending.
+
+## Phase 12 billing review checkpoint
+
+The cost import read two simulated gateway pages and matched records generated
+through the isolated app. It skipped an unrelated charge and imported zero rows
+on a repeat run. Chromium showed the exact matched cost, separated external
+estimates, switched billing months, and fit a 390-pixel viewport. A workspace
+admin could not view the review. Database tests covered ambiguous IDs, unknown
+prices, duplicate imports, and owner-only access. The access check uncovered an
+existing workspace session issue where a visible teammate's membership could
+supply the displayed role. Session and workspace selection now filter by the
+signed-in user's ID. The database independently denied the admin's billing read.
+
+TypeScript, lint, all 235 tests, and the production build passed. The live
+gateway accepted a read-only settled usage request. The live app metering table
+and a valid Supabase service key are still needed before importing live costs.
+Customer pricing, invoices, and payments are pending.

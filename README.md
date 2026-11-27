@@ -25,7 +25,7 @@ human handoffs it produces.
 | 9 | WhatsApp channel | Opt-in follow-up templates and linked text replies tested with simulated Meta responses. Live delivery verification is pending. |
 | 10 | External business tools and integrations | Calendar availability and confirmed Google Calendar bookings tested with fixtures. Live calendar verification and scheduled reminders are pending. |
 | 11 | Leads and campaigns | India lead list, phone consent, campaign approval, and rehearsal. Live bulk dialing requires approved carrier setup and verification. |
-| 12 | Analytics and billing | Workspace analytics, token metering, and optional gateway spend controls. Live comparison and invoices are pending. |
+| 12 | Analytics and billing | Workspace analytics, token metering, optional gateway spend controls, and owner-only settled cost review. Live reconciliation and invoices are pending. |
 | 13 | Premium experience | Not implemented |
 | 14 | Production hardening and launch | Not implemented |
 
@@ -311,7 +311,7 @@ remain unverified on a live deployment.
 - **Remaining live checks:** the public surfaces have not run against a deployed URL or a real
   third-party host page. [`/setup`](src/app/setup/page.tsx) is the intended path.
 - Browser voice is available in the private employee Playground. Live phone, WhatsApp and Google Calendar pilots still need provider verification. Scheduled reminders are pending.
-- No leads, campaigns, analytics dashboards or billing.
+- Live campaign dialing, customer invoices, and payments are pending.
 - No file/object storage: uploads are converted to text and discarded.
 - Member invitations, role changes and organization deletion are not implemented.
 - Public widget is iframe-based; there is no hosted CDN bundle or versioned widget release.
@@ -447,6 +447,30 @@ credits. The gateway budget needs BYOK accounting enabled to cover charges on
 connected provider accounts. Leaving the app setting blank uses the gateway's
 existing settings. See **Settings → Runtime capabilities** for the app policy.
 [Key cap reference](https://docs.experientiallabs.ai/reference/openrouter-get-current-key) · [Gateway budgets](https://docs.experientiallabs.ai/docs/access-control)
+
+#### Billing review
+
+Apply `20261127140000_provider_cost_review.sql` to enable **Analytics → Billing
+review** for workspace owners. After your workspace records provider usage, run
+the cost import on Node 24 with the existing Supabase and Experiential credentials
+and the workspace ID.
+
+```bash
+node scripts/sync-provider-costs.ts WORKSPACE_UUID 7d 5
+```
+
+The command reads settled gateway pages in the selected `24h`, `7d`, or `30d`
+window. It imports charges only for gateway requests unambiguously linked to
+the chosen workspace and skips previously imported records. `more_pages: true`
+means the sample ended at its page cap and coverage may be incomplete. The
+gateway feed provides up to 30 days of history per run, so run the import
+regularly for month-to-month review.
+
+The report groups responses by their app-recorded month in UTC and sums confirmed
+gateway credit charges in USD. It shows gaps for unlinked, unsettled, or unpriced
+responses and excludes external provider estimates. It covers recorded app
+responses and omits unmatched gateway activity. Customer rates, tax invoices,
+and payments are pending. [Settled usage fields](https://docs.experientiallabs.ai/reference/openrouter-list-usage-requests)
 
 #### India leads and campaign rehearsal
 

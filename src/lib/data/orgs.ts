@@ -45,12 +45,14 @@ function dbError(
 
 export async function listMemberships(
   supabase: SupabaseClient,
+  userId: string,
 ): Promise<MembershipSummary[]> {
   const { data, error } = await supabase
     .from("memberships")
     .select(
       "id, role, created_at, organizations!inner(id, name, slug, created_at)",
     )
+    .eq("user_id", userId)
     .order("created_at", { ascending: true });
 
   if (error) throw dbError("Failed to load memberships", error);

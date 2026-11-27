@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/workspace/page-header";
-import { canManageOrganization } from "@/lib/auth/roles";
+import { canManageBilling, canManageOrganization } from "@/lib/auth/roles";
+import { USAGE_KIND_LABELS } from "@/lib/data/provider-usage";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import {
   ANALYTICS_PERIODS, getWorkspaceAnalytics, getWorkspaceProviderUsage, parseAnalyticsPeriod,
@@ -72,8 +73,6 @@ function ConversationTrend({ days }: { days: AnalyticsReport["days"] }) {
   );
 }
 
-const usageLabels = { chat: "Chat", knowledge_query: "Knowledge lookup", knowledge_indexing: "Knowledge indexing" };
-
 function TokenCount({ tokens, count, responses }: { tokens: number | null; count: number; responses: number }) {
   return (
     <>
@@ -103,7 +102,7 @@ function ProviderUsage({ rows, migrationMissing }: { rows: ProviderUsageReport |
               {rows.map((row) => (
                 <tr key={JSON.stringify([row.employee_id, row.kind, row.provider, row.model])} className="tabular-nums">
                   <th scope="row" className="max-w-44 break-words py-3 pr-2 font-medium">
-                    {row.employee_name ?? "Workspace"}<span className="block text-xs font-normal text-muted">{usageLabels[row.kind]}</span>
+                    {row.employee_name ?? "Workspace"}<span className="block text-xs font-normal text-muted">{USAGE_KIND_LABELS[row.kind]}</span>
                   </th>
                   <td className="max-w-48 break-all p-2"><span className="font-mono text-xs">{row.model}</span>
                     <span className="block text-xs text-muted">{row.provider}</span></td>
@@ -118,7 +117,7 @@ function ProviderUsage({ rows, migrationMissing }: { rows: ProviderUsageReport |
           </table>
         </div>
       ) : <p className="py-3 text-sm text-muted">No provider responses recorded in this period.</p>}
-      <p className="mt-3 text-xs text-muted">Includes recorded chat replies and embedding batches since metering began. Missing token counts remain unknown. Billing is pending.</p>
+      <p className="mt-3 text-xs text-muted">Includes recorded chat replies and embedding batches since metering began. Missing token counts remain unknown.</p>
     </section>
   );
 }
@@ -145,7 +144,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader title="Analytics" description="Track customer activity, verified bookings and handoffs, and recorded call time by employee."
-        actions={<nav className="flex flex-wrap gap-1" aria-label="Reporting period">
+        actions={<div className="flex flex-wrap gap-2"><nav className="flex flex-wrap gap-1" aria-label="Reporting period">
           {ANALYTICS_PERIODS.map((days) => (
             <Link key={days} href={`/analytics?days=${days}`} prefetch={false}
               aria-current={period === days ? "page" : undefined}
@@ -153,7 +152,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
               {days} days
             </Link>
           ))}
-        </nav>} />
+        </nav>{canManageBilling(context.role) && <Link href="/billing" className="btn btn-sm btn-ghost">Billing review</Link>}</div>} />
       {report && totals ? (
         <div className="grid gap-5">
           <p className="text-sm text-muted">

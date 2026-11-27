@@ -32,7 +32,7 @@ export default async function OnboardingPage({
   const session = await getSessionContext();
   if (!session) redirect("/login");
 
-  const memberships = await listMemberships(session.supabase);
+  const memberships = await listMemberships(session.supabase, session.user.id);
   if (memberships.length > 0) redirect("/dashboard");
 
   const params = await searchParams;

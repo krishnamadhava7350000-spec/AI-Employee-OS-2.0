@@ -22,7 +22,7 @@ export async function switchOrganizationAction(
   if (!session) redirect("/login");
 
   const organizationId = String(formData.get("organizationId") ?? "");
-  const memberships = await listMemberships(session.supabase);
+  const memberships = await listMemberships(session.supabase, session.user.id);
   const membership = memberships.find(
     (item) => item.organization.id === organizationId,
   );
