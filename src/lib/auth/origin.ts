@@ -1,4 +1,5 @@
 import { getSiteUrl } from "@/lib/env";
+import { normalizeOrigin } from "@/lib/security/origin";
 
 const WILDCARD_HOSTS = new Set(["0.0.0.0", "::", "[::]", "[::0]"]);
 
@@ -8,14 +9,16 @@ const WILDCARD_HOSTS = new Set(["0.0.0.0", "::", "[::]", "[::0]"]);
  * wildcard bind host is therefore replaced with the configured site URL (or
  * localhost) so OAuth returns to a real, allow-listed origin.
  *
- * A concrete host is kept as-is: the PKCE verifier cookie is scoped to the host
- * the browser actually visited, so rewriting a real host would lose it.
+ * Production uses its configured HTTPS origin. Development keeps the concrete
+ * preview host so the browser receives the callback on its PKCE cookie origin.
  */
 export function resolveAuthOrigin(requestUrl: string): string {
   const url = new URL(requestUrl);
+  const configured = normalizeOrigin(getSiteUrl());
+  if (process.env.NODE_ENV === "production" && configured?.startsWith("https://")) return configured;
+
   if (!WILDCARD_HOSTS.has(url.hostname)) return url.origin;
 
-  const configured = getSiteUrl();
   if (configured) return configured;
 
   return `http://localhost:${url.port || "3000"}`;

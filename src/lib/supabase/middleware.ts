@@ -14,9 +14,10 @@ export type RefreshedSession = {
  */
 export async function refreshSession(
   request: NextRequest,
+  requestHeaders: Headers,
 ): Promise<RefreshedSession> {
   const config = getSupabasePublicConfig();
-  let response = NextResponse.next({ request });
+  let response = NextResponse.next({ request: { headers: requestHeaders } });
 
   if (!config) return { response, user: null };
 
@@ -27,7 +28,8 @@ export async function refreshSession(
         for (const { name, value } of cookiesToSet) {
           request.cookies.set(name, value);
         }
-        response = NextResponse.next({ request });
+        requestHeaders.set("cookie", request.headers.get("cookie") ?? "");
+        response = NextResponse.next({ request: { headers: requestHeaders } });
         for (const { name, value, options } of cookiesToSet) {
           response.cookies.set(name, value, options);
         }

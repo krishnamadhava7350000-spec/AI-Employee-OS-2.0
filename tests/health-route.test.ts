@@ -6,6 +6,8 @@ const state = vi.hoisted(() => ({
   configured: true,
   databaseOk: true,
   serviceStatus: 200,
+  schemaError: "",
+  schemaReady: true,
 }));
 
 vi.mock("@/lib/env", async (importOriginal) => {
@@ -50,6 +52,12 @@ vi.mock("@/lib/supabase/service", () => ({
     from: () => ({ select: () => ({ limit: () => ({
       abortSignal: async () => ({ error: state.serviceStatus >= 400 ? {} : null, status: state.serviceStatus }),
     }) }) }),
+    rpc: (name: string) => ({
+      abortSignal: async () => ({
+        data: name === "launch_readiness" && state.schemaReady,
+        error: state.schemaError ? { code: state.schemaError } : null,
+      }),
+    }),
   }),
 }));
 
@@ -65,6 +73,8 @@ beforeEach(() => {
   state.configured = true;
   state.databaseOk = true;
   state.serviceStatus = 200;
+  state.schemaError = "";
+  state.schemaReady = true;
 });
 
 describe("GET /api/health", () => {
@@ -79,8 +89,21 @@ describe("GET /api/health", () => {
         environment: "ok",
         database: "reachable",
         serviceRole: "reachable",
+        schema: "ready",
         providers: "available",
       },
+    });
+  });
+
+  it("returns 503 if the launch migration is missing or required relations are absent", async () => {
+    state.schemaError = "PGRST202";
+    expect(await health()).toMatchObject({
+      status: 503, body: { checks: { database: "reachable", serviceRole: "reachable", schema: "incomplete" } },
+    });
+    state.schemaError = "";
+    state.schemaReady = false;
+    expect(await health()).toMatchObject({
+      status: 503, body: { checks: { schema: "incomplete" } },
     });
   });
 

@@ -1,4 +1,4 @@
-# MVP verification through Phase 13
+# MVP verification through Phase 14
 
 Verified on the development branch on 26–27 November 2026. The browser checks used
 isolated PostgreSQL with pgvector, GoTrue, and PostgREST. The app used a local
@@ -190,3 +190,32 @@ check passed. The cumulative preview covered account and employee setup, grounde
 chat, voice controls with speech fixtures, public chat and widget origin checks,
 phone, WhatsApp, and Calendar simulations, campaign rehearsals, analytics,
 owner billing review, and invoice draft approval and download.
+
+## Phase 14 launch readiness checkpoint
+
+The isolated Next.js production build issued a fresh script nonce per request.
+Chromium loaded the framework scripts, blocked an inline script without a nonce,
+allowed the configured widget host, and blocked the unlisted one. Sign-in returned
+to the requested workspace page. Google OAuth start returned a callback on the
+expected origin. Completion with a live Google account remains pending.
+
+The isolated schema probe passed and permitted only the service role. The health
+route returned 200 for the complete fixture and 503 in tests with a missing
+migration or an incomplete schema. The eleventh public session start in a
+one-minute window returned 429, and an existing session still accepted a message.
+
+TypeScript, lint, 251 application tests, the production build, and the SQL bundle
+check passed. The full and production npm audits reported zero known
+vulnerabilities after updating the lint tool's affected dependency. A redacted
+Git history scan flagged the existing mocked test key.
+
+The production-mode browser rerun covered Phases 1–13, including knowledge
+indexing, grounded chat, handoffs, widget framing, speech controls with fixtures,
+campaign rehearsal, analytics, billing, and the workspace themes and transcripts.
+Phone, WhatsApp, and Calendar used simulated providers. The phone bridge passed
+its six fixture tests. The two local speech-engine checks were skipped in this run.
+
+The configured live Supabase project returned HTTP 200 for public health and 401
+for the server credential. The launch migration was applied only to the isolated
+database. Live staging validation and launch approval remain open. Follow the
+[launch readiness guide](launch-readiness.md) for the remaining checks.

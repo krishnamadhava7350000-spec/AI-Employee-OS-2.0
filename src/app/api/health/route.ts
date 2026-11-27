@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logging/logger";
 import { getProviderStatus, providerHealthStatus } from "@/lib/providers";
 import { getSupabaseEnvStatus } from "@/lib/env";
@@ -7,16 +8,28 @@ import { createSupabaseServiceClient, isServiceRoleConfigured } from "@/lib/supa
 
 export const dynamic = "force-dynamic";
 
-async function serviceRoleStatus() {
-  if (!isServiceRoleConfigured()) return "not_configured";
+async function schemaStatus(client: SupabaseClient) {
   try {
-    // An empty HEAD query verifies service access without exposing any rows.
-    const { error, status } = await createSupabaseServiceClient().from("brain_actions")
-      .select("id", { head: true }).limit(0).abortSignal(AbortSignal.timeout(5000));
-    if (!error) return "reachable";
-    return status === 401 || status === 403 ? "rejected" : "unreachable";
+    const { data, error } = await client.rpc("launch_readiness").abortSignal(AbortSignal.timeout(5000));
+    if (error) return error.code === "PGRST202" || error.code === "42883" ? "incomplete" : "unreachable";
+    return data === true ? "ready" : "incomplete";
   } catch {
     return "unreachable";
+  }
+}
+
+async function serviceChecks() {
+  const notChecked = "not_checked";
+  if (!isServiceRoleConfigured()) return { serviceRole: "not_configured", schema: notChecked };
+  try {
+    // An empty HEAD query verifies service access without exposing any rows.
+    const client = createSupabaseServiceClient();
+    const { error, status } = await client.from("brain_actions")
+      .select("id", { head: true }).limit(0).abortSignal(AbortSignal.timeout(5000));
+    if (!error) return { serviceRole: "reachable", schema: await schemaStatus(client) };
+    return { serviceRole: status === 401 || status === 403 ? "rejected" : "unreachable", schema: notChecked };
+  } catch {
+    return { serviceRole: "unreachable", schema: notChecked };
   }
 }
 
@@ -27,7 +40,7 @@ export async function GET() {
   if (!env.configured) {
     return NextResponse.json({
       status: "unconfigured",
-      checks: { environment: "unconfigured", database: "not_checked", serviceRole: "not_checked", providers },
+      checks: { environment: "unconfigured", database: "not_checked", serviceRole: "not_checked", schema: "not_checked", providers },
     }, { status: 503 });
   }
 
@@ -41,10 +54,11 @@ export async function GET() {
     logger.error("health.database_check_failed", { error });
   }
 
-  const serviceRole = database === "reachable" ? await serviceRoleStatus() : "not_checked";
-  const ready = database === "reachable" && serviceRole === "reachable" && providers !== "not_configured";
+  const { serviceRole, schema } = database === "reachable" ? await serviceChecks()
+    : { serviceRole: "not_checked", schema: "not_checked" };
+  const ready = database === "reachable" && serviceRole === "reachable" && schema === "ready" && providers !== "not_configured";
   return NextResponse.json({
     status: ready ? "ok" : "degraded",
-    checks: { environment: "ok", database, serviceRole, providers },
+    checks: { environment: "ok", database, serviceRole, schema, providers },
   }, { status: ready ? 200 : 503 });
 }

@@ -19,7 +19,6 @@ import {
   RATE_LIMITS,
   clientIp,
   consumeRateLimit,
-  hashIp,
   ipBucket,
   sessionBucket,
 } from "@/lib/security/rate-limit";
@@ -62,7 +61,7 @@ export async function POST(
       });
     }
 
-    const ipHash = hashIp(clientIp(request));
+    const ip = clientIp(request);
     const [sessionAllowed, ipAllowed] = await Promise.all([
       consumeRateLimit(
         service,
@@ -70,7 +69,7 @@ export async function POST(
         RATE_LIMITS.messagesPerMinute,
         60,
       ),
-      consumeRateLimit(service, ipBucket(ipHash), 30, 60),
+      consumeRateLimit(service, ipBucket("action", ip, employee.id), RATE_LIMITS.actionsPerMinutePerIp, 60),
     ]);
 
     if (!sessionAllowed || !ipAllowed) {

@@ -3,6 +3,9 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 
+// The production CSP nonce is supplied by middleware on each document request.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: {
     default: "AI Employee OS",

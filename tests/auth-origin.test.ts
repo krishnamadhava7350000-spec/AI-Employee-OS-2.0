@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveAuthOrigin } from "@/lib/auth/origin";
 
 const originalSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   if (originalSiteUrl === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
   else process.env.NEXT_PUBLIC_SITE_URL = originalSiteUrl;
 });
@@ -33,5 +34,13 @@ describe("resolveAuthOrigin", () => {
     expect(resolveAuthOrigin("http://[::]:3000/auth/callback")).toBe(
       "http://localhost:3000",
     );
+  });
+
+  it("uses the configured HTTPS origin in production and keeps localhost previews", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    process.env.NEXT_PUBLIC_SITE_URL = "https://app.example.com/";
+    expect(resolveAuthOrigin("http://internal-alias.example/auth/callback")).toBe("https://app.example.com");
+    process.env.NEXT_PUBLIC_SITE_URL = "http://127.0.0.1:3000";
+    expect(resolveAuthOrigin("http://localhost:3000/auth/callback")).toBe("http://localhost:3000");
   });
 });

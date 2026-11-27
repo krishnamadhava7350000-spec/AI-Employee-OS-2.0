@@ -14,6 +14,7 @@ import {
   consumeRateLimit,
   hashIp,
   ipBucket,
+  RATE_LIMITS,
 } from "@/lib/security/rate-limit";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
@@ -48,11 +49,11 @@ export async function POST(
       });
     }
 
-    const ipHash = hashIp(clientIp(request));
+    const ip = clientIp(request);
     const allowed = await consumeRateLimit(
       service,
-      ipBucket(ipHash),
-      10,
+      ipBucket("start", ip, employee.id),
+      RATE_LIMITS.sessionPerMinute,
       60,
     );
     if (!allowed) {
@@ -65,7 +66,7 @@ export async function POST(
 
     const { session, token } = await startEmployeeSession(service, employee, {
       origin,
-      ipHash,
+      ipHash: hashIp(ip),
     });
 
     try {

@@ -117,6 +117,14 @@ describe("Phase 2-6 schema and security", () => {
     await db.close();
   });
 
+  it("allows only the server service role to check launch schema readiness", async () => {
+    const probe = "select public.launch_readiness() as ready";
+    await expect(asUser(db, TEST_USERS.alice, () => db.query(probe)))
+      .rejects.toMatchObject({ code: "42501" });
+    const result = await asService(db, () => db.query(probe));
+    expect(result.rows).toEqual([{ ready: true }]);
+  });
+
   it("lets an owner create an employee with a distinct public id", async () => {
     expect(employeeId).toBeTruthy();
     expect(employeePublicId).toBeTruthy();

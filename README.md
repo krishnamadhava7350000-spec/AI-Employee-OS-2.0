@@ -27,12 +27,12 @@ human handoffs it produces.
 | 11 | Leads and campaigns | India lead list, phone consent, campaign approval, and rehearsal. Live bulk dialing requires approved carrier setup and verification. |
 | 12 | Analytics and billing | Workspace analytics, token metering, optional gateway spend controls, owner-only cost review, and INR invoice drafts. Live reconciliation, tax invoice issuance, and payments are pending. |
 | 13 | Premium experience | Employee role templates, a filterable Conversations workspace, and persistent light and dark themes. Verified in the isolated preview. |
-| 14 | Production hardening and launch | Not implemented |
+| 14 | Production hardening and launch | Production browser policy, rate limits, and schema readiness checks. Live staging verification and launch approval are pending. |
 
 No paid provider is configured by default, and no fallback is activated automatically.
 
 Deployment and live-verification steps for these gates are tracked in the
-[Phase 6 checklist](docs/phase-6-checklist.md).
+[launch readiness guide](docs/launch-readiness.md).
 See the [MVP verification report](docs/mvp-verification.md) for
 the latest cumulative checks and live configuration blockers.
 
@@ -280,9 +280,9 @@ Coverage highlights:
 
 Route behavior was exercised with and without placeholder Supabase configuration: unconfigured
 protected routes redirect to `/setup`. Configured but signed-out routes redirect to `/login`.
-`/api/health` checks the browser key and server credential separately. It returns
-`503` when either required database check fails or chat is unconfigured. Its
-provider field reports configuration readiness.
+`/api/health` checks the browser key, server credential, and launch schema
+separately. It returns `503` if a required check fails or chat is unconfigured.
+The provider field reports configuration readiness.
 
 **Live runs:** against the configured Supabase project this workspace has exercised a password
 sign-in, a completed Google sign-in (same email, landing in the existing workspace rather than
@@ -316,8 +316,8 @@ remain unverified on a live deployment.
 - Member invitations, role changes and organization deletion are not implemented.
 - Public widget is iframe-based; there is no hosted CDN bundle or versioned widget release.
 - Employee chat and knowledge indexing require Experiential Labs. Auto-switch requires at least one approved chat model.
-- CSP is limited to `frame-ancestors`; no script/style/connect policy is defined. Deployment
-  configuration is not included.
+- Production origin, reverse proxy, and live provider setup are environment-specific.
+  See the [launch readiness guide](docs/launch-readiness.md).
 
 ## Project structure
 

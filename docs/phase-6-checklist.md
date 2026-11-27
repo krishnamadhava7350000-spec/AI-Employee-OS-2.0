@@ -11,7 +11,7 @@ the fail-closed run is recorded at the end of this file.
 
 ## Before deploying
 
-- [ ] Apply `supabase/migrations/*` in filename order (or `apply-all.sql`); confirm `vector(1536)`,
+- [ ] Apply pending migrations in filename order. For a fresh database use `apply-all.sql`. Confirm `vector(1536)`,
       RLS and the action RPCs exist.
 - [ ] Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, server-only
       `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL=https://<exact app origin>`, a long random
@@ -71,8 +71,8 @@ the fail-closed run is recorded at the end of this file.
 
 ## Go/no-go evidence
 
-- [ ] `/api/health` returns 200 with `database: reachable` (its `providers` field is
-      registry-based and reads `not_configured` even with a working provider — ignore it).
+- [ ] `/api/health` returns 200 with `database: reachable`, `serviceRole: reachable`,
+      `schema: ready`, and `providers: available`. Separately verify an approved provider call.
 - [ ] Production with no key fails closed: public chat returns `503` "No approved AI provider is
       configured", never a demo reply; Settings shows `Public chat: Blocked — no provider` and
       `/api/health` returns `503 degraded` with `providers: not_configured`.
