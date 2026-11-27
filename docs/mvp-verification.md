@@ -56,3 +56,19 @@ list, campaign list, and campaign details fit a 390-pixel viewport. Database
 tests also checked manager access, workspace isolation, stale updates, cancellation,
 and invalid transitions. Live bulk dialing and the previously listed live
 checks remain pending.
+
+## Phase 12 analytics checkpoint
+
+Read-only Analytics was verified in Chromium against the isolated database.
+The owner could open the employee breakdown, switch between 7- and 90-day
+reports, and inspect the underlying daily counts. A second workspace saw only
+its own empty report, and the page fit a 390-pixel viewport. A completed import
+with a 95-second duration contributed to the report. An import without a
+duration contributed only to the coverage count, and a webhook leg was excluded.
+Database tests also checked India midnight boundaries, verified customer-only
+actions, and rejection of member and cross-workspace reads.
+
+TypeScript, lint, the production build, and all 204 application tests passed.
+The earlier browser checks through Phase 11 also passed with the same types of
+fixtures. The analytics migration was applied to the isolated database. Live
+analytics, provider usage metering, spend limits, and billing remain pending.

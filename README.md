@@ -25,7 +25,7 @@ human handoffs it produces.
 | 9 | WhatsApp channel | Opt-in follow-up templates and linked text replies tested with simulated Meta responses. Live delivery verification is pending. |
 | 10 | External business tools and integrations | Calendar availability and confirmed Google Calendar bookings tested with fixtures. Live calendar verification and scheduled reminders are pending. |
 | 11 | Leads and campaigns | India lead list, phone consent, campaign approval, and rehearsal. Live bulk dialing requires approved carrier setup and verification. |
-| 12 | Analytics and billing | Not implemented |
+| 12 | Analytics and billing | Read-only workspace analytics for customer conversations, verified actions, and reported call duration. Usage metering, spend limits, and billing are pending. |
 | 13 | Premium experience | Not implemented |
 | 14 | Production hardening and launch | Not implemented |
 
@@ -33,7 +33,7 @@ No paid provider is configured by default, and no fallback is activated automati
 
 Deployment and live-verification steps for these gates are tracked in the
 [Phase 6 checklist](docs/phase-6-checklist.md).
-See the [Phase 1–10 MVP verification report](docs/mvp-verification.md) for
+See the [MVP verification report](docs/mvp-verification.md) for
 the latest cumulative checks and live configuration blockers.
 
 ## Stack
@@ -367,7 +367,7 @@ the whole codebase into `handover/` (git-ignored). Runtime secrets are never par
    credentials.
 2. Keep signed-in browser voice and live public-widget verification on the QA list. Use the employee Playground for incoming calls, sales introductions, and requested callbacks. Live telephony and WhatsApp verification depend on approved provider setup.
 3. Add external tools one at a time, each with a verified effect and an idempotency key.
-4. Add analytics and billing only after usage and action data are trustworthy.
+4. Verify provider usage and rates before adding spend limits or billing.
 
 ### Planned capabilities by phase
 
@@ -392,6 +392,17 @@ apply the `20261123140000_follow_up_inbox.sql` migration once. Owners and admins
 assign a teammate and update status. Workspace members can look up the reference and
 open the conversation transcript. A knowledge improvement queue can build on these
 transcripts after the phone phase.
+
+#### Workspace analytics
+
+Apply `20261127110000_workspace_analytics.sql` to enable **Analytics** for
+workspace owners and admins. The 7-, 30-, and 90-day reports use India Standard
+Time and count new web and phone conversations by their start date. The employee
+breakdown shows Playground conversations separately and counts verified customer
+bookings and handoffs by completion date. Reported call duration comes from
+completed Exotel call-detail imports. It shows duration coverage and excludes
+webhook leg records so the two sources do not double-count a call. Billing rates,
+spend limits, and invoices still require independently verified usage and costs.
 
 #### India leads and campaign rehearsal
 

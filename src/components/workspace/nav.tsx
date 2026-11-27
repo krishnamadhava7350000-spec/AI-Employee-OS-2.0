@@ -79,6 +79,14 @@ function FollowUpsIcon() {
   );
 }
 
+function AnalyticsIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" aria-hidden="true">
+      <path d="M3 12V8m5 4V4m5 8V6" />
+    </svg>
+  );
+}
+
 const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Overview", icon: OverviewIcon },
   { href: "/employees", label: "Employees", icon: EmployeesIcon },
@@ -88,6 +96,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/follow-ups", label: "Follow-ups", icon: FollowUpsIcon },
   { href: "/leads", label: "Leads", icon: TeamIcon, managersOnly: true },
   { href: "/campaigns", label: "Campaigns", icon: EmployeesIcon, managersOnly: true },
+  { href: "/analytics", label: "Analytics", icon: AnalyticsIcon, managersOnly: true },
   { href: "/team", label: "Team", icon: TeamIcon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];

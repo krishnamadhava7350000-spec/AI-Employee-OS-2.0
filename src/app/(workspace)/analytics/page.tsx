@@ -1,0 +1,154 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { PageHeader } from "@/components/workspace/page-header";
+import { canManageOrganization } from "@/lib/auth/roles";
+import { requireOrganizationContext } from "@/lib/auth/session";
+import { ANALYTICS_PERIODS, getWorkspaceAnalytics, parseAnalyticsPeriod, type AnalyticsReport } from "@/lib/data/analytics";
+
+export const metadata: Metadata = { title: "Analytics" };
+export const dynamic = "force-dynamic";
+
+const dateLabel = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+const number = new Intl.NumberFormat("en-IN");
+
+function formatDay(day: string) {
+  return dateLabel.format(new Date(`${day}T00:00:00Z`));
+}
+
+function formatDuration(seconds: number | null) {
+  if (seconds === null) return "—";
+  if (seconds < 60) return `${seconds}s`;
+  return `${number.format(Math.floor(seconds / 60))}m ${seconds % 60}s`;
+}
+
+function ConversationTrend({ days }: { days: AnalyticsReport["days"] }) {
+  const peak = Math.max(0, ...days.map((date) => date.web + date.phone));
+  const first = days.at(0);
+  const last = days.at(-1);
+  return (
+    <section className="panel min-w-0 p-4 sm:p-5" aria-labelledby="analytics-trend">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="analytics-trend" className="font-medium">Customer conversations by day</h2>
+        <div className="flex items-center gap-4 text-xs text-muted">
+          <span className="flex items-center gap-1.5"><span aria-hidden="true" className="h-2 w-2 rounded-sm bg-accent" />Web</span>
+          <span className="flex items-center gap-1.5"><span aria-hidden="true" className="h-2 w-2 rounded-sm bg-sky-400" />Phone</span>
+        </div>
+      </div>
+      {peak > 0 && first && last ? (
+        <>
+          <div className="overflow-x-auto" aria-hidden="true">
+            <div style={{ minWidth: Math.max(260, days.length * 6) }}>
+              <div className="flex h-36 items-stretch gap-0.5 border-y border-line sm:h-44">
+                {days.map(({ day, web, phone }) => (
+                  <div key={day} title={`${formatDay(day)} · ${web} web · ${phone} phone`} className="flex min-w-[3px] flex-1 flex-col justify-end">
+                    <span className="bg-sky-400" style={{ height: `${phone / peak * 100}%` }} />
+                    <span className="bg-accent" style={{ height: `${web / peak * 100}%` }} />
+                  </div>
+                ))}
+              </div>
+              <div className="mt-2 flex justify-between gap-2 text-xs text-muted">
+                <span>{formatDay(first.day)}</span><span>{formatDay(last.day)}</span>
+              </div>
+            </div>
+          </div>
+          <details className="mt-4 text-sm">
+            <summary className="w-fit cursor-pointer text-muted">Show daily counts</summary>
+            <table className="mt-3 w-full text-left text-sm">
+              <thead className="text-muted"><tr><th scope="col" className="py-2">Date</th><th scope="col" className="py-2">Web</th><th scope="col" className="py-2">Phone</th></tr></thead>
+              <tbody className="divide-y divide-line">
+                {days.map((date) => <tr key={date.day} className="border-t border-line">
+                  <th scope="row" className="py-2 font-normal"><time dateTime={date.day}>{formatDay(date.day)}</time></th>
+                  <td>{number.format(date.web)}</td><td>{number.format(date.phone)}</td>
+                </tr>)}
+              </tbody>
+            </table>
+          </details>
+        </>
+      ) : <p className="py-5 text-sm text-muted">No new customer conversations in this period.</p>}
+    </section>
+  );
+}
+
+export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
+  const context = await requireOrganizationContext();
+  if (!canManageOrganization(context.role)) {
+    return <><PageHeader title="Analytics" /><p className="panel p-5 text-muted">Only workspace owners and admins can view analytics.</p></>;
+  }
+
+  const period = parseAnalyticsPeriod((await searchParams).days);
+  const { report, migrationMissing } = await getWorkspaceAnalytics(context.supabase, context.activeOrganization.id, period);
+  const totals = report?.employees.reduce((sum, row) => ({
+    customers: sum.customers + row.web + row.phone,
+    actions: sum.actions + row.verified_actions,
+    completed: sum.completed + row.completed_calls,
+    timed: sum.timed + row.timed_calls,
+    seconds: sum.seconds + (row.call_seconds ?? 0),
+  }), { customers: 0, actions: 0, completed: 0, timed: 0, seconds: 0 });
+
+  return (
+    <>
+      <PageHeader title="Analytics" description="Track customer activity, verified bookings and handoffs, and recorded call time by employee."
+        actions={<nav className="flex flex-wrap gap-1" aria-label="Reporting period">
+          {ANALYTICS_PERIODS.map((days) => (
+            <Link key={days} href={`/analytics?days=${days}`} prefetch={false}
+              aria-current={period === days ? "page" : undefined}
+              className={`btn btn-sm ${period === days ? "btn-primary" : "btn-ghost"}`}>
+              {days} days
+            </Link>
+          ))}
+        </nav>} />
+      {report && totals ? (
+        <div className="grid gap-5">
+          <p className="text-sm text-muted">
+            <time dateTime={report.start_date}>{formatDay(report.start_date)}</time>–<time dateTime={report.end_date}>{formatDay(report.end_date)}</time> · India Standard Time
+          </p>
+          <dl className="grid gap-3 sm:grid-cols-3">
+            <div className="panel p-4">
+              <dt className="text-sm text-muted">New customer conversations</dt>
+              <dd className="mt-2 text-3xl font-semibold tabular-nums">{number.format(totals.customers)}</dd>
+            </div>
+            <div className="panel p-4">
+              <dt className="text-sm text-muted">Verified bookings and handoffs</dt>
+              <dd className="mt-2 text-3xl font-semibold tabular-nums">{number.format(totals.actions)}</dd>
+            </div>
+            <div className="panel p-4">
+              <dt className="text-sm text-muted">Reported call duration</dt>
+              <dd className="mt-2 text-3xl font-semibold tabular-nums">{formatDuration(totals.timed > 0 ? totals.seconds : null)}</dd>
+              <dd className="mt-1 text-xs text-muted">Duration available for {number.format(totals.timed)} of {number.format(totals.completed)} completed imports</dd>
+            </div>
+          </dl>
+          <ConversationTrend days={report.days} />
+          <section className="panel min-w-0 p-4 sm:p-5" aria-labelledby="analytics-breakdown">
+            <h2 id="analytics-breakdown" className="mb-3 font-medium">Activity by employee</h2>
+            {report.employees.length ? (
+              <div className="overflow-x-auto">
+                <table className="min-w-[36rem] w-full text-left text-sm">
+                  <thead className="text-xs text-muted">
+                    <tr><th scope="col" className="p-2 pl-0">Employee</th><th scope="col" className="p-2 text-right">Web</th>
+                      <th scope="col" className="p-2 text-right">Phone</th><th scope="col" className="p-2 text-right">Playground</th>
+                      <th scope="col" className="p-2 text-right">Bookings and handoffs</th><th scope="col" className="p-2 pr-0 text-right">Call duration</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-line border-t border-line">
+                    {report.employees.map((row) => (
+                      <tr key={row.id} className="tabular-nums">
+                        <th scope="row" className="max-w-44 break-words py-3 pr-2 font-medium"><Link href={`/employees/${row.id}`} className="hover:underline">{row.name}</Link></th>
+                        <td className="p-2 text-right">{number.format(row.web)}</td><td className="p-2 text-right">{number.format(row.phone)}</td>
+                        <td className="p-2 text-right">{number.format(row.playground)}</td><td className="p-2 text-right">{number.format(row.verified_actions)}</td>
+                        <td className="p-2 pr-0 text-right">{formatDuration(row.call_seconds)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : <p className="py-3 text-sm text-muted">No employee activity in this period.</p>}
+            <p className="mt-3 text-xs text-muted">Call duration uses completed carrier imports with reported durations. Playground activity is listed separately from customer activity.</p>
+          </section>
+        </div>
+      ) : (
+        <p role="alert" className="notice notice-error">
+          {migrationMissing ? "Apply the workspace analytics migration to enable this report." : "Analytics could not be loaded. Reload to try again."}
+        </p>
+      )}
+    </>
+  );
+}
