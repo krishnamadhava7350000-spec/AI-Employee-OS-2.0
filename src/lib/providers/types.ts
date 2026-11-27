@@ -43,14 +43,17 @@ export type ChatCompletionInput = {
   requestId: string;
 };
 
-export type ChatCompletionResult = {
+export type ProviderUsageSample = {
+  providerId: string;
+  model: string;
+  usage?: { inputTokens?: number; outputTokens?: number };
+};
+
+export type ChatCompletionResult = ProviderUsageSample & {
   text: string;
   knowledgeGap?: boolean;
   toolCalls: ChatToolCall[];
   finishReason: string;
-  providerId: string;
-  model: string;
-  usage?: { inputTokens?: number; outputTokens?: number };
 };
 
 export type TextGenerationInput = {
@@ -71,6 +74,7 @@ export type TextGenerationResult = {
 export type EmbeddingInput = {
   texts: string[];
   requestId: string;
+  onBatchUsage?: (sample: ProviderUsageSample) => void;
 };
 
 export type EmbeddingResult = {

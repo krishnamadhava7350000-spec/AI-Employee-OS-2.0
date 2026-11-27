@@ -3,7 +3,10 @@ import Link from "next/link";
 import { PageHeader } from "@/components/workspace/page-header";
 import { canManageOrganization } from "@/lib/auth/roles";
 import { requireOrganizationContext } from "@/lib/auth/session";
-import { ANALYTICS_PERIODS, getWorkspaceAnalytics, parseAnalyticsPeriod, type AnalyticsReport } from "@/lib/data/analytics";
+import {
+  ANALYTICS_PERIODS, getWorkspaceAnalytics, getWorkspaceProviderUsage, parseAnalyticsPeriod,
+  type AnalyticsReport, type ProviderUsageReport,
+} from "@/lib/data/analytics";
 
 export const metadata: Metadata = { title: "Analytics" };
 export const dynamic = "force-dynamic";
@@ -69,6 +72,57 @@ function ConversationTrend({ days }: { days: AnalyticsReport["days"] }) {
   );
 }
 
+const usageLabels = { chat: "Chat", knowledge_query: "Knowledge lookup", knowledge_indexing: "Knowledge indexing" };
+
+function TokenCount({ tokens, count, responses }: { tokens: number | null; count: number; responses: number }) {
+  return (
+    <>
+      {tokens === null ? "—" : number.format(tokens)}
+      {count < responses && <span className="block whitespace-nowrap text-xs text-muted">{number.format(count)} of {number.format(responses)} reported</span>}
+    </>
+  );
+}
+
+function ProviderUsage({ rows, migrationMissing }: { rows: ProviderUsageReport | null; migrationMissing: boolean }) {
+  return (
+    <section className="panel min-w-0 p-4 sm:p-5" aria-labelledby="provider-usage">
+      <h2 id="provider-usage" className="mb-3 font-medium">Provider-reported token usage</h2>
+      {rows === null ? (
+        <p role="alert" className="notice notice-error">
+          {migrationMissing ? "Apply the provider usage migration to enable this report." : "Provider usage could not be loaded."}
+        </p>
+      ) : rows.length ? (
+        <div className="overflow-x-auto">
+          <table className="min-w-[42rem] w-full text-left text-sm">
+            <thead className="text-xs text-muted">
+              <tr><th scope="col" className="p-2 pl-0">Employee and activity</th><th scope="col" className="p-2">Model</th>
+                <th scope="col" className="p-2 text-right">Responses</th><th scope="col" className="p-2 text-right">Input tokens</th>
+                <th scope="col" className="p-2 pr-0 text-right">Output tokens</th></tr>
+            </thead>
+            <tbody className="divide-y divide-line border-t border-line">
+              {rows.map((row) => (
+                <tr key={JSON.stringify([row.employee_id, row.kind, row.provider, row.model])} className="tabular-nums">
+                  <th scope="row" className="max-w-44 break-words py-3 pr-2 font-medium">
+                    {row.employee_name ?? "Workspace"}<span className="block text-xs font-normal text-muted">{usageLabels[row.kind]}</span>
+                  </th>
+                  <td className="max-w-48 break-all p-2"><span className="font-mono text-xs">{row.model}</span>
+                    <span className="block text-xs text-muted">{row.provider}</span></td>
+                  <td className="p-2 text-right">{number.format(row.responses)}</td>
+                  <td className="p-2 text-right"><TokenCount tokens={row.input_tokens} count={row.input_reported} responses={row.responses} /></td>
+                  <td className="p-2 pr-0 text-right">{row.kind === "chat" ? (
+                    <TokenCount tokens={row.output_tokens} count={row.output_reported} responses={row.responses} />
+                  ) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="py-3 text-sm text-muted">No provider responses recorded in this period.</p>}
+      <p className="mt-3 text-xs text-muted">Includes recorded chat replies and embedding batches since metering began. Missing token counts remain unknown. Billing is pending.</p>
+    </section>
+  );
+}
+
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const context = await requireOrganizationContext();
   if (!canManageOrganization(context.role)) {
@@ -76,7 +130,10 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   }
 
   const period = parseAnalyticsPeriod((await searchParams).days);
-  const { report, migrationMissing } = await getWorkspaceAnalytics(context.supabase, context.activeOrganization.id, period);
+  const [{ report, migrationMissing }, usage] = await Promise.all([
+    getWorkspaceAnalytics(context.supabase, context.activeOrganization.id, period),
+    getWorkspaceProviderUsage(context.supabase, context.activeOrganization.id, period),
+  ]);
   const totals = report?.employees.reduce((sum, row) => ({
     customers: sum.customers + row.web + row.phone,
     actions: sum.actions + row.verified_actions,
@@ -149,6 +206,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           {migrationMissing ? "Apply the workspace analytics migration to enable this report." : "Analytics could not be loaded. Reload to try again."}
         </p>
       )}
+      <div className="mt-5"><ProviderUsage {...usage} /></div>
     </>
   );
 }

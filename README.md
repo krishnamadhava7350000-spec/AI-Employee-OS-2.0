@@ -25,7 +25,7 @@ human handoffs it produces.
 | 9 | WhatsApp channel | Opt-in follow-up templates and linked text replies tested with simulated Meta responses. Live delivery verification is pending. |
 | 10 | External business tools and integrations | Calendar availability and confirmed Google Calendar bookings tested with fixtures. Live calendar verification and scheduled reminders are pending. |
 | 11 | Leads and campaigns | India lead list, phone consent, campaign approval, and rehearsal. Live bulk dialing requires approved carrier setup and verification. |
-| 12 | Analytics and billing | Read-only workspace analytics for customer conversations, verified actions, and reported call duration. Usage metering, spend limits, and billing are pending. |
+| 12 | Analytics and billing | Read-only workspace analytics and provider-reported token metering for chat and embeddings. Spend limits and billing are pending. |
 | 13 | Premium experience | Not implemented |
 | 14 | Production hardening and launch | Not implemented |
 
@@ -403,6 +403,15 @@ bookings and handoffs by completion date. Reported call duration comes from
 completed Exotel call-detail imports. It shows duration coverage and excludes
 webhook leg records so the two sources do not double-count a call. Billing rates,
 spend limits, and invoices still require independently verified usage and costs.
+
+Apply `20261127120000_provider_usage.sql` to enable token metering. Analytics
+groups chat, knowledge lookup, and indexing by employee and model. It stores
+only response metadata and token counts. Successful embedding batches are
+counted individually, including batches completed before a subsequent failure.
+Missing counts stay unknown and the report shows their coverage. Recording starts
+after the migration and does not backfill old responses. Rejected requests and
+timeouts have no verified usage in this report. The ledger is best-effort, so
+compare it with the provider's usage records before making billing decisions.
 
 #### India leads and campaign rehearsal
 

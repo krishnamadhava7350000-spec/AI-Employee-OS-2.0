@@ -6,6 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError, isAppError, ToolOutcomeUnknownError } from "@/lib/errors";
 import { embedQuery } from "@/lib/knowledge/embed";
 import { recordAuditEvent } from "@/lib/data/audit";
+import { recordProviderUsage } from "@/lib/data/provider-usage";
 import {
   searchEmployeeKnowledgeService,
   searchPublicEmployeeKnowledge,
@@ -214,6 +215,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   }
 
   const provider = input.provider ?? getAiProvider();
+  const usageScope = { organizationId: employee.organizationId, employeeId: employee.id, service };
   const isOutboundIntroduction = firstOutboundAcceptance && !requestedCallback;
   const searchOfferings = isOpeningGreeting || isOutboundIntroduction;
   const query = searchOfferings
@@ -224,6 +226,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   const embedding = await embedQuery(
     searchOfferings ? "What products or services does this business sell?" : query,
     requestId,
+    usageScope,
   );
   let matches: KnowledgeMatch[] = [];
 
@@ -331,6 +334,8 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     await audit("chat.provider_failed");
     return { text: SAFE_PROVIDER_FAILURE, citations: [] };
   }
+
+  await recordProviderUsage(usageScope, requestId, "chat", [completion]);
 
   const contactExample = channel === "internal" &&
     /\b(?:number|phone|telephone|call|dial)\b/i.test(userText)

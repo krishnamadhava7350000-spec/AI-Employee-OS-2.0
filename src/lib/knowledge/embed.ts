@@ -1,8 +1,10 @@
 import "server-only";
 
+import { recordProviderUsage, type UsageScope } from "@/lib/data/provider-usage";
 import { AppError } from "@/lib/errors";
 import { logger } from "@/lib/logging/logger";
 import { getAiProvider } from "@/lib/providers";
+import type { ProviderUsageSample } from "@/lib/providers/types";
 
 export const EMBEDDING_DIMENSIONS = 1536;
 
@@ -34,6 +36,8 @@ function assertVectors(vectors: number[][], expected: number): void {
 export async function embedTexts(
   texts: string[],
   requestId: string,
+  scope: UsageScope,
+  kind: "knowledge_query" | "knowledge_indexing",
 ): Promise<EmbeddingBatch> {
   const provider = getAiProvider();
   if (!provider.embed) {
@@ -47,9 +51,14 @@ export async function embedTexts(
     );
   }
 
-  const result = await provider.embed({ texts, requestId });
-  assertVectors(result.vectors, texts.length);
-  return { vectors: result.vectors, model: result.model };
+  const samples: ProviderUsageSample[] = [];
+  try {
+    const result = await provider.embed({ texts, requestId, onBatchUsage: (sample) => samples.push(sample) });
+    assertVectors(result.vectors, texts.length);
+    return { vectors: result.vectors, model: result.model };
+  } finally {
+    await recordProviderUsage(scope, requestId, kind, samples);
+  }
 }
 
 /**
@@ -59,11 +68,12 @@ export async function embedTexts(
 export async function embedQuery(
   query: string,
   requestId: string,
+  scope: UsageScope,
 ): Promise<{ vector: number[]; model: string } | null> {
   if (!query.trim()) return null;
 
   try {
-    const batch = await embedTexts([query], requestId);
+    const batch = await embedTexts([query], requestId, scope, "knowledge_query");
     const vector = batch.vectors[0];
     if (!vector) return null;
     return { vector, model: batch.model };

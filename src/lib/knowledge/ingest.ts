@@ -113,6 +113,8 @@ export async function ingestKnowledge(
     const embedding = await embedTexts(
       chunks.map((chunk) => chunk.content),
       requestId,
+      { organizationId },
+      "knowledge_indexing",
     );
 
     for (let offset = 0; offset < chunks.length; offset += 40) {

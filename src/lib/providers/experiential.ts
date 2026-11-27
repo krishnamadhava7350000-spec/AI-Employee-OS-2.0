@@ -330,6 +330,7 @@ export function createExperientialProvider(config: ExperientialConfig): AiProvid
           "experiential-labs",
           config.embeddingModel,
         );
+        input.onBatchUsage?.({ providerId: parsed.providerId, model: parsed.model, usage: parsed.usage });
         vectors.push(...parsed.vectors);
       }
 

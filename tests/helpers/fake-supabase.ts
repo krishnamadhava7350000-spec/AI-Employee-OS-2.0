@@ -39,6 +39,7 @@ class FakeQuery implements PromiseLike<Result> {
   private limitCount: number | null = null;
   private countMode = false;
   private head = false;
+  private uniqueColumns: string[] = [];
 
   constructor(
     private readonly client: FakeSupabase,
@@ -58,6 +59,11 @@ class FakeQuery implements PromiseLike<Result> {
     this.mode = "insert";
     this.payload = payload;
     return this;
+  }
+
+  upsert(payload: Row[], options: { onConflict: string; ignoreDuplicates: true }): this {
+    this.uniqueColumns = options.onConflict.split(",");
+    return this.insert(payload);
   }
 
   update(payload: Row): this {
@@ -119,7 +125,9 @@ class FakeQuery implements PromiseLike<Result> {
       const incoming = Array.isArray(this.payload)
         ? this.payload
         : [this.payload ?? {}];
-      const created = incoming.map((row) => {
+      const created = incoming.flatMap((row) => {
+        if (this.uniqueColumns.length && rows.some((existing) =>
+          this.uniqueColumns.every((column) => existing[column] === row[column]))) return [];
         const record: Row = {
           id: randomUUID(),
           created_at: nowIso(),
@@ -129,7 +137,7 @@ class FakeQuery implements PromiseLike<Result> {
           record.fencing_token = record.fencing_token ?? 0;
         }
         rows.push(record);
-        return record;
+        return [record];
       });
       this.client.log();
       return { data: single ? (created[0] ?? null) : created, error: null };

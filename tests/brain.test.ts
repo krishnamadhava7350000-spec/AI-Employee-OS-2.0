@@ -86,6 +86,24 @@ function setup() {
 }
 
 describe("Brain lifecycle", () => {
+  it("attributes successful chat usage to the employee before guarding the reply", async () => {
+    const { fake, service } = setup();
+    const { provider } = fakeProvider("Your booking is confirmed.");
+    provider.generateChat = async () => ({
+      text: "Your booking is confirmed.", toolCalls: [], finishReason: "stop",
+      providerId: "experiential-labs", model: "gpt-6-luna:free", usage: { inputTokens: 15, outputTokens: 5 },
+    });
+    const reply = await runBrain({
+      service, employee, organizationName: "Acme", conversation, channel: "web",
+      actor: { type: "customer", id: "customer-1" }, userText: "Can you explain your policy?", provider,
+    });
+    expect(reply.text).not.toContain("Your booking is confirmed.");
+    expect(fake.table("provider_usage_events")).toMatchObject([{
+      organization_id: ORGANIZATION_ID, employee_id: EMPLOYEE_ID,
+      kind: "chat", part: 0, model: "gpt-6-luna:free", input_tokens: 15, output_tokens: 5,
+    }]);
+  });
+
   it("gives the local playground provider the retrieved employee knowledge", async () => {
     const { fake, service } = setup();
     vi.spyOn(fake, "rpc").mockResolvedValueOnce({

@@ -72,3 +72,19 @@ TypeScript, lint, the production build, and all 204 application tests passed.
 The earlier browser checks through Phase 11 also passed with the same types of
 fixtures. The analytics migration was applied to the isolated database. Live
 analytics, provider usage metering, spend limits, and billing remain pending.
+
+## Phase 12 provider usage checkpoint
+
+In the isolated browser, a knowledge note and two Playground replies produced
+rows for indexing, lookup, and chat using a simulated provider. The report
+showed 62 chat input tokens and 7 output tokens with one of two output counts
+reported. Indexing was attributed to the workspace and chat and lookup to the
+employee. The report fit a 390-pixel viewport. Database tests verified
+deduplication and workspace authorization. A mocked batch failure preserved
+usage from an earlier completed embedding batch.
+
+TypeScript, lint, the production build, and all 209 application tests passed.
+Earlier workflows through Phase 11 also passed in the isolated browser with
+the same kinds of fixtures. The provider usage migration was applied to the
+isolated database. Live usage reconciliation, spend limits, and billing remain
+pending.
