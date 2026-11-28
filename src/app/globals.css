@@ -260,27 +260,6 @@
     background-position: center top;
   }
 
-  .landing-nav {
-    position: sticky;
-    top: 0;
-    z-index: 40;
-    border-bottom: 1px solid rgba(35, 40, 45, 0.8);
-    background: rgba(8, 9, 10, 0.78);
-    backdrop-filter: blur(16px);
-  }
-
-  .hero-title {
-    font-size: clamp(2.7rem, 6.2vw, 4.7rem);
-    line-height: 0.98;
-    letter-spacing: -0.045em;
-    font-weight: 560;
-  }
-
-  .hero-title em {
-    font-style: normal;
-    color: var(--color-accent);
-  }
-
   .aside {
     background:
       radial-gradient(

@@ -1,296 +1,136 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageHeader } from "@/components/workspace/page-header";
 import { canManageOrganization, roleLabel } from "@/lib/auth/roles";
 import { requireOrganizationContext } from "@/lib/auth/session";
+import { CONVERSATION_CHANNELS, CONVERSATION_STATUSES, formatConversationTime } from "@/lib/conversation-filters";
 import { listConversations } from "@/lib/data/conversations";
 import { getOrganizationMemberCount } from "@/lib/data/orgs";
 import { getWorkspaceStats } from "@/lib/data/stats";
-import { formatDate } from "@/lib/format";
 import { getProviderStatus } from "@/lib/providers";
 import { isServiceRoleConfigured } from "@/lib/supabase/service";
+import "./overview.css";
 
 export const metadata: Metadata = { title: "Overview" };
-
 export const dynamic = "force-dynamic";
+
+const counts = new Intl.NumberFormat("en-IN");
 
 export default async function DashboardPage() {
   const context = await requireOrganizationContext();
   const organizationId = context.activeOrganization.id;
-
   const [memberCount, stats, conversations] = await Promise.all([
     getOrganizationMemberCount(context.supabase, organizationId),
     getWorkspaceStats(context.supabase, organizationId),
     listConversations(context.supabase, organizationId, 6),
   ]);
-
   const provider = getProviderStatus();
   const serviceRole = isServiceRoleConfigured();
   const canManage = canManageOrganization(context.role);
 
-  const statsCards = [
-    {
-      label: "AI employees",
-      value: `${stats.activeEmployees}/${stats.employees}`,
-      hint: "Active / total",
-    },
-    {
-      label: "Ready knowledge",
-      value: String(stats.readyDocuments),
-      hint: "Indexed documents",
-    },
-    {
-      label: "Conversations",
-      value: String(stats.conversations),
-      hint: "Across all channels",
-    },
-    {
-      label: "Verified actions",
-      value: String(stats.executedActions),
-      hint: `${stats.handoffs} handoff${stats.handoffs === 1 ? "" : "s"} recorded`,
-    },
+  const metrics = [
+    { label: "Active employees", value: stats.activeEmployees, detail: `of ${counts.format(stats.employees)} employees`, href: "/employees" },
+    { label: "Ready documents", value: stats.readyDocuments, detail: "Approved knowledge", href: "/knowledge" },
+    { label: "Conversations", value: stats.conversations, detail: "Across all channels", href: "/conversations" },
+    { label: "Verified actions", value: stats.executedActions, detail: `${counts.format(stats.handoffs)} recorded handoffs`, href: "/follow-ups" },
   ];
-
   const checklist = [
-    {
-      title: "Create an AI employee",
-      body: "Persona, goals, tools, knowledge access and lifecycle.",
-      href: "/employees",
-      done: stats.employees > 0,
-      action: "Manage employees",
-    },
-    {
-      title: "Add approved knowledge",
-      body: "Paste text or upload TXT, Markdown, CSV, JSON or PDF.",
-      href: "/knowledge",
-      done: stats.readyDocuments > 0,
-      action: "Add knowledge",
-    },
-    {
-      title: "Test the Brain",
-      body: "Run the exact production path without public exposure.",
-      href: "/employees",
-      done: stats.conversations > 0,
-      action: "Open an employee",
-    },
-    {
-      title: "Share a public employee",
-      body: "Only active employees answer. Add allowed origins before embedding.",
-      href: "/employees",
-      done: stats.activeEmployees > 0,
-      action: "Activate an employee",
-    },
+    { title: "Create an employee", href: "/employees", done: stats.employees > 0 },
+    { title: "Index approved knowledge", href: "/knowledge", done: stats.readyDocuments > 0 },
+    { title: "Start a conversation", href: "/conversations", done: stats.conversations > 0 },
+    { title: "Activate an employee", href: "/employees", done: stats.activeEmployees > 0 },
   ];
+  const completed = checklist.filter((item) => item.done).length;
 
   return (
-    <>
-      <PageHeader
-        eyebrow="Workspace"
-        title={context.activeOrganization.name}
-        description="Employees, approved knowledge and governed conversations — all scoped to this organization by Postgres row-level security."
-        actions={
-          <div className="flex items-center gap-2">
-            <span className="badge">{roleLabel(context.role)}</span>
-            {canManage && (
-              <Link href="/employees/new" className="btn btn-primary btn-sm">
-                New employee
-              </Link>
-            )}
+    <div className="overview">
+      <header className="overview-hero">
+        <div className="overview-orbit" aria-hidden="true"><span /><span /><span /><i /></div>
+        <div className="overview-hero-content">
+          <p className="overview-kicker">Workspace overview</p>
+          <h1>{context.activeOrganization.name}</h1>
+          <p className="overview-members">{roleLabel(context.role)} · <Link href="/team">{memberCount} member{memberCount === 1 ? "" : "s"}</Link></p>
+          <div className="overview-actions">
+            {canManage && <Link href="/employees/new" className="overview-primary">New employee <span aria-hidden="true">↗</span></Link>}
+            <Link href="/conversations" className="overview-secondary">Open conversations</Link>
           </div>
-        }
-      />
-
-      {provider.mode === "disabled" && (
-        <div className="notice notice-error mb-4" role="alert">
-          {provider.detail}
         </div>
-      )}
+      </header>
 
-      {!serviceRole && (
-        <div className="notice mb-4">
-          <span className="badge badge-warn shrink-0">Server key</span>
-          <span>
-            <code className="font-mono text-[11px]">
-              SUPABASE_SERVICE_ROLE_KEY
-            </code>{" "}
-            is not set. Brain execution and public chat stay disabled until the
-            server-only key is added. It is never sent to the browser.
-          </span>
-        </div>
-      )}
+      {provider.mode === "disabled" && <p className="notice notice-error" role="alert">{provider.detail}</p>}
+      {!serviceRole && <p className="notice" role="alert">Add the server-only Supabase key to enable Brain execution and public chat.</p>}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {statsCards.map((stat) => (
-          <div key={stat.label} className="panel p-5">
-            <p className="eyebrow text-[8.5px]">{stat.label}</p>
-            <p className="mt-2 text-[25px] font-medium tracking-[-0.03em]">
-              {stat.value}
-            </p>
-            <p className="mt-1 text-[11px] text-faint">{stat.hint}</p>
-          </div>
+      <ul className="overview-metrics" aria-label="Workspace activity">
+        {metrics.map(({ label, value, detail, href }) => (
+          <li key={label}>
+            <Link href={href}>
+              <span className="overview-metric-label">{label}</span>
+              <div className="overview-metric-value"><strong>{counts.format(value)}</strong><span>{detail}</span></div>
+              <span className="overview-metric-arrow" aria-hidden="true">↗</span>
+            </Link>
+          </li>
         ))}
-      </div>
+      </ul>
 
-      <div className="mt-3 grid gap-3 lg:grid-cols-[1.15fr_0.85fr]">
-        <section className="panel">
-          <div className="panel-head">
-            <h2 className="text-[13.5px] font-medium">Launch checklist</h2>
-            <span className="badge">
-              {checklist.filter((item) => item.done).length}/{checklist.length}
-            </span>
+      <div className="overview-grid">
+        <section className="overview-panel" aria-labelledby="overview-conversations">
+          <div className="overview-panel-head">
+            <h2 id="overview-conversations">Recent conversations</h2>
+            <Link href="/conversations">View all <span aria-hidden="true">↗</span></Link>
           </div>
-          <ul>
-            {checklist.map((item) => (
-              <li
-                key={item.title}
-                className="flex items-start justify-between gap-4 border-b border-line px-5 py-4 last:border-b-0"
-              >
-                <div className="flex min-w-0 gap-3">
-                  <span
-                    className={
-                      item.done
-                        ? "mt-1 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-accent text-[9px] font-bold text-accent-ink"
-                        : "mt-1 h-4 w-4 shrink-0 rounded-full border border-line-strong"
-                    }
-                    aria-hidden="true"
-                  >
-                    {item.done ? "✓" : ""}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[12.5px] font-medium">{item.title}</p>
-                    <p className="mt-1 text-[11px] leading-relaxed text-faint">
-                      {item.body}
-                    </p>
-                  </div>
-                </div>
-                <Link
-                  href={item.href}
-                  className="btn btn-ghost btn-sm shrink-0"
-                >
-                  {item.action}
+          {conversations.length === 0 ? (
+            <div className="overview-empty">
+              <p>No conversations yet. Open an employee’s Playground to start your first test conversation.</p>
+              <Link href="/employees" className="btn btn-ghost btn-sm">Open employees</Link>
+            </div>
+          ) : (
+            <ul className="overview-activity">
+              {conversations.map((conversation) => {
+                const channel = CONVERSATION_CHANNELS.find(({ value }) => value === conversation.channel);
+                const status = CONVERSATION_STATUSES.find(({ value }) => value === conversation.status);
+                return (
+                  <li key={conversation.id}>
+                    <Link href={`/conversations/${conversation.id}`}>
+                      <span className="overview-activity-mark" aria-hidden="true">{conversation.employeeName.slice(0, 1)}</span>
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{conversation.employeeName}</p>
+                        <p className="mt-0.5 text-xs text-muted">{channel?.label ?? conversation.channel} · {status?.label ?? conversation.status}</p>
+                      </div>
+                      <time dateTime={conversation.lastMessageAt}>{formatConversationTime(conversation.lastMessageAt)} IST</time>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+        <section className="overview-panel" aria-labelledby="overview-checklist">
+          <div className="overview-panel-head">
+            <h2 id="overview-checklist">Launch checklist</h2><span>{completed}/{checklist.length} done</span>
+          </div>
+          <progress className="overview-progress" value={completed} max={checklist.length} aria-label="Launch checklist progress" />
+          <ul className="overview-checklist">
+            {checklist.map(({ title, href, done }) => (
+              <li key={title}>
+                <Link href={href}>
+                  <span className={done ? "overview-check-done" : ""} aria-hidden="true">{done ? "✓" : ""}</span>
+                  {title}
+                  <small>{done ? "Done" : "Open"}</small>
                 </Link>
               </li>
             ))}
           </ul>
         </section>
-
-        <section className="panel">
-          <div className="panel-head">
-            <h2 className="text-[13.5px] font-medium">Recent conversations</h2>
-            <Link
-              href="/conversations"
-              className="text-[11px] text-muted hover:text-ink"
-            >
-              View all
-            </Link>
-          </div>
-
-          {conversations.length === 0 ? (
-            <div className="p-5">
-              <p className="text-[12.5px] text-muted">
-                No conversations yet. Open an employee and use the internal
-                playground to exercise the same Brain path customers use.
-              </p>
-              <Link
-                href="/employees"
-                className="btn btn-ghost btn-sm mt-4"
-              >
-                Open employees
-              </Link>
-            </div>
-          ) : (
-            <ul>
-              {conversations.map((conversation) => (
-                <li
-                  key={conversation.id}
-                  className="border-b border-line last:border-b-0"
-                >
-                  <Link
-                    href={`/conversations/${conversation.id}`}
-                    className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-raised-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-[12.5px]">
-                        {conversation.employeeName}
-                      </p>
-                      <p className="mt-0.5 font-mono text-[9.5px] uppercase tracking-[0.08em] text-faint">
-                        {conversation.channel} · {conversation.status}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-[10.5px] text-faint">
-                      {formatDate(conversation.lastMessageAt)}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
       </div>
 
-      <div className="mt-3 grid gap-3 lg:grid-cols-2">
-        <section className="panel p-5">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[13.5px] font-medium">Model routing</h2>
-            <span
-              className={
-                provider.mode === "experiential"
-                  ? "badge badge-accent"
-                  : "badge badge-warn"
-              }
-            >
-              {provider.mode}
-            </span>
-          </div>
-          <dl className="mt-4 space-y-3">
-            {[
-              ["Provider", provider.label],
-              ["Chat model", provider.model],
-              ["Embedding model", provider.embeddingModel],
-              ["Vector size", String(provider.dimensions)],
-            ].map(([label, value]) => (
-              <div key={label} className="flex items-center justify-between gap-4">
-                <dt className="text-[11.5px] text-faint">{label}</dt>
-                <dd className="truncate font-mono text-[10.5px] text-muted">
-                  {value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-4 border-t border-line pt-4 text-[11px] leading-relaxed text-faint">
-            {provider.detail}
-          </p>
-        </section>
-
-        <section className="panel p-5">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[13.5px] font-medium">Governed by default</h2>
-            <span className="badge badge-accent">Phases 2–6</span>
-          </div>
-          <ul className="mt-4 space-y-3">
-            {[
-              "Employees, lifecycle and tool allowlists are tenant-scoped by RLS.",
-              "Knowledge retrieval is organization-scoped, with employee-level scopes.",
-              "Sensitive actions use single-use confirmation, leases and fencing.",
-              "Timeouts stay uncertain; successful actions are reconciled before claiming success.",
-              "Injection attempts are blocked before any model call.",
-            ].map((item) => (
-              <li
-                key={item}
-                className="flex gap-2.5 text-[11.5px] leading-[1.6] text-muted"
-              >
-                <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-accent" />
-                {item}
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
-
-      <p className="mt-4 px-1 text-[10.5px] leading-relaxed text-faint">
-        {memberCount} member{memberCount === 1 ? "" : "s"} in this workspace.
-        Open an employee’s Playground to test browser voice or rehearse a call.
-      </p>
-    </>
+      <details className="overview-panel overview-provider">
+        <summary>Model routing <span className={provider.mode === "experiential" ? "badge badge-accent" : "badge badge-warn"}>{provider.label}</span></summary>
+        <dl>
+          <div><dt>Chat model</dt><dd>{provider.model ?? "Unavailable"}</dd></div>
+          <div><dt>Embedding model</dt><dd>{provider.embeddingModel ?? "Unavailable"}</dd></div>
+          <div><dt>Vector size</dt><dd>{provider.dimensions}</dd></div>
+        </dl>
+        <p>{provider.detail}</p>
+      </details>
+    </div>
   );
 }
