@@ -6,6 +6,12 @@ the existing employee conversation, and plays the reply. New speech clears
 buffered playback. Hang-up cancels local work and discards queued audio. An
 already-submitted Brain turn can still finish at the application server.
 
+The bridge drops carrier frames marked as outbound and ignores an exact
+transcription of a recent spoken reply during playback or its short echo
+window. It asks the caller to repeat once until it hears usable speech.
+For a caller-requested close, it plays the final reply once, then closes the
+inbound media stream or requests the existing outbound carrier hangup.
+
 ## Local setup
 
 Use Python 3.12, whisper.cpp's HTTP inference server, and the Piper HTTP server.

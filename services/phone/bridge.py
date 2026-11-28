@@ -112,7 +112,7 @@ class Speech:
             reply = json.loads(await bounded_body(response, 65536))
             if reply.get("turn") != turn or not isinstance(reply.get("text"), str) or not reply["text"].strip():
                 raise ValueError("Invalid conversation reply.")
-            return reply["text"], outbound and reply.get("endCall") is True
+            return reply["text"], reply.get("endCall") is True
 
     async def hangup(self, leg):
         headers = {"Authorization": "Bearer " + self.config.bridge_key}
@@ -145,6 +145,13 @@ def needs_repeat(text, language):
     letters = [char for char in text if char.isalpha()]
     unrelated = sum(not ("ఀ" <= c <= "౿" or "LATIN" in unicodedata.name(c, "")) for c in letters)
     return unrelated >= 3 and unrelated * 2 > len(letters)
+
+
+def speech_key(text):
+    return " ".join("".join(
+        char if unicodedata.category(char)[0] in "LMN" else " "
+        for char in unicodedata.normalize("NFKC", text).casefold()
+    ).split())
 
 
 class Utterances:
@@ -215,6 +222,7 @@ async def stream(ws, leg, config, speech, outbound=False):
     capture = Utterances(rate)
     generation = 0
     playback = None
+    last_spoken = ("", 0.0)
     closing = False
     playback_finished = asyncio.Event()
 
@@ -222,12 +230,13 @@ async def stream(ws, leg, config, speech, outbound=False):
         await ws.send_json({"event": event, "stream_sid": sid, **fields})
 
     async def play(reply, revision, label):
-        nonlocal playback
+        nonlocal playback, last_spoken
         if revision != generation:
             return
         pcm = await at_stage("synthesis", speech.synthesize(reply, rate))
         data = audioop.lin2ulaw(pcm, 2) if mulaw else pcm
         silence = b"\xff" if mulaw else b"\0"
+        spoken_key = speech_key(reply)
         # Exotel requires outbound packets of at least 3,200 bytes.
         for offset in range(0, len(data), 3200):
             if revision != generation:
@@ -235,6 +244,7 @@ async def stream(ws, leg, config, speech, outbound=False):
             playback = label
             packet = data[offset:offset + 3200].ljust(3200, silence)
             await send("media", media={"payload": base64.b64encode(packet).decode("ascii")})
+            last_spoken = (spoken_key, time.monotonic())
             await asyncio.sleep(3200 / (rate * (1 if mulaw else 2)))
         if playback and revision == generation:
             await send("mark", mark={"name": playback})
@@ -245,16 +255,24 @@ async def stream(ws, leg, config, speech, outbound=False):
         nonlocal closing
         turn = 0
         revision = 0
+        asked_to_repeat = False
         while True:
             text = None
             if turn:
-                revision, pcm = await queue.get()
-                text = await at_stage("transcription", speech.transcribe(pcm, rate))
-                if needs_repeat(text, config.recognition_language):
-                    prompt = ("క్షమించండి, మళ్లీ చెబుతారా?" if config.recognition_language == "te" and config.telugu_piper_url
-                              else "Could you say that again?")
-                    await play(prompt, revision, f"repeat-{revision}")
+                revision, pcm, possible_echo = await queue.get()
+                if revision != generation:
                     continue
+                text = await at_stage("transcription", speech.transcribe(pcm, rate))
+                if revision != generation or (possible_echo and speech_key(text) == possible_echo):
+                    continue
+                if needs_repeat(text, config.recognition_language):
+                    if not asked_to_repeat:
+                        prompt = ("క్షమించండి, మళ్లీ చెబుతారా?" if config.recognition_language == "te" and config.telugu_piper_url
+                                  else "Could you say that again?")
+                        await play(prompt, revision, f"repeat-{revision}")
+                        asked_to_repeat = True
+                    continue
+                asked_to_repeat = False
             reply, end_call = await at_stage("conversation", speech.reply(leg, turn, text, outbound))
             if end_call:
                 closing = True
@@ -264,13 +282,15 @@ async def stream(ws, leg, config, speech, outbound=False):
                     await asyncio.wait_for(playback_finished.wait(), timeout=2)
                 except TimeoutError:
                     pass
-                await at_stage("hangup", speech.hangup(leg))
+                if outbound:
+                    await at_stage("hangup", speech.hangup(leg))
                 return
             await play(reply, revision, f"turn-{turn}")
             turn += 1
 
     async def listen():
-        nonlocal generation, playback
+        nonlocal generation, playback, last_spoken
+        possible_echo = ""
         async for item in ws:
             if item.type not in (WSMsgType.TEXT, WSMsgType.BINARY):
                 break
@@ -282,20 +302,30 @@ async def stream(ws, leg, config, speech, outbound=False):
                 return
             if kind == "mark" and event["mark"]["name"] == playback:
                 playback = None
+                last_spoken = (last_spoken[0], time.monotonic())
                 playback_finished.set()
             if kind != "media" or closing:
                 continue
-            data = base64.b64decode(event["media"]["payload"], validate=True)
+            media = event["media"]
+            if media.get("track") in ("outbound", "outbound_track"):
+                continue
+            data = base64.b64decode(media["payload"], validate=True)
             if not 0 < len(data) <= 100000 or (not mulaw and len(data) % 2):
                 raise ValueError("Invalid audio packet.")
             for action, pcm in capture.feed(audioop.ulaw2lin(data, 2) if mulaw else data):
                 if action == "speech":
+                    spoken_key, spoken_at = last_spoken
+                    possible_echo = spoken_key if len(spoken_key.split()) >= 3 and (
+                        playback or time.monotonic() - spoken_at <= 1.5
+                    ) else ""
                     generation += 1
                     if playback:
                         await send("clear")
                         playback = None
                 else:
-                    queue.put_nowait((generation, pcm))
+                    if queue.full():
+                        queue.get_nowait()
+                    queue.put_nowait((generation, pcm, possible_echo))
 
     tasks = [asyncio.create_task(listen()), asyncio.create_task(answer())]
     try:

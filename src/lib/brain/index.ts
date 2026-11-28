@@ -1,6 +1,9 @@
 import "server-only";
 
-import { callRehearsalOpening, CALLBACK_REHEARSAL_INSTRUCTIONS, CALL_REHEARSAL_INSTRUCTIONS, outboundPermission } from "./call-rehearsal";
+import {
+  callRehearsalOpening, INCOMING_CALL_INSTRUCTIONS,
+  callerWantsToEnd, callTextKey, isPlainCallAgreement, outboundPermission, stripUnrequestedSignOff,
+} from "./call-rehearsal";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError, isAppError, ToolOutcomeUnknownError } from "@/lib/errors";
@@ -99,6 +102,18 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
   const requestId = randomUUID();
   const userText = input.userText.trim().slice(0, channel === "web" ? 2000 : 4000);
   const screen = screenInput(userText);
+  const callHistory = callDirection ? await listRecentMessages(service, conversation.id, 18) : undefined;
+  const previousCallReply = callHistory?.findLast(({ role }) => role === "assistant");
+  const telugu = /[\u0c00-\u0c7f]/u.test(userText);
+  if (callDirection && (conversation.status === "closed" ||
+      previousCallReply?.metadata.callEnded === true || previousCallReply?.metadata.outboundEnded === true)) {
+    return { text: telugu ? "ఈ కాల్ ముగిసింది." : "This call has ended.", citations: [], endCall: true };
+  }
+  let outboundAccepted = callDirection === "outbound" && Boolean(callHistory?.some(({ role, metadata, content }) =>
+    role === "assistant" ? metadata.outboundAccepted === true
+      : role === "user" && metadata.callDirection === "outbound" && metadata.risk !== "high" &&
+        outboundPermission(content) === "accepted",
+  ));
 
   const userMessage = await insertMessage(service, {
     organizationId: employee.organizationId,
@@ -122,7 +137,6 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
       metadata: { channel, ...metadata },
     });
 
-  let outboundAccepted = false;
   const persist = async (
     text: string,
     citations: BrainReply["citations"],
@@ -135,7 +149,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
       role: "assistant",
       content: text,
       citations,
-      metadata,
+      metadata: { ...metadata, ...(outboundAccepted && { outboundAccepted: true }) },
     });
     await touchConversation(
       service,
@@ -151,31 +165,49 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     return { text: SAFE_INJECTION_REPLY, citations: [], blocked: true };
   }
 
-  const history = await listRecentMessages(service, conversation.id, 18);
+  const history = callHistory
+    ? [...callHistory.slice(-17), userMessage]
+    : await listRecentMessages(service, conversation.id, 18);
   const lastAssistant = history.findLast((message) => message.role === "assistant");
   const lastMetadata = lastAssistant?.metadata;
   let firstOutboundAcceptance = false;
-  if (callDirection === "outbound") {
+  const finishCall = async (text: string) => {
+    await persist(text, [], { callEnded: true }, "closed");
+    await audit("chat.replied", { citationCount: 0, callEnded: true });
+    return { text, citations: [], endCall: true };
+  };
+  if (callDirection && callerWantsToEnd(userText, callDirection === "outbound")) {
+    return finishCall(callDirection === "inbound"
+      ? (telugu ? "కాల్ చేసినందుకు ధన్యవాదాలు. వీడ్కోలు." : "Thanks for calling. Goodbye.")
+      : (telugu ? "సరే. మీ సమయానికి ధన్యవాదాలు." : "Of course. Thank you for your time."));
+  }
+  if (callDirection === "outbound" && !outboundAccepted) {
     const response = outboundPermission(userText);
-    const telugu = /[\u0c00-\u0c7f]/u.test(userText);
-    const ended = conversation.status === "closed" || lastMetadata?.outboundEnded === true;
-    outboundAccepted = lastMetadata?.outboundAccepted === true;
-    if (ended || response === "declined") {
-      const text = ended
-        ? (telugu ? "ఈ కాల్ ముగిసింది." : "This call has ended.")
-        : (telugu ? "సరే. మీ సమయానికి ధన్యవాదాలు." : "Of course. Thank you for your time.");
-      await persist(text, [], { outboundEnded: true }, "closed");
-      await audit("chat.replied", { citationCount: 0, outboundEnded: true });
-      return { text, citations: [], ...(channel === "phone" && { endCall: true }) };
+    if (response === "declined") {
+      return finishCall(telugu ? "సరే. మీ సమయానికి ధన్యవాదాలు." : "Of course. Thank you for your time.");
     }
-    if (!outboundAccepted && response !== "accepted") {
-      const text = telugu ? "ఇప్పుడు మాట్లాడవచ్చా?" : "Is now a good time to talk?";
+    if (response === "unclear") {
+      if (callHistory?.some(({ role, metadata }) => role === "assistant" && metadata.outboundPermissionPrompt === true) ||
+          ["is now a good time to talk", "ఇప్పుడు మాట్లాడవచ్చా"].includes(callTextKey(previousCallReply?.content ?? ""))) {
+        return finishCall(telugu ? "సరే. మీ సమయానికి ధన్యవాదాలు." : "I’ll let you go. Thank you for your time.");
+      }
+      const purpose = requestedCallback ? "I’m returning your requested call." : "I’m calling to introduce our business.";
+      const text = telugu ? "కొద్దిసేపు మాట్లాడవచ్చా?"
+        : /\b(?:who (?:is this|are you)|what is this about|why are you calling)\b/iu.test(userText)
+          ? `This is ${employee.name}, the AI assistant for ${organizationName}. ${purpose} May I continue?`
+          : "May I continue for a moment?";
+      await persist(text, [], { outboundPermissionPrompt: true });
+      await audit("chat.replied", { citationCount: 0 });
+      return { text, citations: [] };
+    }
+    firstOutboundAcceptance = true;
+    outboundAccepted = true;
+    if (requestedCallback && isPlainCallAgreement(userText)) {
+      const text = telugu ? "ధన్యవాదాలు. మీకు ఎలా సహాయం చేయగలను?" : "Thanks. What can I help you with today?";
       await persist(text, []);
       await audit("chat.replied", { citationCount: 0 });
       return { text, citations: [] };
     }
-    firstOutboundAcceptance = !outboundAccepted;
-    outboundAccepted = true;
   }
 
   const isOpeningGreeting = !callDirection && history.length === 1 &&
@@ -216,7 +248,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
 
   const provider = input.provider ?? getAiProvider();
   const usageScope = { organizationId: employee.organizationId, employeeId: employee.id, service };
-  const isOutboundIntroduction = firstOutboundAcceptance && !requestedCallback;
+  const isOutboundIntroduction = firstOutboundAcceptance && !requestedCallback && isPlainCallAgreement(userText);
   const searchOfferings = isOpeningGreeting || isOutboundIntroduction;
   const query = searchOfferings
     ? "products OR services OR catalog OR sell OR offer OR price"
@@ -277,7 +309,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     ? callRehearsalOpening(callDirection, employee.name, organizationName, requestedCallback)
     : employee.greeting;
   if ((channel === "internal" || isOpeningGreeting) && opening.trim()) {
-    if (history.length === 1 || callDirection) {
+    if (history.length === 1) {
       conversationMessages.unshift({ role: "assistant", content: opening.slice(0, 2400) });
     }
   }
@@ -289,12 +321,15 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
         (calendar
           ? `\nCurrent time is ${new Date().toISOString()}. The business calendar uses ${calendar.timezone}. Ask for an unambiguous slot before using a calendar tool. Report availability only from a calendar check. A free time is not a confirmed appointment.`
           : "") +
-        (channel === "phone" && requestedCallback
-          ? `\n${CALLBACK_REHEARSAL_INSTRUCTIONS} The customer has agreed to talk. Use short spoken replies. Only answer questions. No external actions are available.`
-          : channel === "phone"
-          ? "\nThis is an incoming phone call. Use short, spoken replies in the caller’s language. The opening greeting is already in the transcript. Only answer questions. No actions or callbacks are available on this line."
-          : callDirection
-          ? `\nPrivate phone rehearsal. ${requestedCallback ? CALLBACK_REHEARSAL_INSTRUCTIONS : CALL_REHEARSAL_INSTRUCTIONS[callDirection]} ${outboundAccepted ? " The customer has agreed to talk." : ""} Use brief, spoken replies and never claim to have placed a call, booked anything, or sent a follow-up. Do not flag knowledge gaps in this rehearsal.`
+        (callDirection
+          ? `\n${channel === "internal" ? "Private phone rehearsal. " : ""}${callDirection === "inbound"
+            ? INCOMING_CALL_INSTRUCTIONS
+            : requestedCallback
+              ? "This is a requested service callback. The customer has already agreed to talk. Answer the question they raised. Do not pitch products or invent a previous conversation."
+              : isOutboundIntroduction
+                ? "The customer has already agreed to a sales introduction. Briefly mention one or two offerings from the approved knowledge and ask one relevant question."
+                : "The customer has already agreed to continue this sales call. Answer their latest question directly and avoid restarting the pitch."
+          } Use brief, spoken replies in the caller’s language. The opening greeting has already happened. Do not restart the conversation or say goodbye during an active exchange. Use at most one focused question. Do not promise or perform external actions.${channel === "internal" ? " Do not flag knowledge gaps in this rehearsal." : ""}`
           : "") +
         (isOpeningGreeting
           ? "\nThe customer has just greeted you and already saw the opening greeting. Acknowledge them briefly without repeating the opener. Introduce the business by naming one or two products or services actually described in the knowledge excerpts. Then ask one helpful browsing question tied to those offerings. If the excerpts contain no product or service information, say you don’t have an overview and ask what they’re looking for. Do not list a full catalog, invent details, offer a handoff, or mark a greeting as a knowledge gap."
@@ -321,7 +356,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
       tools: tools.length > 0 ? tools : undefined,
       requestId,
       temperature: 0.2,
-      maxOutputTokens: 600,
+      maxOutputTokens: callDirection ? 240 : 600,
     });
   } catch (error) {
     logger.error("brain.provider_failed", {
@@ -330,9 +365,14 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
       organizationId: employee.organizationId,
       error,
     });
-    await persist(SAFE_PROVIDER_FAILURE, [], { providerFailed: true });
+    const text = callDirection
+      ? (lastMetadata?.providerFailed === true
+        ? (telugu ? "ఆ సమాచారాన్ని ఇప్పటికీ నిర్ధారించలేకపోతున్నాను." : "I still can’t verify that information for you.")
+        : (telugu ? "క్షమించండి, ఆ సమాచారాన్ని ఇప్పుడు చూడలేకపోతున్నాను." : "I’m having trouble checking that information right now."))
+      : SAFE_PROVIDER_FAILURE;
+    await persist(text, [], { providerFailed: true });
     await audit("chat.provider_failed");
-    return { text: SAFE_PROVIDER_FAILURE, citations: [] };
+    return { text, citations: [] };
   }
 
   await recordProviderUsage(usageScope, requestId, "chat", [completion]);
@@ -365,7 +405,32 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
 
   if (!toolCall) {
     const knowledgeMarker = /(?:^|\n)\s*\[KNOWLEDGE_GAP\]\s*$/u;
-    const replyText = completion.text.replace(knowledgeMarker, "").trim();
+    const rawReply = completion.text.replace(knowledgeMarker, "").trim();
+    const replyText = callDirection ? stripUnrequestedSignOff(rawReply) : rawReply;
+    if (callDirection && callHistory) {
+      const replyKey = callTextKey(replyText);
+      const replyDigest = replyKey ? hashToken(replyKey) : undefined;
+      const precedingQuestion = callHistory.findLast(({ role }) => role === "user");
+      const sameQuestion = precedingQuestion && callTextKey(precedingQuestion.content) === callTextKey(userText);
+      const explicitlyRepeats = /^(?:could you |can you |please )?(?:repeat|say that again)\b/iu.test(userText);
+      const repeatsOpening = replyKey === callTextKey(opening) ||
+        /^(?:is now a good time(?: to talk| for a quick introduction)?|may i continue(?: for a moment)?|ఇప్పుడు మాట్లాడవచ్చా|కొద్దిసేపు మాట్లాడవచ్చా)$/u.test(replyKey);
+      const priorAnswerMatches = callHistory.slice(-6).some(({ role, content }) =>
+        role === "assistant" && callTextKey(content) === replyKey,
+      );
+      const repeatedSuppressedReply = replyDigest !== undefined && lastMetadata?.callSuppressedReply === replyDigest;
+      const duplicate = !sameQuestion && !explicitlyRepeats && (priorAnswerMatches || repeatedSuppressedReply) && completion.knowledgeGap !== true &&
+        !knowledgeMarker.test(completion.text);
+      if (!replyKey || repeatsOpening || duplicate) {
+        const clarify = lastMetadata?.callReplyRecovery !== "clarified";
+        const text = clarify
+          ? (telugu ? "మీరు ఏ వివరాన్ని తెలుసుకోవాలనుకుంటున్నారు?" : "I may have missed that. Which detail would you like me to check?")
+          : (telugu ? "ఆ వివరాన్ని ఇప్పుడే నిర్ధారించలేకపోతున్నాను." : "I can’t verify that detail right now.");
+        await persist(text, [], { callReplyRecovery: clarify ? "clarified" : "unverified", ...(replyDigest && { callSuppressedReply: replyDigest }) });
+        await audit("chat.replied", { callReplyRecovery: true });
+        return { text, citations: [] };
+      }
+    }
     const guarded = guardAssistantOutput(replyText, {
       verifiedAction: false,
       retrievedTitles,

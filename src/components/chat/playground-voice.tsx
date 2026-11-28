@@ -14,6 +14,7 @@ export type PlaybackPosition = { id: string; start: number; end: number };
 
 export function PlaygroundVoice({
   disabled,
+  endAfterReply = false,
   reply,
   replyId,
   playbackControl,
@@ -25,6 +26,7 @@ export function PlaygroundVoice({
   onVoiceTurn,
 }: {
   disabled: boolean;
+  endAfterReply?: boolean;
   reply?: string;
   replyId?: string;
   playbackControl: Ref<PlaybackControl>;
@@ -224,8 +226,8 @@ export function PlaygroundVoice({
   useEffect(() => {
     if (lastReplyId.current === replyId) return;
     lastReplyId.current = replyId;
-    if (voiceSession && canPlay && replyId && reply) playReply(replyId, reply, true);
-  }, [canPlay, playReply, reply, replyId, voiceSession]);
+    if (voiceSession && canPlay && replyId && reply) playReply(replyId, reply, !endAfterReply);
+  }, [canPlay, endAfterReply, playReply, reply, replyId, voiceSession]);
 
   useImperativeHandle(playbackControl, () => ({
     toggle(id, text) {

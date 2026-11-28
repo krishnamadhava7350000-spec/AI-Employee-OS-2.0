@@ -229,7 +229,7 @@ describe("Brain lifecycle", () => {
       channel: "internal" as const, callDirection: "outbound" as const,
       actor: { type: "user" as const, id: "owner-1" }, provider,
     };
-    expect((await runBrain({ ...input, userText: "Hello" })).text).toBe("Is now a good time to talk?");
+    expect((await runBrain({ ...input, userText: "Hello" })).text).toBe("May I continue for a moment?");
     expect((await runBrain({ ...input, userText: "వద్దు." })).text).toBe("సరే. మీ సమయానికి ధన్యవాదాలు.");
     expect(fake.table("conversations")[0]?.status).toBe("closed");
     expect((await runBrain({
@@ -246,7 +246,7 @@ describe("Brain lifecycle", () => {
       channel: "phone" as const, callDirection: "outbound" as const,
       actor: { type: "customer" as const, id: CONVERSATION_ID }, provider,
     };
-    expect((await runBrain({ ...input, userText: "Hi" })).text).toBe("Is now a good time to talk?");
+    expect((await runBrain({ ...input, userText: "Hi" })).text).toBe("May I continue for a moment?");
     expect(await runBrain({ ...input, userText: "No, I’m busy." })).toMatchObject({
       text: "Of course. Thank you for your time.", endCall: true,
     });
@@ -256,18 +256,18 @@ describe("Brain lifecycle", () => {
   it("rehearses a requested callback without treating acceptance as permission for a sales pitch", async () => {
     const { fake, service } = setup();
     const rpc = vi.spyOn(fake, "rpc");
-    const { provider } = fakeProvider("What would you like help with?");
+    const { provider } = fakeProvider("The price is ₹200.");
     const generateChat = vi.fn(provider.generateChat!);
     await runBrain({
       service, employee, organizationName: "Acme", conversation: { ...conversation, channel: "internal" },
       channel: "internal", callDirection: "outbound", requestedCallback: true,
-      actor: { type: "user", id: "owner-1" }, userText: "Yes", provider: { ...provider, generateChat },
+      actor: { type: "user", id: "owner-1" }, userText: "Yes, what does the red sari cost?", provider: { ...provider, generateChat },
     });
     const request = generateChat.mock.calls[0]![0];
     expect(request.messages[0]?.content).toContain("requested service callback");
     expect(request.messages[1]?.content).toContain("You asked us to call you back");
     expect(request.tools).toBeUndefined();
-    expect(rpc).toHaveBeenCalledWith("match_employee_knowledge_service", expect.objectContaining({ p_query: "Yes" }));
+    expect(rpc).toHaveBeenCalledWith("match_employee_knowledge_service", expect.objectContaining({ p_query: "Yes, what does the red sari cost?" }));
   });
 
   it.each(["inbound", "outbound"] as const)("rehearses %s calls without enabling actions", async (callDirection) => {
@@ -293,11 +293,80 @@ describe("Brain lifecycle", () => {
       callDirection === "inbound" ? "How can I help today?" : "Is now a good time",
     );
     expect(request?.messages[0]?.content).toContain(
-      callDirection === "inbound" ? "The customer called the business." : "Wait for a clear yes",
+      callDirection === "inbound" ? "The customer called the business." : "already agreed to a sales introduction",
     );
     expect(reply.action).toBeUndefined();
     expect(fake.table("brain_actions")).toHaveLength(0);
     expect(fake.table("handoffs")).toHaveLength(0);
+  });
+
+  it.each([
+    { channel: "phone", requestedCallback: true },
+    { channel: "internal", requestedCallback: true },
+    { channel: "internal", requestedCallback: false },
+  ] as const)("keeps permission and context through successive $channel outbound turns (callback=$requestedCallback)", async ({ channel, requestedCallback }) => {
+    const { fake, service } = setup();
+    const { provider } = fakeProvider("The car costs ₹200. Have a good day. Talk to you later.");
+    const generateChat = vi.fn(provider.generateChat!)
+      .mockResolvedValueOnce({ text: "The car costs ₹200. Have a good day. Talk to you later.", toolCalls: [], finishReason: "stop", providerId: "fake", model: "fake" })
+      .mockResolvedValueOnce({ text: "The bus costs ₹600.", toolCalls: [], finishReason: "stop", providerId: "fake", model: "fake" })
+      .mockResolvedValueOnce({ text: "It seats six.", toolCalls: [], finishReason: "stop", providerId: "fake", model: "fake" });
+    const input = {
+      service, employee, organizationName: "Acme", conversation: { ...conversation, channel },
+      channel, callDirection: "outbound" as const, requestedCallback,
+      actor: { type: "customer" as const, id: "caller" }, provider: { ...provider, generateChat },
+    };
+    expect((await runBrain({ ...input, userText: "Yeah, what does the car cost?" })).text).toBe("The car costs ₹200.");
+    expect((await runBrain({ ...input, userText: "No, I meant the bus." })).text).toBe("The bus costs ₹600.");
+    expect((await runBrain({ ...input, userText: "How many people can ride?" })).text).toBe("It seats six.");
+    expect(generateChat).toHaveBeenCalledTimes(3);
+    expect(generateChat.mock.calls[1]?.[0].messages).toContainEqual({ role: "assistant", content: "The car costs ₹200." });
+    expect(generateChat.mock.calls[1]?.[0].messages.some(({ content, role }) => role === "assistant" && content.includes("Is now a good time"))).toBe(false);
+    const replies = fake.table("messages").filter(({ role }) => role === "assistant");
+    expect(replies.every(({ metadata }) => (metadata as Record<string, unknown>).outboundAccepted === true)).toBe(true);
+  });
+
+  it("asks one follow-up for unclear outbound consent and closes if consent is still unclear", async () => {
+    const { fake, service } = setup();
+    const { provider, calls } = fakeProvider("A sales pitch");
+    const input = {
+      service, employee, organizationName: "Acme", conversation: { ...conversation, channel: "internal" as const },
+      channel: "internal" as const, callDirection: "outbound" as const,
+      actor: { type: "user" as const, id: "owner-1" }, provider,
+    };
+    expect((await runBrain({ ...input, userText: "Who is this?" })).text).toContain("Ava, the AI assistant for Acme");
+    expect(await runBrain({ ...input, userText: "Hello?" })).toMatchObject({ endCall: true });
+    expect(await runBrain({ ...input, userText: "Hello again?" })).toMatchObject({ endCall: true });
+    expect(fake.table("messages")).toHaveLength(4);
+    expect(calls()).toBe(0);
+  });
+
+  it("rejects agreement followed by a refusal and handles plain callback acceptance without another permission prompt", async () => {
+    const { service } = setup();
+    const { provider, calls } = fakeProvider("A sales pitch");
+    const input = {
+      service, employee, organizationName: "Acme", conversation: { ...conversation, channel: "phone" as const },
+      channel: "phone" as const, callDirection: "outbound" as const,
+      actor: { type: "customer" as const, id: "caller" }, provider,
+    };
+    expect((await runBrain({ ...input, userText: "అవును." })).text).toBe("ధన్యవాదాలు. మీకు ఎలా సహాయం చేయగలను?");
+    const other = setup();
+    expect(await runBrain({ ...input, service: other.service, userText: "Yes, but not now." })).toMatchObject({ endCall: true });
+    expect(calls()).toBe(0);
+  });
+
+  it("suppresses irrelevant repeated inbound answers and still lets the caller ask to hear an answer again", async () => {
+    const { fake, service } = setup();
+    const { provider, calls } = fakeProvider("The car costs ₹200.");
+    const input = { service, employee, organizationName: "Acme", conversation: { ...conversation, channel: "phone" as const },
+      channel: "phone" as const, actor: { type: "customer" as const, id: "caller" }, provider };
+    expect((await runBrain({ ...input, userText: "What does the car cost?" })).text).toBe("The car costs ₹200.");
+    expect((await runBrain({ ...input, userText: "Can you repeat that?" })).text).toBe("The car costs ₹200.");
+    expect((await runBrain({ ...input, userText: "And the bus?" })).text).toContain("Which detail");
+    expect((await runBrain({ ...input, userText: "The blue bus." })).text).toBe("I can’t verify that detail right now.");
+    expect(await runBrain({ ...input, userText: "Thanks, bye." })).toMatchObject({ text: "Thanks for calling. Goodbye.", endCall: true });
+    expect(fake.table("conversations")[0]?.status).toBe("closed");
+    expect(calls()).toBe(4);
   });
 
   it("includes the visible playground greeting on the first turn and uses saved history thereafter", async () => {

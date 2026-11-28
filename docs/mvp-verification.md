@@ -219,3 +219,17 @@ The configured live Supabase project returned HTTP 200 for public health and 401
 for the server credential. The launch migration was applied only to the isolated
 database. Live staging validation and launch approval remain open. Follow the
 [launch readiness guide](launch-readiness.md) for the remaining checks.
+
+## Call conversation regression
+
+In the isolated production build, simulated incoming calls and requested
+callbacks advanced through three questions and one explicit closing. The latest
+turn could be replayed by the bridge without creating another transcript entry.
+A later turn received HTTP 409. Chromium exercised incoming, sales introduction
+and requested callback rehearsals. The closing played once, stopped automatic
+listening and offered a fresh rehearsal.
+
+TypeScript, lint, 259 application tests and the production build passed. Eight
+phone bridge fixture tests passed, including echo suppression, interruption,
+and playback before closing. The two local speech-engine tests and live carrier
+checks remain open.

@@ -48,17 +48,32 @@ it("generates a spoken reply once and replays the saved result on redelivery", a
   expect(runBrain).toHaveBeenCalledTimes(1);
   expect(runBrain).toHaveBeenCalledWith(expect.objectContaining({ channel: "phone",
     conversation: expect.objectContaining({ id: conversation, channel: "phone" }) }));
-  expect(rpc).toHaveBeenCalledWith("begin_inbound_phone_turn", expect.objectContaining({
+  expect(rpc).toHaveBeenCalledWith("begin_phone_turn", expect.objectContaining({
     p_organization: organization, p_employee: employee, p_leg: "leg", p_turn: 1,
-    p_greeting: expect.stringContaining("Aria"),
+    p_greeting: expect.stringContaining("Aria"), p_direction: "inbound",
   }));
 });
 
 it("starts a Telugu-configured call with a Telugu greeting without invoking the Brain", async () => {
   rpc.mockResolvedValue({ data: { kind: "reply", text: "నమస్కారం" } });
   expect((await post({ legId: "leg", turn: 0, language: "te" })).status).toBe(200);
-  expect(rpc).toHaveBeenCalledWith("begin_inbound_phone_turn", expect.objectContaining({
-    p_greeting: expect.stringMatching(/^నమస్కారం.*Aria/u),
+  expect(rpc).toHaveBeenCalledWith("begin_phone_turn", expect.objectContaining({
+    p_greeting: expect.stringMatching(/^నమస్కారం.*Aria/u), p_direction: "inbound",
   }));
   expect(runBrain).not.toHaveBeenCalled();
+});
+
+it.each(["inbound", "outbound"] as const)("writes and replays a terminal %s reply exactly once", async (direction) => {
+  rpc.mockResolvedValueOnce({ data: { kind: "generate", conversationId: conversation } })
+    .mockResolvedValueOnce({ data: true })
+    .mockResolvedValueOnce({ data: { kind: "reply", text: "Goodbye.", endCall: true } });
+  runBrain.mockResolvedValue({ text: "Goodbye.", endCall: true });
+  const body = { legId: "leg", turn: 1, text: "Goodbye.", ...(direction === "outbound" && { direction }) };
+  for (let i = 0; i < 2; i++) {
+    expect(await (await post(body)).json()).toEqual({ turn: 1, text: "Goodbye.", endCall: true });
+  }
+  expect(runBrain).toHaveBeenCalledTimes(1);
+  expect(rpc).toHaveBeenCalledWith("finish_phone_turn", {
+    p_conversation: conversation, p_turn: 1, p_reply: "Goodbye.", p_end: true,
+  });
 });

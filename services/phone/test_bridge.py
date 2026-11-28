@@ -140,6 +140,38 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.synthesis_paths, ["/speak", "/telugu"])
         await ws.close()
 
+    async def test_ignores_playback_echo_and_keeps_the_next_caller_turn(self):
+        ws = await self.connect(self.client, to="callee", outbound=True)
+        await self.playback(ws, 0)
+        self.transcript = "Hello, I am Aria."
+        pcm = b"\x00\x20" * 3200 + bytes(12800)
+        await self.send_audio(ws, pcm)
+        async with asyncio.timeout(4):
+            while not self.input_wavs:
+                await asyncio.sleep(0.01)
+        self.assertEqual(len(self.turns), 1)
+        self.transcript = "Yes, what does the bus cost?"
+        await self.send_audio(ws, pcm)
+        await self.playback(ws, 1)
+        self.transcript = "Can it seat six people?"
+        await self.send_audio(ws, pcm)
+        await self.playback(ws, 2)
+        self.assertEqual([turn.get("text") for turn in self.turns], [
+            None, "Yes, what does the bus cost?", "Can it seat six people?",
+        ])
+        await ws.close()
+
+    async def test_inbound_closes_the_media_stream_after_a_single_goodbye(self):
+        self.end_call = True
+        self.transcript = "Goodbye."
+        self.answer = "Thanks for calling. Goodbye."
+        ws = await self.connect(self.client)
+        await self.playback(ws, 0)
+        await self.send_audio(ws, b"\x00\x20" * 3200 + bytes(12800))
+        await self.playback(ws, 1)
+        self.assertEqual((await ws.receive()).type, WSMsgType.CLOSE)
+        self.assertEqual([turn.get("turn") for turn in self.turns], [0, 1])
+
     async def test_unusable_telugu_transcript_reprompts_without_creating_a_turn(self):
         client = await self.make_client(*(str(self.services.make_url(path))
                                           for path in ("/inference", "/speak", "/telugu")), language="te")

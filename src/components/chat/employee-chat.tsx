@@ -19,6 +19,7 @@ type Reply = {
   citations: Citation[];
   action?: ReplyAction;
   blocked?: boolean;
+  endCall?: boolean;
 };
 
 type UiMessage = {
@@ -59,7 +60,10 @@ export function EmployeeChat({
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
   const [pendingAction, setPendingAction] = useState<ReplyAction>();
+  const [callEnded, setCallEnded] = useState(false);
+  const [rehearsal, setRehearsal] = useState(0);
   const logRef = useRef<HTMLDivElement>(null);
+  const sendInFlight = useRef(false);
   const playbackControl = useRef<PlaybackControl>(null);
   const [playingMessageId, setPlayingMessageId] = useState<string | null>(null);
   const [playbackPosition, setPlaybackPosition] = useState<PlaybackPosition | null>(null);
@@ -116,6 +120,7 @@ export function EmployeeChat({
   }, []);
 
   const appendReply = (reply: Reply) => {
+    if (callDirection && reply.endCall) setCallEnded(true);
     setMessages((current) => [
       ...current,
       {
@@ -188,7 +193,7 @@ export function EmployeeChat({
   const submitDraft = async () => {
     const content = text.trim();
 
-    if (!content || pending || dictationActive || sessionState !== "ready") return;
+    if (!content || pending || sendInFlight.current || callEnded || dictationActive || sessionState !== "ready") return;
 
     if (pendingAction && /^confirm$/i.test(content)) {
       if (dictatedDraft) {
@@ -206,6 +211,8 @@ export function EmployeeChat({
   };
 
   const sendMessage = async (content: string) => {
+    if (sendInFlight.current || callEnded) return;
+    sendInFlight.current = true;
     setError(undefined);
     setPending(true);
     setMessages((current) => [
@@ -253,6 +260,7 @@ export function EmployeeChat({
           : "The message could not be delivered.",
       );
     } finally {
+      sendInFlight.current = false;
       setPending(false);
     }
   };
@@ -262,7 +270,19 @@ export function EmployeeChat({
     setText((draft) => [draft.trimEnd(), transcript].filter(Boolean).join(" ").slice(0, 4000));
   };
 
-  const disabled = pending || sessionState !== "ready";
+  const disabled = pending || callEnded || sessionState !== "ready";
+  function restartRehearsal() {
+    setMessages([]);
+    setConversationId(undefined);
+    setText("");
+    setError(undefined);
+    setDictatedDraft(false);
+    setDictationActive(false);
+    setPlayingMessageId(null);
+    setPlaybackPosition(null);
+    setCallEnded(false);
+    setRehearsal((current) => current + 1);
+  }
   const latestReply = messages.findLast((message) => message.role === "assistant");
   const speakerButton = (id: string, content: string, label: string) => {
     if (mode !== "internal" || !content.trim()) return null;
@@ -409,6 +429,13 @@ export function EmployeeChat({
         </p>
       )}
 
+      {callEnded && (
+        <div className="notice items-center justify-between">
+          <span role="status">Rehearsal ended.</span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={restartRehearsal}>Start a new rehearsal</button>
+        </div>
+      )}
+
       <form className={mode === "internal" ? "chat-form flex-col !items-stretch" : "chat-form"} onSubmit={(event) => {
         event.preventDefault();
         void submitDraft();
@@ -430,7 +457,8 @@ export function EmployeeChat({
             if (!event.repeat) void submitDraft();
           }}
           placeholder={
-            sessionState === "ready"
+            callEnded ? "Start a new rehearsal to continue"
+              : sessionState === "ready"
               ? "Ask a question or request a teammate…"
               : "Chat is unavailable"
           }
@@ -440,7 +468,9 @@ export function EmployeeChat({
         />
         {mode === "internal" ? (
           <PlaygroundVoice
+            key={rehearsal}
             disabled={disabled}
+            endAfterReply={callEnded}
             reply={latestReply?.text}
             replyId={latestReply?.id}
             playbackControl={playbackControl}
@@ -450,7 +480,7 @@ export function EmployeeChat({
             onCaptureChange={setDictationActive}
             onVoiceTurn={(transcript) => {
               const content = transcript.slice(0, 4000).trim();
-              if (!content) return;
+              if (!content || callEnded) return;
               if (text.trim() || disabled || (pendingAction && /^confirm$/i.test(content))) {
                 addTranscript(content);
                 if (pendingAction && /^confirm$/i.test(content)) {

@@ -130,7 +130,7 @@ class FakeQuery implements PromiseLike<Result> {
           this.uniqueColumns.every((column) => existing[column] === row[column]))) return [];
         const record: Row = {
           id: randomUUID(),
-          created_at: nowIso(),
+          created_at: this.client.nextCreatedAt(),
           ...row,
         };
         if (this.table === "brain_actions") {
@@ -190,6 +190,12 @@ class FakeQuery implements PromiseLike<Result> {
 }
 
 export class FakeSupabase {
+  private lastCreatedAt = 0;
+
+  nextCreatedAt(): string {
+    this.lastCreatedAt = Math.max(Date.now(), this.lastCreatedAt + 1);
+    return new Date(this.lastCreatedAt).toISOString();
+  }
   private readonly store = new Map<string, Row[]>();
 
   constructor() {

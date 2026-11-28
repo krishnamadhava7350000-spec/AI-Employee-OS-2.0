@@ -549,8 +549,9 @@ receiver has been exercised locally with fixtures. Live delivery, spoken answers
 and outbound dialing still require carrier verification.
 [Exotel event endpoint](https://developer.exotel.com/docs/exoml/event-endpoint)
 
-**Inbound phone conversations.** After applying `20261125110000_phone_conversations.sql`,
-a trusted speech bridge can send finalized caller transcripts to `POST /api/phone/turn`.
+**Inbound phone conversations.** Apply the phone migrations through
+`20261128100000_phone_turn_completion.sql`. A trusted speech bridge can send
+finalized caller transcripts to `POST /api/phone/turn`.
 Set a separate random `PHONE_SPEECH_BRIDGE_KEY` of at least 32 characters and send
 it in the HTTPS Authorization header as a Bearer token. The bridge and the
 lifecycle webhook must use the same Exotel **leg ID**. An answered inbound leg
@@ -564,6 +565,8 @@ call. The team can read the transcript under **Calls → View transcript** or
 **Conversations**. The latest completed turn can be retrieved again with the
 same input. A conflicting or in-progress turn returns HTTP 409. After an ambiguous
 processing failure, end the exchange if the saved reply cannot be retrieved.
+An explicit goodbye records one closing reply with `endCall: true`. The updated
+bridge plays it and closes the inbound media stream.
 Discard playback when the caller hangs up. Speech recognition, synthesis and
 the carrier audio connection are separate from this HTTP endpoint.
 
@@ -575,8 +578,9 @@ enabled for an approved line, an answered event reserves one stream start. The
 Calls page shows whether Exotel accepted the request, rejected it, or left its
 outcome uncertain. Carrier acceptance alone does not verify audible playback.
 
-**Requested callbacks.** For an approved India service pilot, apply through
-`20261126100000_outbound_callbacks.sql`. With the same Exotel account and speech
+**Requested callbacks.** For an approved India service pilot, apply the pending
+phone migrations, including `20261126100000_outbound_callbacks.sql` and
+`20261128100000_phone_turn_completion.sql`. With the same Exotel account and speech
 bridge configured, set `EXOTEL_OUTBOUND_EXOPHONE` to the approved outbound line
 and set `EXOTEL_OUTBOUND_WEBHOOK_ORIGIN` to the HTTPS application origin. Register
 authenticated ExoML events for the account using the `exotel` username and
@@ -589,8 +593,10 @@ The attempt reserves one carrier request with a five-minute call limit.
 A transport timeout is shown as uncertain. Check the carrier before creating
 a new attempt. Call history shows carrier progress when events arrive.
 After pickup, Aria introduces itself as an AI assistant and asks whether
-now is a good time. On refusal it plays a goodbye and asks the carrier to
-hang up. Promotional calls stay in the private rehearsal.
+now is a good time. Once the caller agrees, later turns continue in the same
+conversation. An unclear response gets one clarification before the assistant
+closes politely. A refusal or explicit goodbye plays one closing reply and asks
+the carrier to hang up. Promotional calls stay in the private rehearsal.
 
 [Exotel create leg](https://developer.exotel.com/docs/legs/api-reference/create-leg) ·
 [Exotel HTTPS events](https://developer.exotel.com/docs/exoml/event-endpoint)

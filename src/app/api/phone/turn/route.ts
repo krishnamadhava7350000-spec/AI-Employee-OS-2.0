@@ -62,11 +62,11 @@ export async function POST(request: Request) {
     const greeting = "language" in message.data && message.data.language === "te"
       ? `నమస్కారం. నేను ${organizationName} తరఫున మాట్లాడుతున్న ఏఐ సహాయకురాలిని. నా పేరు ${employee.name}. ${teluguOpening}`
       : callRehearsalOpening(direction, employee.name, organizationName, isOutbound);
-    const claim = await service.rpc(isOutbound ? "begin_phone_turn" : "begin_inbound_phone_turn", {
+    const claim = await service.rpc("begin_phone_turn", {
       p_organization: employee.organizationId, p_employee: employee.id, p_leg: legId, p_turn: turn,
       p_digest: createHash("sha256").update(text).digest("hex"),
       p_greeting: greeting,
-      ...(isOutbound && { p_direction: direction }),
+      p_direction: direction,
     });
     if (claim.error) return new Response(null, { status: 503 });
     const state = result.parse(claim.data);
@@ -83,9 +83,9 @@ export async function POST(request: Request) {
         sessionId: null, channel: "phone", status: "open",
       },
     });
-    const finished = await service.rpc(isOutbound ? "finish_phone_turn" : "finish_inbound_phone_turn", {
+    const finished = await service.rpc("finish_phone_turn", {
       p_conversation: state.conversationId, p_turn: turn, p_reply: reply.text,
-      ...(isOutbound && { p_end: Boolean(reply.endCall) }),
+      p_end: Boolean(reply.endCall),
     });
     if (finished.error) return new Response(null, { status: 503 });
     if (!finished.data) return new Response(null, { status: 409 });
