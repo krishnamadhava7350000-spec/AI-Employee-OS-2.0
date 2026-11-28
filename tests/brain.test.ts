@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { confirmBrainAction, runBrain } from "@/lib/brain";
+import { callerWantsToEnd } from "@/lib/brain/call-rehearsal";
 import type { ConversationRecord } from "@/lib/brain/repository";
 import type { EmployeeRecord } from "@/lib/data/employees";
 import type { AiProvider } from "@/lib/providers/types";
@@ -620,5 +621,37 @@ describe("Brain lifecycle", () => {
     expect(reply.action).toBeUndefined();
     expect(reply.text).toContain("can't do that");
     expect(fake.table("brain_actions")).toHaveLength(0);
+  });
+});
+
+describe("callerWantsToEnd", () => {
+  it.each([
+    "bye",
+    "okay, bye",
+    "okay, thanks, bye",
+    "okay thank you goodbye",
+    "alright, bye",
+    "that's all, thanks",
+    "thanks, bye",
+    "thank you, goodbye",
+    "have a good day",
+    "talk to you later",
+    "please end this call",
+    "stop the call",
+  ])("ends the call when the caller says %j", (text) => {
+    expect(callerWantsToEnd(text, true)).toBe(true);
+    expect(callerWantsToEnd(text, false)).toBe(true);
+  });
+
+  it.each(["thanks", "okay", "ok thanks", "yes please", "no, I'm good, thanks"])(
+    "keeps the call open when the caller only says %j",
+    (text) => {
+      expect(callerWantsToEnd(text, false)).toBe(false);
+    },
+  );
+
+  it("treats a refusal as the end of an outbound call only", () => {
+    expect(callerWantsToEnd("no thanks", true)).toBe(true);
+    expect(callerWantsToEnd("no thanks", false)).toBe(false);
   });
 });

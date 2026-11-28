@@ -42,9 +42,20 @@ export function outboundPermission(text: string): "accepted" | "declined" | "unc
   return "unclear";
 }
 
+const courtesyWord = "(?:okay|ok|alright|all right|sure|thanks|thank you|yes|yeah)";
+const closingPhrase = "(?:goodbye|good bye|bye(?:[ ,]+bye)?|have a (?:nice|good|great|wonderful) (?:day|time)|talk to you (?:later|soon)|(?:that's|that is) all|ధన్యవాదాలు[,\\s]+వీడ్కోలు|వీడ్కోలు)";
+// Callers often lead with courtesy words: "okay, thanks, bye". Allow any number of
+// them before and after the closing phrase so a natural goodbye still ends the call.
+const callerSeparator = "[,.!\\s]+";
+const callerClosing = new RegExp(
+  "^(?:" + courtesyWord + callerSeparator + ")*" + closingPhrase +
+  "(?:" + callerSeparator + courtesyWord + ")*(?:" + callerSeparator + closingPhrase + ")*[.!\\s]*$",
+  "u",
+);
+
 export function callerWantsToEnd(text: string, outbound: boolean): boolean {
   const response = normalizeSpeech(text);
-  if (/^(?:(?:thanks?|thank you|okay|ok)[,\s]+)?(?:goodbye|good bye|bye(?: bye)?|have a (?:nice|good|great) day|that's all(?: (?:thanks|thank you))?|ధన్యవాదాలు[,\s]+వీడ్కోలు|వీడ్కోలు)$/u.test(response) ||
+  if (callerClosing.test(response) ||
       /^(?:please )?(?:end|stop) (?:this |the )?call(?: please)?$/u.test(response)) return true;
   return outbound && /^(?:no[,\s]+(?:thanks|thank you)|not interested|i(?:'m| am) busy(?: now)?|not now|call (?:me )?later|(?:please )?stop(?: calling me)?|(?:please )?don(?:'t| not) call(?: me)?|వద్దు|ఇప్పుడు కాదు|తర్వాత మాట్లాడదాం)$/u.test(response);
 }
