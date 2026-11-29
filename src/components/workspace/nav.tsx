@@ -89,6 +89,7 @@ function AnalyticsIcon() {
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Overview", icon: OverviewIcon },
+  { href: "/workspace-map", label: "Workspace map", icon: OverviewIcon },
   { href: "/employees", label: "Employees", icon: EmployeesIcon },
   { href: "/knowledge", label: "Knowledge", icon: KnowledgeIcon },
   { href: "/conversations", label: "Conversations", icon: ConversationsIcon },
@@ -100,6 +101,14 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/team", label: "Team", icon: TeamIcon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];
+
+export function workspaceMapDestinations(canManage: boolean, canBill: boolean) {
+  const destinations = NAV_ITEMS.filter(({ href, managersOnly }) =>
+    href !== "/workspace-map" && (!managersOnly || canManage),
+  ).map(({ href, label }) => ({ href, label }));
+  if (canBill) destinations.push({ href: "/billing", label: "Billing" });
+  return destinations;
+}
 
 function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);

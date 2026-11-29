@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { WorkloomScene } from "./workloom-scene";
 
@@ -72,6 +73,10 @@ const SCENARIOS: readonly [Scenario, ...Scenario[]] = [
   },
 ];
 
+const WorkloomSpatial = dynamic(
+  () => import("./workloom-spatial").then((module) => module.WorkloomSpatial),
+  { ssr: false },
+);
 const STEP_MS = 1150;
 
 export function WorkloomDemo() {
@@ -79,6 +84,8 @@ export function WorkloomDemo() {
   const [progress, setProgress] = useState(0);
   const [running, setRunning] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [spatialReady, setSpatialReady] = useState(false);
+  const [angle, setAngle] = useState(0.29);
   const frame = useRef<number | null>(null);
   const scenario = SCENARIOS[scenarioIndex] ?? SCENARIOS[0];
   const completed = progress >= 1;
@@ -169,13 +176,28 @@ export function WorkloomDemo() {
         <span className="workloom-data">Demo data</span>
       </div>
 
-      <div className="workloom-stage">
-        <WorkloomScene
-          className="workloom-canvas"
+      <div className="workloom-stage" data-spatial={spatialReady}>
+        {!spatialReady && (
+          <WorkloomScene
+            className="workloom-canvas"
+            activeThread={scenario.thread}
+            progress={progress}
+            outcome={completed ? scenario.receipt.status : null}
+          />
+        )}
+        <WorkloomSpatial
           activeThread={scenario.thread}
           progress={progress}
           outcome={completed ? scenario.receipt.status : null}
+          angle={angle}
+          onReady={setSpatialReady}
         />
+        {spatialReady && (
+          <div className="workloom-view" role="group" aria-label="3D viewing angle">
+            <button type="button" aria-pressed={angle < 0} onClick={() => setAngle(-0.43)}>Left</button>
+            <button type="button" aria-pressed={angle >= 0} onClick={() => setAngle(0.29)}>Right</button>
+          </div>
+        )}
         <span className="workloom-node workloom-node-input">Input</span>
         <span className="workloom-node workloom-node-gate">Policy</span>
         <span className="workloom-node workloom-node-receipt">Receipt</span>

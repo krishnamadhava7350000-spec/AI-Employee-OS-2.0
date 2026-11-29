@@ -1306,13 +1306,15 @@
       "status": "partial",
       "code": [
         "src/app/(workspace)/conversations/[id]/page.tsx",
+        "src/components/workspace/conversation-actions.tsx",
+        "src/lib/data/conversations.ts",
         "src/components/site/workloom-demo.tsx"
       ],
       "fixture_tests": [],
-      "gap": "Transcript citations and outcome indicators exist. The public Workloom illustrates evidence inspection with synthetic data. A workspace debugger that creates a replayable test case is open.",
+      "gap": "The transcript now shows tenant-scoped stored action states, timestamps and references. The public Workloom illustrates matching outcome distinctions with synthetic data. Creating a replayable regression from a live action remains open.",
       "dependencies": "Sanitized trace and regression runner",
       "estimated_cost": "No additional service required for the proposed fixture check.",
-      "proposed_change": "Link policy, action and receipt evidence to an authorized test trace.",
+      "proposed_change": "Add a sanitizing export that turns an authorized trace into a synthetic regression fixture.",
       "acceptance_test": "Explain why a synthetic booking failed and create a reproducible regression case.",
       "acceptance_result": "Full reference acceptance unverified in this audit",
       "reference_sources": [

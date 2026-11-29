@@ -12,7 +12,7 @@ import { refreshSession } from "@/lib/supabase/middleware";
 
 const AUTH_PAGES = new Set(["/login", "/signup"]);
 const PROTECTED_PREFIXES = [
-  "/dashboard", "/employees", "/conversations", "/team", "/settings", "/onboarding",
+  "/dashboard", "/workspace-map", "/employees", "/conversations", "/team", "/settings", "/onboarding",
   "/leads", "/campaigns", "/analytics", "/billing", "/knowledge", "/calls", "/follow-ups",
 ];
 const EMBED_PATH = /^\/embed\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/?$/i;

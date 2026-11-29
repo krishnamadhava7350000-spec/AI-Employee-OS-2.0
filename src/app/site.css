@@ -172,7 +172,7 @@
 
 .workloom-stage {
   position: relative;
-  padding: .4rem .6rem 0;
+  margin-bottom: .65rem;
 }
 .workloom-stage::before {
   position: absolute;
@@ -181,7 +181,33 @@
   content: "";
 }
 .workloom-stage:has(canvas[data-rendered])::before { display: none; }
-.workloom-canvas { display: block; width: 100%; height: clamp(190px, 24vw, 268px); }
+.workloom-canvas { display: block; width: 100%; height: clamp(232px, 28vw, 385px); }
+.workloom-stage[data-spatial="true"] {
+  background: #101e24;
+}
+.workloom-webgl { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
+.workloom-stage[data-spatial="true"] .workloom-webgl {
+  position: relative;
+  display: block;
+  height: clamp(232px, 28vw, 385px);
+  visibility: visible;
+}
+.workloom-stage[data-spatial="true"]::before { display: none; }
+.workloom-stage[data-spatial="true"] .workloom-node { color: #c6dcd9; top: auto; bottom: .75rem; }
+.workloom-view { position: absolute; top: .55rem; right: .65rem; display: flex; gap: .25rem; }
+.workloom-view button {
+  min-height: 32px;
+  padding: .2rem .55rem;
+  border: 1px solid #52696a;
+  border-radius: .25rem;
+  background: #182d33;
+  color: #e5efed;
+  font-size: .73rem;
+  cursor: pointer;
+}
+.workloom-view button[aria-pressed="true"] { border-color: #a3cbc0; background: #315054; }
+.workloom-view button:focus-visible { outline-color: #a3cbc0; }
+
 .workloom-node {
   position: absolute;
   top: .55rem;

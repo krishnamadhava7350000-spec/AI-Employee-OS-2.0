@@ -189,3 +189,28 @@ export async function countConversations(
   if (error) throw dbError("Failed to count conversations", error);
   return count ?? 0;
 }
+
+export type ConversationAction = {
+  id: string;
+  tool_name: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export async function listConversationActions(
+  supabase: SupabaseClient,
+  organizationId: string,
+  conversationId: string,
+): Promise<ConversationAction[]> {
+  const { data, error } = await supabase
+    .from("brain_actions")
+    .select("id, tool_name, status, created_at, updated_at")
+    .eq("organization_id", organizationId)
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(20);
+  if (error) throw dbError("Failed to load conversation actions", error);
+  return data ?? [];
+}

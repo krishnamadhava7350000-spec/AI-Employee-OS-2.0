@@ -2,7 +2,21 @@
 
 29 November 2026
 
-## Repository reviewed
+## WebGL and workspace update
+
+- The public Workloom now runs as a procedural WebGL scene. The active thread follows the demo steps and the receipt changes with the stored simulation state. Visitors can switch between two viewing angles. The existing 2D drawing and HTML evidence remain available if WebGL is unavailable.
+- The new `/workspace-map` shows the same destinations as workspace navigation, plus Billing for owners. Each station is a regular link. The map follows the workspace light or dark setting and switches to a link grid on small screens.
+- Conversation detail now reads the latest 20 stored action records within the current workspace and conversation. It distinguishes pending approval, verified completion, failure and uncertainty. The panel shows timestamps and the internal action reference. It reads no provider payloads, tool arguments or raw errors.
+
+Validated the production build in Chromium with SwiftShader WebGL and local Supabase fixture accounts. Tested both viewing angles, the timeout receipt, simulated WebGL context loss, disabled WebGL, reduced motion, and six viewport widths from 360px to 1920px. Verified theme switching, navigation from a 3D station, role-based destinations, and action evidence visibility for workspace members. A signed-in owner of a separate workspace could not open the fixture conversation. No external providers were invoked. Fixtures were deleted after the run.
+
+Production build, lint, typecheck, and all 277 recorded repository tests passed. The homepage reports 112 kB of first-load JavaScript before the dynamically loaded spatial renderer. No migrations were required. The visual captures and browser verification script are in `/workspace/scratch/ai2-spatial-review`.
+
+The broader parity gaps and staging requirements are tracked in [the feature audit](FEATURE_PARITY.md). The procedural geometry and library license are recorded in the [asset provenance](ASSET_PROVENANCE.md).
+
+## Previous V4 review
+
+### Repository reviewed
 
 GitHub `main` pointed to `5e9cf7c`. The `dev/project-login-verification` branch first pointed to `f684865`, 73 commits ahead of `main`. During this review it advanced to `6eb101f` with a Workloom homepage redesign. That revision became the baseline. The visible refs did not identify the tool that produced it.
 
@@ -22,7 +36,7 @@ The local `review/v4-workloom` branch starts at `6eb101f`. The upstream redesign
 
 The upstream demo could cancel its pending animation frame on a step or scenario switch while leaving the control in Pause. Play also remained available when reduced motion was requested. The patch synchronizes the frame and playback state and keeps manual steps available with motion reduced. It distinguishes pending, verified, and uncertain receipts and reserves the success color and check mark for verified demo outcomes. A size observer tracks the canvas independently of animation, and the canvas buffer is resized only when dimensions change. Asset information is in the [provenance register](ASSET_PROVENANCE.md).
 
-The real-time WebGL scene, immersive workspace editor, staging integration checks and comparative user study remain open. No measured award-readiness score was assigned.
+At the time of this earlier review, the real-time WebGL scene, immersive workspace editor, staging integration checks and comparative user study were open. No measured award-readiness score was assigned.
 
 ## Verification
 

@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { ConversationActions } from "@/components/workspace/conversation-actions";
 import { PageHeader } from "@/components/workspace/page-header";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import {
   getConversation,
+  listConversationActions,
   listConversationMessages,
 } from "@/lib/data/conversations";
 import {
@@ -47,12 +49,10 @@ export default async function ConversationDetailPage({
   const search = await searchParams;
   const filters = conversationQuery(readConversationFilters(search));
   const transcriptPage = readPage(search.transcript);
-  const { messages, hasNextPage } = await listConversationMessages(
-    context.supabase,
-    context.activeOrganization.id,
-    id,
-    transcriptPage,
-  );
+  const [{ messages, hasNextPage }, actions] = await Promise.all([
+    listConversationMessages(context.supabase, context.activeOrganization.id, id, transcriptPage),
+    listConversationActions(context.supabase, context.activeOrganization.id, id).catch(() => null),
+  ]);
   const channel = CONVERSATION_CHANNELS.find((option) => option.value === conversation.channel);
   const status = CONVERSATION_STATUSES.find((option) => option.value === conversation.status);
   function transcriptHref(page: number) {
@@ -82,6 +82,8 @@ export default async function ConversationDetailPage({
           </div>
         }
       />
+
+      <ConversationActions actions={actions} />
 
       <section className="panel mx-auto max-w-[820px] overflow-hidden">
         <div className="panel-head">
