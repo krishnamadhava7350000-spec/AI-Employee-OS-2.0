@@ -7,11 +7,11 @@ import "./site.css";
 const STAGES = [
   {
     name: "Intake",
-    detail: "A form, a call, a chat message or an approved webhook arrives and is scoped to one workspace.",
+    detail: "A customer request enters through a configured channel and is scoped to one workspace.",
   },
   {
     name: "Policy gate",
-    detail: "Consent, calling windows, permissions and budgets are checked before the employee is allowed to act.",
+    detail: "The employee checks permissions and the approval required for the requested action.",
   },
   {
     name: "Tool verification",
@@ -30,9 +30,9 @@ const CHANNELS = [
 ];
 
 const CONTROL = [
-  { name: "Tenant isolation", detail: "Every row is scoped to one workspace, and row-level security is enabled on every table in the database." },
+  { name: "Tenant isolation", detail: "Postgres row-level security limits access to workspace records based on membership and roles." },
   { name: "Approval before action", detail: "Actions that change something wait for a person to confirm them. The confirmation is part of the record." },
-  { name: "Honest states", detail: "Queued, running, awaiting approval, failed, uncertain and cancelled are shown as different things. A pending action is never drawn as a success." },
+  { name: "Honest states", detail: "The action record distinguishes pending approval, verified completion, failure and uncertain outcomes." },
   { name: "Audit trail", detail: "Calls, handoffs and record changes leave an auditable event with a timestamp you can read back." },
 ];
 
@@ -79,7 +79,7 @@ export default function LandingPage() {
               <a href="#demo" className="site-text-link">Explore the demo <span aria-hidden="true">↓</span></a>
             </div>
             <ul className="site-facts">
-              <li>Row-level security on every table</li>
+              <li>Workspace-scoped data</li>
               <li>Approvals before actions</li>
               <li>Receipts with evidence</li>
             </ul>
@@ -91,7 +91,7 @@ export default function LandingPage() {
           <div className="site-shell">
             <div className="site-section-header">
               <h2 id="how-title">Every job takes the same four steps.</h2>
-              <p>Nothing is marked done because the employee said so. Work becomes an outcome only when a system confirms it.</p>
+              <p>Follow the customer request, the policy decision and the evidence behind the recorded result.</p>
             </div>
             <ol className="site-stages">
               {STAGES.map((stage, index) => (
@@ -128,8 +128,8 @@ export default function LandingPage() {
         <section className="site-section" aria-labelledby="receipt-title">
           <div className="site-shell site-receipt-block">
             <div className="site-section-header">
-              <h2 id="receipt-title">A receipt you can argue with.</h2>
-              <p>Every finished job keeps the evidence behind it, so a teammate can check the work instead of trusting a summary.</p>
+              <h2 id="receipt-title">Evidence your team can check.</h2>
+              <p>This sample booking receipt shows the request, approval and calendar confirmation in one place.</p>
             </div>
             <article className="site-receipt-card" aria-label="Sample receipt">
               <header>
@@ -151,7 +151,7 @@ export default function LandingPage() {
         <section id="control" className="site-section site-section-ink" aria-labelledby="control-title">
           <div className="site-shell">
             <div className="site-section-header">
-              <h2 id="control-title">Built to be supervised, not trusted blindly.</h2>
+              <h2 id="control-title">Your team stays in control.</h2>
               <p>You keep the workspace, the data and the final say on anything that changes a record.</p>
             </div>
             <div className="site-control-grid">
@@ -190,7 +190,7 @@ export default function LandingPage() {
         </div>
         <div className="site-shell">
           <p className="site-fineprint">
-            Demo sequences on this page are synthetic. No calls are placed and no customer records are used.
+            All demo sequences use synthetic data and simulated actions.
           </p>
         </div>
       </footer>

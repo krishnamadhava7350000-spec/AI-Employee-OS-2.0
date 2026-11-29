@@ -9,10 +9,10 @@ type Scenario = {
   thread: number;
   request: string;
   steps: { title: string; detail: string }[];
-  receipt: { id: string; outcome: string; evidence: string[] };
+  receipt: { id: string; status: "verified" | "uncertain"; outcome: string; evidence: string[] };
 };
 
-const SCENARIOS: Scenario[] = [
+const SCENARIOS: readonly [Scenario, ...Scenario[]] = [
   {
     id: "lead",
     label: "New lead",
@@ -24,7 +24,7 @@ const SCENARIOS: Scenario[] = [
       { title: "Tool verification", detail: "The outcome is written to the record and read back. An action that does not confirm is reported as unconfirmed." },
       { title: "Receipt", detail: "A receipt is stamped with the checks that passed, who approved them, and what was actually written." },
     ],
-    receipt: { id: "LD-1042", outcome: "Outcome captured · confirmed by the store", evidence: ["Consent on file", "Window checked", "1 tool call verified"] },
+    receipt: { id: "DEMO-LD-1042", status: "verified", outcome: "Outcome captured · confirmed by the store", evidence: ["Consent on file", "Window checked", "1 tool call verified"] },
   },
   {
     id: "knowledge",
@@ -37,7 +37,7 @@ const SCENARIOS: Scenario[] = [
       { title: "Tool verification", detail: "The answer cites the documents it used, so a teammate can open the same source." },
       { title: "Receipt", detail: "The receipt lists the sources and the passage ids behind the answer." },
     ],
-    receipt: { id: "KB-2210", outcome: "Answered · 2 sources cited", evidence: ["Return policy §3", "Delivery FAQ", "No handoff needed"] },
+    receipt: { id: "DEMO-KB-2210", status: "verified", outcome: "Answered · 2 sources cited", evidence: ["Return policy §3", "Delivery FAQ", "No handoff needed"] },
   },
   {
     id: "booking",
@@ -46,11 +46,29 @@ const SCENARIOS: Scenario[] = [
     request: "“Please book the 10:00 slot we talked about.”",
     steps: [
       { title: "Input", detail: "The caller asks for a specific slot during a live or simulated conversation." },
-      { title: "Policy gate", detail: "The request waits for confirmation, then checks the calendar for a free, in-hours slot." },
+      { title: "Policy gate", detail: "The request waits for confirmation and checks the calendar for an available slot." },
       { title: "Tool verification", detail: "The booking is created once, then re-read from the calendar before the employee says it is booked." },
-      { title: "Receipt", detail: "The receipt carries the calendar reference, the time zone, and the confirmation state." },
+      { title: "Receipt", detail: "The matching calendar event gives the employee a reference for the confirmed appointment." },
     ],
-    receipt: { id: "BK-3077", outcome: "Booked · confirmed by the calendar", evidence: ["10:00 IST", "No overlap", "Single booking"] },
+    receipt: { id: "DEMO-BK-3077", status: "verified", outcome: "Booked · confirmed by the calendar", evidence: ["10:00 IST", "No overlap", "Single booking"] },
+  },
+  {
+    id: "timeout",
+    label: "Booking timeout",
+    thread: 4,
+    request: "“Yes, please book the 10:00 appointment.”",
+    steps: [
+      { title: "Input", detail: "The customer confirms the specific appointment in the proposal." },
+      { title: "Policy gate", detail: "The approval applies to this appointment. The employee submits a single booking request." },
+      { title: "Tool verification", detail: "The sample calendar times out before returning an event that matches the request." },
+      { title: "Receipt", detail: "The employee reports that the booking is unconfirmed. A teammate can check the calendar before retrying." },
+    ],
+    receipt: {
+      id: "DEMO-BK-3078",
+      status: "uncertain",
+      outcome: "Outcome uncertain · calendar confirmation is pending",
+      evidence: ["Approval recorded", "One request sent", "Matching event unavailable"],
+    },
   },
 ];
 
@@ -62,59 +80,73 @@ export function WorkloomDemo() {
   const [running, setRunning] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const frame = useRef<number | null>(null);
-  const last = useRef(0);
+  const scenario = SCENARIOS[scenarioIndex] ?? SCENARIOS[0];
+  const completed = progress >= 1;
+  const activeStep = Math.floor(progress * scenario.steps.length);
 
-  const scenario: Scenario = SCENARIOS[scenarioIndex] ?? SCENARIOS[0]!;
+  const cancelFrame = useCallback(() => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    frame.current = null;
+  }, []);
 
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(query.matches);
-    const onChange = (event: MediaQueryListEvent) => setReducedMotion(event.matches);
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-  }, []);
+    function syncMotionPreference() {
+      setReducedMotion(query.matches);
+      if (query.matches) {
+        cancelFrame();
+        setRunning(false);
+      }
+    }
+    syncMotionPreference();
+    query.addEventListener("change", syncMotionPreference);
+    return () => {
+      query.removeEventListener("change", syncMotionPreference);
+      cancelFrame();
+    };
+  }, [cancelFrame]);
 
-  const stop = useCallback(() => {
-    if (frame.current !== null) cancelAnimationFrame(frame.current);
-    frame.current = null;
-    last.current = 0;
-  }, []);
+  function pause() {
+    cancelFrame();
+    setRunning(false);
+  }
 
-  useEffect(() => {
-    if (!running) return;
+  function reset() {
+    pause();
+    setProgress(0);
+  }
+
+  function togglePlayback() {
+    if (running) {
+      pause();
+      return;
+    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const from = completed ? 0 : progress;
+    let start: number | undefined;
+    setProgress(from);
+    setRunning(true);
     const tick = (time: number) => {
-      if (!last.current) last.current = time;
-      const delta = time - last.current;
-      last.current = time;
-      setProgress((value) => {
-        const next = value + delta / (STEP_MS * scenario.steps.length);
-        if (next >= 1) {
-          setRunning(false);
-          return 1;
-        }
-        return next;
-      });
+      start ??= time;
+      const next = Math.min(1, from + (time - start) / (STEP_MS * scenario.steps.length));
+      setProgress(next);
+      if (next >= 1) {
+        frame.current = null;
+        setRunning(false);
+        return;
+      }
       frame.current = requestAnimationFrame(tick);
     };
     frame.current = requestAnimationFrame(tick);
-    return stop;
-  }, [running, scenario.steps.length, stop]);
+  }
 
-  const replay = () => {
-    stop();
-    setProgress(0);
-    if (reducedMotion) return;
-    setRunning(true);
-  };
+  function advance() {
+    pause();
+    setProgress(Math.min(1, (activeStep + 1) / scenario.steps.length));
+  }
 
-  const advance = () => {
-    stop();
-    const stepSize = 1 / scenario.steps.length;
-    setProgress((value) => Math.min(1, Math.floor(value / stepSize + 0.0001) * stepSize + stepSize));
-  };
-
-  const completed = progress >= 1;
-  const activeStep = completed ? scenario.steps.length : Math.min(scenario.steps.length - 1, Math.floor(progress * scenario.steps.length));
+  const currentStep = scenario.steps[activeStep];
 
   return (
     <figure className="workloom" id="demo" aria-labelledby="workloom-caption">
@@ -127,8 +159,7 @@ export function WorkloomDemo() {
               aria-pressed={index === scenarioIndex}
               onClick={() => {
                 setScenarioIndex(index);
-                stop();
-                setProgress(0);
+                reset();
               }}
             >
               {item.label}
@@ -139,17 +170,26 @@ export function WorkloomDemo() {
       </div>
 
       <div className="workloom-stage">
-        <WorkloomScene className="workloom-canvas" activeThread={scenario.thread} progress={progress} resolved={completed} />
+        <WorkloomScene
+          className="workloom-canvas"
+          activeThread={scenario.thread}
+          progress={progress}
+          outcome={completed ? scenario.receipt.status : null}
+        />
         <span className="workloom-node workloom-node-input">Input</span>
         <span className="workloom-node workloom-node-gate">Policy</span>
         <span className="workloom-node workloom-node-receipt">Receipt</span>
       </div>
 
-      <div className="workloom-readout" aria-live="polite">
+      <div className="workloom-readout">
         <p className="workloom-request">{scenario.request}</p>
         <ol className="workloom-steps">
           {scenario.steps.map((step, index) => (
-            <li key={step.title} data-state={index < activeStep || completed ? "done" : index === activeStep ? "active" : "todo"}>
+            <li
+              key={step.title}
+              aria-current={index === activeStep ? "step" : undefined}
+              data-state={index < activeStep ? "done" : index === activeStep ? "active" : "todo"}
+            >
               <span className="workloom-step-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
               <span>
                 <strong>{step.title}</strong>
@@ -160,54 +200,44 @@ export function WorkloomDemo() {
         </ol>
       </div>
 
-      <div className="workloom-receipt" data-visible={completed}>
-        {completed ? (
-          <>
-            <div>
-              <span className="workloom-receipt-id">Receipt {scenario.receipt.id}</span>
-              <p>{scenario.receipt.outcome}</p>
-            </div>
-            <ul>
-              {scenario.receipt.evidence.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <p className="workloom-receipt-pending">
-            Receipt pending — the evidence is stamped when the sequence completes.
-          </p>
-        )}
+      <p className="sr-only" role="status">
+        {completed ? scenario.receipt.outcome : currentStep?.title}
+      </p>
+      <div className="workloom-receipt" data-outcome={completed ? scenario.receipt.status : "pending"}>
+        <div>
+          <span className="workloom-receipt-id">
+            {completed ? `Receipt ${scenario.receipt.id}` : "Receipt pending"}
+          </span>
+          <p>{completed ? scenario.receipt.outcome : "Step through the sequence to see the receipt."}</p>
+        </div>
+        <details key={scenario.id + completed}>
+          <summary>{completed ? "Inspect evidence" : "Read the sample outcome"}</summary>
+          {!completed && <p>{scenario.receipt.outcome}</p>}
+          <ul>
+            {scenario.receipt.evidence.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </details>
       </div>
 
-      <div className="workloom-controls">
-        <button type="button" className="workloom-control workloom-control-primary" onClick={replay}>
-          {progress > 0 && progress < 1 ? "Restart" : "Replay"}
-        </button>
+      <div className="workloom-controls" role="group" aria-label="Demo playback">
         <button
           type="button"
-          className="workloom-control"
-          onClick={() => {
-            if (running) {
-              stop();
-              setRunning(false);
-              return;
-            }
-            if (progress >= 1) setProgress(0);
-            setRunning(true);
-          }}
-          aria-pressed={running}
-          disabled={completed}
+          className="workloom-control workloom-control-primary"
+          onClick={togglePlayback}
+          disabled={reducedMotion}
         >
-          {running ? "Pause" : "Play"}
+          {running ? "Pause" : completed ? "Replay" : "Play"}
         </button>
         <button type="button" className="workloom-control" onClick={advance} disabled={completed}>
           Step
         </button>
+        <button type="button" className="workloom-control" onClick={reset} disabled={progress === 0 && !running}>
+          Reset
+        </button>
         <p id="workloom-caption" className="workloom-note">
-          {reducedMotion
-            ? "Reduced motion is on: the sequence waits for you — use Step."
-            : "Synthetic example. No call is placed and no record is changed."}
+          {reducedMotion ? "Use Step to move through the simulation." : "Actions in this demo are simulated."}
         </p>
       </div>
     </figure>

@@ -1,0 +1,1527 @@
+{
+  "baseline_commit": "6eb101fa160c557916d00dd560019e8b90928c16",
+  "scope": "V4 attached master blueprint and independent repository audit",
+  "audited_on": "2026-11-29",
+  "rows": [
+    {
+      "id": "OP-001",
+      "feature": "Natural language employee builder",
+      "phase": 2,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/components/workspace/employee-form.tsx"
+      ],
+      "fixture_tests": [
+        "tests/schema.test.ts"
+      ],
+      "gap": "Role templates and editable forms exist. Free-text generation of a job configuration and capture schema are open.",
+      "dependencies": "Employee draft contract",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Generate a reviewable draft through a fixture-backed adapter.",
+      "acceptance_test": "Submit a job brief and verify editable name, script, voice and capture schema.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/",
+        "https://www.opendg.org/products/"
+      ]
+    },
+    {
+      "id": "OP-002",
+      "feature": "Spoken job brief",
+      "phase": 2,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/browser-speech.ts"
+      ],
+      "fixture_tests": [
+        "tests/speech-interruption.test.ts"
+      ],
+      "gap": "Browser speech and knowledge dictation exist. Editable Telugu dictation in employee creation was not demonstrated.",
+      "dependencies": "Browser recognition and regional fixtures",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Reuse dictation in the employee editor and run a consented Telugu script.",
+      "acceptance_test": "Record a Telugu brief and confirm the generated text is editable.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/"
+      ]
+    },
+    {
+      "id": "OP-003",
+      "feature": "Configurable voice and tier",
+      "phase": 2,
+      "priority": "parity",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No per-employee voice tier selector or rate snapshot was found.",
+      "dependencies": "Voice catalog and provider rates",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Persist a versioned voice selection and snapshot it per session.",
+      "acceptance_test": "Change tier and check next session uses it without modifying past billing.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/pricing",
+        "https://outpero.com/voices"
+      ]
+    },
+    {
+      "id": "OP-004",
+      "feature": "Pre-call fields",
+      "phase": 2,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/data/campaigns.ts"
+      ],
+      "fixture_tests": [
+        "tests/campaigns.test.ts"
+      ],
+      "gap": "Lead data is stored. No validated personalization schema for a carrier greeting was found.",
+      "dependencies": "Lead and employee schemas",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Validate fields with missing-value fallbacks in rehearsals.",
+      "acceptance_test": "Send a synthetic lead with name and course; inspect rendered greeting and missing-value handling.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/lead-intake-api-and-integrations",
+        "https://outpero.com/ai-voice-agents/features/knowledge-base-training"
+      ]
+    },
+    {
+      "id": "OP-005",
+      "feature": "Four training input types",
+      "phase": 3,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/knowledge/extract.ts"
+      ],
+      "fixture_tests": [
+        "tests/knowledge-ingest.test.ts"
+      ],
+      "gap": "Text and document ingestion exist. Image, recorded audio, and URL input approval flows are open.",
+      "dependencies": "Knowledge review and source policies",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Add staged candidates with provenance and explicit approval.",
+      "acceptance_test": "Ingest synthetic facts via each input type; approve and retrieve only accepted facts.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/knowledge-base-training"
+      ]
+    },
+    {
+      "id": "OP-006",
+      "feature": "Reviewed facts and rules",
+      "phase": 3,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/knowledge/ingest.ts"
+      ],
+      "fixture_tests": [
+        "tests/schema.test.ts"
+      ],
+      "gap": "Retrieval considers ready knowledge. An owner cannot reject an individual extracted fact before publication.",
+      "dependencies": "Fact review and versioning",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Add draft facts and publish only reviewed items.",
+      "acceptance_test": "Reject a fact and confirm it never appears in a subsequent response.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/knowledge-base-training"
+      ]
+    },
+    {
+      "id": "OP-007",
+      "feature": "Knowledge limits and retrieval",
+      "phase": 3,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/knowledge/query.ts"
+      ],
+      "fixture_tests": [
+        "tests/schema.test.ts"
+      ],
+      "gap": "Hybrid retrieval and knowledge scope are tested. The reference limit boundaries and large-set retrieval fixture are open.",
+      "dependencies": "Approved product limits and corpus",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Test relevant limits and obscure facts against a representative corpus.",
+      "acceptance_test": "Test reference boundaries and answer an obscure approved fact in a large collection.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/knowledge-base-training"
+      ]
+    },
+    {
+      "id": "OP-008",
+      "feature": "Text sandbox",
+      "phase": 3,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/app/(workspace)/employees/[id]/playground/page.tsx"
+      ],
+      "fixture_tests": [
+        "tests/brain.test.ts"
+      ],
+      "gap": "Private text playground and fixture-backed Brain exist. The shipped playground uses configured inference and the zero-charge acceptance was unrun.",
+      "dependencies": "No-cost rehearsal mode",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Add a clearly isolated fixture-backed rehearsal and verify zero external dispatch.",
+      "acceptance_test": "Run a text simulation with no carrier requests or wallet charges.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/knowledge-base-training"
+      ]
+    },
+    {
+      "id": "OP-009",
+      "feature": "Seven live languages",
+      "phase": 7,
+      "priority": "parity",
+      "status": "runtime evidence",
+      "code": [
+        "src/lib/browser-speech.ts"
+      ],
+      "fixture_tests": [
+        "tests/speech-interruption.test.ts"
+      ],
+      "gap": "Browser and phone voice paths exist. Native-reviewed accuracy across all seven languages was unrun.",
+      "dependencies": "Native reviewers and authorized speech fixtures",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Measure task success and recognition error for the specified languages.",
+      "acceptance_test": "Run native-reviewed scripts across all seven; measure task success, intelligibility and ASR error.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/questions/what-is-swara-ai"
+      ]
+    },
+    {
+      "id": "OP-010",
+      "feature": "Mixed-language conversation",
+      "phase": 7,
+      "priority": "parity",
+      "status": "runtime evidence",
+      "code": [
+        "services/phone/telugu_recognizer.py"
+      ],
+      "fixture_tests": [],
+      "gap": "A Telugu recognition candidate exists. Telugu-English and Hindi-English consistency was unrun.",
+      "dependencies": "Regional speech fixtures",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Run bilingual fixtures and report recognition and speech quality.",
+      "acceptance_test": "Use mixed Telugu-English and Hindi-English prompts; score content and perceived voice consistency.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/questions/what-is-swara-ai"
+      ]
+    },
+    {
+      "id": "OP-011",
+      "feature": "Low-latency turn taking",
+      "phase": 7,
+      "priority": "parity",
+      "status": "runtime evidence",
+      "code": [
+        "services/phone/bridge.py"
+      ],
+      "fixture_tests": [
+        "tests/phone-turn-route.test.ts"
+      ],
+      "gap": "Phone turns are implemented. Comparable end-of-speech latency distributions were unrun.",
+      "dependencies": "Staging media and timing fixtures",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Instrument and measure fixed-condition synthetic turns.",
+      "acceptance_test": "Measure end-of-speech to first audible response, p50/p95 and mean under fixed conditions.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/questions/what-is-swara-ai",
+        "https://outpero.com/ai-voice-agent-demo"
+      ]
+    },
+    {
+      "id": "OP-012",
+      "feature": "Interruptions",
+      "phase": 7,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/browser-speech.ts"
+      ],
+      "fixture_tests": [
+        "tests/speech-interruption.test.ts"
+      ],
+      "gap": "Speech detection thresholds have tests. Full barge-in and new-turn handoff were unrun here.",
+      "dependencies": "Audio fixture and browser capture",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Exercise interruption with deterministic browser audio and assert the next turn.",
+      "acceptance_test": "Interrupt synthesized speech and ensure playback stops and new input is processed.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agent-demo"
+      ]
+    },
+    {
+      "id": "OP-013",
+      "feature": "Provider failover",
+      "phase": 7,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/providers/chat-failover.ts"
+      ],
+      "fixture_tests": [
+        "tests/chat-failover.test.ts"
+      ],
+      "gap": "Optional text model switching is tested. End-to-end speech adapter failover is open.",
+      "dependencies": "Speech adapters and budget policy",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Simulate speech adapter failures and reconcile any action already in flight.",
+      "acceptance_test": "Inject failure into each adapter on a synthetic session; verify continuity, logging and no duplicate action.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://app.outpero.com/security"
+      ]
+    },
+    {
+      "id": "OP-014",
+      "feature": "Instant lead dial",
+      "phase": 8,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/phone/outbound.ts"
+      ],
+      "fixture_tests": [
+        "tests/exotel-outbound.test.ts"
+      ],
+      "gap": "Manager-approved callbacks have one-attempt fixture coverage. Automatic lead dispatch and time-to-ring were unrun.",
+      "dependencies": "Durable scheduler and approved carrier",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Rehearse lead-to-dispatch with a virtual carrier first.",
+      "acceptance_test": "With authorized test number and available channel, measure accepted lead to first ring; disclose queue and carrier latency.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/",
+        "https://outpero.com/ai-voice-agents/features/lead-intake-api-and-integrations"
+      ]
+    },
+    {
+      "id": "OP-015",
+      "feature": "Bulk campaigns",
+      "phase": 8,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/data/campaigns.ts"
+      ],
+      "fixture_tests": [
+        "tests/campaigns.test.ts"
+      ],
+      "gap": "Campaign approval, consent checks and rehearsal exist. Import limits and pause/resume bulk dispatch were unrun.",
+      "dependencies": "Durable campaign queue",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Add validated import and queue transitions with mock dispatch.",
+      "acceptance_test": "Import boundary fixtures, reject invalid contacts and pause/resume a synthetic campaign.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/lead-intake-api-and-integrations",
+        "https://outpero.com/"
+      ]
+    },
+    {
+      "id": "OP-016",
+      "feature": "Inbound receptionist",
+      "phase": 8,
+      "priority": "parity",
+      "status": "runtime evidence",
+      "code": [
+        "src/app/api/phone/exotel/inbound/route.ts"
+      ],
+      "fixture_tests": [
+        "tests/exotel-inbound.test.ts"
+      ],
+      "gap": "Authenticated inbound events and employee turns are implemented. Authorized live inbound routing was unrun.",
+      "dependencies": "Approved carrier and managed speech",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Run a consented staging call when carrier and managed speech are available.",
+      "acceptance_test": "With authorized carrier sandbox, route an inbound call to chosen employee and persist result.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/inbound-calling-software",
+        "https://www.opendg.org/products/"
+      ]
+    },
+    {
+      "id": "OP-017",
+      "feature": "Voice broadcast",
+      "phase": 8,
+      "priority": "parity",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No voice broadcast workflow was found.",
+      "dependencies": "Consent and dispatch",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Model consented per-recipient announcements in a simulated queue.",
+      "acceptance_test": "Deliver consented sandbox announcement and record per-recipient status.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/terms-and-conditions"
+      ]
+    },
+    {
+      "id": "OP-018",
+      "feature": "Parallel channels and live settings",
+      "phase": 8,
+      "priority": "parity",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No configurable carrier concurrency or live channel limits were found.",
+      "dependencies": "Carrier concurrency and scheduler",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Reserve synthetic channel capacity atomically.",
+      "acceptance_test": "Set two synthetic channels; ensure at most two active sessions and safe configuration updates.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/",
+        "https://outpero.com/pricing"
+      ]
+    },
+    {
+      "id": "OP-019",
+      "feature": "Business numbers and KYC",
+      "phase": 8,
+      "priority": "parity",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No number provisioning or KYC activation workflow was found.",
+      "dependencies": "Provider provisioning and KYC contract",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Represent verified status before enabling a number in a fixture.",
+      "acceptance_test": "Mock carrier KYC lifecycle; prevent activation before verification.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/",
+        "https://outpero.com/pricing"
+      ]
+    },
+    {
+      "id": "OP-020",
+      "feature": "Human transfer",
+      "phase": 8,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/brain/tools.ts"
+      ],
+      "fixture_tests": [
+        "tests/brain.test.ts"
+      ],
+      "gap": "Internal follow-up exists. Live carrier transfer and context delivery were unrun.",
+      "dependencies": "Carrier transfer contract",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Simulate transfer and fallback before any real transfer.",
+      "acceptance_test": "In authorized sandbox, test supported transfer modes, failure fallback and context delivery.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://www.opendg.org/products/",
+        "https://outpero.com/inbound-calling-software",
+        "https://outpero.com/ai-ivr"
+      ]
+    },
+    {
+      "id": "OP-021",
+      "feature": "Carrier recovery and spend protection",
+      "phase": 8,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/phone/outbound.ts"
+      ],
+      "fixture_tests": [
+        "tests/exotel-outbound.test.ts"
+      ],
+      "gap": "An uncertain outbound attempt avoids automatic retry. Carrier budget and debit protection are open.",
+      "dependencies": "Carrier pricing and ledger",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Reserve and settle a carrier attempt once in fixtures.",
+      "acceptance_test": "Simulate provider rejection and exhausted budget; block subsequent dispatch without repeated debit.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/",
+        "https://outpero.com/terms-and-conditions"
+      ]
+    },
+    {
+      "id": "OP-022",
+      "feature": "Lead intake API",
+      "phase": 11,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/app/(workspace)/leads/page.tsx"
+      ],
+      "fixture_tests": [
+        "tests/campaigns.test.ts"
+      ],
+      "gap": "Workspace lead management exists. A public authenticated intake endpoint and status contract are open.",
+      "dependencies": "Integration authorization and lead contract",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Draft intake with a tenant-scoped identity and idempotency key.",
+      "acceptance_test": "Use our own endpoint: valid synthetic lead accepted, invalid secret denied, status access tenant-scoped.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/lead-intake-api-and-integrations"
+      ]
+    },
+    {
+      "id": "OP-023",
+      "feature": "Rate and duplicate controls",
+      "phase": 11,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/data/campaigns.ts"
+      ],
+      "fixture_tests": [
+        "tests/campaigns.test.ts"
+      ],
+      "gap": "Lead deduplication by workspace is exercised. Intake rate and concurrent duplicate fixtures are open.",
+      "dependencies": "Lead intake endpoint",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Test concurrent intake and per-tenant quotas once the endpoint exists.",
+      "acceptance_test": "Test thresholds with fixtures and concurrency-safe dedupe.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/lead-intake-api-and-integrations"
+      ]
+    },
+    {
+      "id": "OP-024",
+      "feature": "External lead sources",
+      "phase": 11,
+      "priority": "parity",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No external lead source mapping or intake connector was found.",
+      "dependencies": "Lead intake and source authorization",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Mock one approved source and record field provenance.",
+      "acceptance_test": "Use mocked approved connectors; trace field mapping, authenticated intake and result correlation.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/lead-intake-api-and-integrations",
+        "https://outpero.com/ai-voice-agents/features"
+      ]
+    },
+    {
+      "id": "OP-025",
+      "feature": "Instant retry ladder",
+      "phase": 11,
+      "priority": "parity",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No timer-driven dispatch retry ladder was found.",
+      "dependencies": "Scheduler and suppression",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Exercise a durable retry policy against a virtual clock.",
+      "acceptance_test": "Advance virtual clock and assert dispatch only at eligible times.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/call-retries-and-calling-windows"
+      ]
+    },
+    {
+      "id": "OP-026",
+      "feature": "Business hours and holidays",
+      "phase": 11,
+      "priority": "parity",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No dispatch calendar with holidays and calling windows was found.",
+      "dependencies": "Scheduler and India holiday policy",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Validate time zone, holidays, and window at dispatch.",
+      "acceptance_test": "Simulate holiday and off-hours arrivals; ensure no prohibited dispatch.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/call-retries-and-calling-windows"
+      ]
+    },
+    {
+      "id": "OP-027",
+      "feature": "Bulk retry policies",
+      "phase": 11,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/data/campaigns.ts"
+      ],
+      "fixture_tests": [
+        "tests/campaigns.test.ts"
+      ],
+      "gap": "Campaign rehearse and cancel are tested. Bulk retry limits and timing are open.",
+      "dependencies": "Durable dispatch and retry policy",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Persist attempt limits and recheck opt-out at retry time.",
+      "acceptance_test": "Test representative retry modes, stop on opt-out and honor attempt cap.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/call-retries-and-calling-windows"
+      ]
+    },
+    {
+      "id": "OP-028",
+      "feature": "Voicemail and duration caps",
+      "phase": 8,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/brain/call-rehearsal.ts"
+      ],
+      "fixture_tests": [
+        "tests/brain.test.ts"
+      ],
+      "gap": "Natural call termination is covered. Voicemail detection and enforced max duration were unrun.",
+      "dependencies": "Carrier audio fixture and timer",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Add fixture-backed voicemail and duration state checks.",
+      "acceptance_test": "Play synthetic voicemail and long conversation; verify correct termination and status.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/call-retries-and-calling-windows"
+      ]
+    },
+    {
+      "id": "OP-029",
+      "feature": "Caller history and callback",
+      "phase": 4,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/brain/repository.ts"
+      ],
+      "fixture_tests": [
+        "tests/brain.test.ts"
+      ],
+      "gap": "Same-conversation history and approved callbacks exist. Separate consented cross-call memory is open.",
+      "dependencies": "Identity, memory consent and expiry",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Separate session history from expirying customer memory.",
+      "acceptance_test": "Create history, update conflicting fact, schedule callback and verify separate employee isolation.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/caller-memory"
+      ]
+    },
+    {
+      "id": "OP-030",
+      "feature": "View and delete memory",
+      "phase": 4,
+      "priority": "parity",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No caller-memory management and forget flow was found.",
+      "dependencies": "Consented caller memory",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Provide scoped audit and deletion before allowing reuse of memory.",
+      "acceptance_test": "Forget one fixture and ensure it is absent from future context; test tenant isolation.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/caller-memory"
+      ]
+    },
+    {
+      "id": "OP-031",
+      "feature": "Inbound caller recognition",
+      "phase": 4,
+      "priority": "parity",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No cross-call recognition contract for a consenting caller was found.",
+      "dependencies": "Caller identity and consent",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Verify caller identity and tenant scope before linking context.",
+      "acceptance_test": "Run paired inbound/outbound tests on a consenting synthetic identity.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/caller-memory",
+        "https://outpero.com/inbound-calling-software"
+      ]
+    },
+    {
+      "id": "OP-032",
+      "feature": "Custom HTTP actions",
+      "phase": 10,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/brain/tools.ts"
+      ],
+      "fixture_tests": [
+        "tests/brain.test.ts"
+      ],
+      "gap": "An allowlisted typed tool registry exists. Custom authorized HTTP actions are open.",
+      "dependencies": "Approved API, secret storage and tool policy",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Add a typed adapter for one approved official API with timeout fixtures.",
+      "acceptance_test": "Call mocked endpoint using typed inputs and check timeout, output grounding and credential redaction.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/custom-api-actions"
+      ]
+    },
+    {
+      "id": "OP-033",
+      "feature": "WhatsApp template messaging",
+      "phase": 9,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/whatsapp/meta.ts"
+      ],
+      "fixture_tests": [
+        "tests/whatsapp-followups.test.ts"
+      ],
+      "gap": "Opt-in templated sends, uncertain outcomes, and webhook handling have mocked coverage. Full variable fallback and outcome filtering were unrun.",
+      "dependencies": "Approved Meta configuration",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Exercise all template and consent cases with an approved test account when available.",
+      "acceptance_test": "Mock template send and verify variable fallback, outcome filtering, consent and failure logging.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/whatsapp-messages-during-and-after-calls"
+      ]
+    },
+    {
+      "id": "OP-034",
+      "feature": "Google Calendar",
+      "phase": 10,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/calendar/booking.ts"
+      ],
+      "fixture_tests": [
+        "tests/calendar-bookings.test.ts"
+      ],
+      "gap": "Exact slot rechecks, reservation and uncertain insert reconciliation have mocked coverage. Reference off-hours rules and live verification were unrun.",
+      "dependencies": "Calendar policy and authorized account",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Add explicit permitted booking hours and verify in staging.",
+      "acceptance_test": "Mock free/busy; reject collision or off-hours and create exactly one confirmed appointment.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/google-calendar-booking"
+      ]
+    },
+    {
+      "id": "OP-035",
+      "feature": "Post-call webhook",
+      "phase": 10,
+      "priority": "parity",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No signed post-call outbound webhook delivery queue was found.",
+      "dependencies": "Call result contract and delivery queue",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Deliver a signed, filtered fixture with durable retries and an audit record.",
+      "acceptance_test": "Send signed fixture to test receiver; verify filtering, payload selection and signature.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/post-call-webhooks"
+      ]
+    },
+    {
+      "id": "OP-036",
+      "feature": "Other result destinations",
+      "phase": 10,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/whatsapp/meta.ts"
+      ],
+      "fixture_tests": [
+        "tests/whatsapp-followups.test.ts"
+      ],
+      "gap": "A dedicated WhatsApp path exists. Configurable post-call result fan-out is open.",
+      "dependencies": "Result schemas and authorized destinations",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Map approved results to explicit destination contracts.",
+      "acceptance_test": "Validate mocked result routing and distinguish native integrations from webhook-mediated delivery.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/",
+        "https://www.opendg.org/products/"
+      ]
+    },
+    {
+      "id": "OP-037",
+      "feature": "Call artifacts",
+      "phase": 8,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/phone/events.ts"
+      ],
+      "fixture_tests": [
+        "tests/schema.test.ts"
+      ],
+      "gap": "Call events and transcripts persist. Ground-truth validation of structured post-call artifacts is open.",
+      "dependencies": "Transcript fixtures and consent",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Extract and evaluate structured summaries against labeled fixtures.",
+      "acceptance_test": "Use labeled synthetic conversation and compare structured results with ground truth; never invent missing data.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/call-data-capture-and-summaries"
+      ]
+    },
+    {
+      "id": "OP-038",
+      "feature": "Dashboard views and CSV",
+      "phase": 12,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/data/analytics.ts"
+      ],
+      "fixture_tests": [
+        "tests/analytics.test.ts"
+      ],
+      "gap": "Read-only analytics and call history exist. Equivalent call CSV export was not found.",
+      "dependencies": "Export controls and call fixtures",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Reconcile one tenant-scoped CSV with the filtered source list.",
+      "acceptance_test": "Reconcile list, details and CSV against seeded call records.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/call-data-capture-and-summaries"
+      ]
+    },
+    {
+      "id": "OP-039",
+      "feature": "Recording retention",
+      "phase": 8,
+      "priority": "parity",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No recording store with expiring access or retention enforcement was found.",
+      "dependencies": "Approved private storage and retention policy",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Define disposal and consent rules before uploading an audio fixture.",
+      "acceptance_test": "Check access-controlled downloads and expiry against simulated time.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/call-data-capture-and-summaries"
+      ]
+    },
+    {
+      "id": "OP-040",
+      "feature": "Talk ratio and timestamps",
+      "phase": 8,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/data/conversations.ts"
+      ],
+      "fixture_tests": [
+        "tests/conversation-filters.test.ts"
+      ],
+      "gap": "Conversation timestamps are shown. Talk-time ratio against audio was unrun.",
+      "dependencies": "Timestamped audio and consent",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Derive talk time from timed segments and compare with annotated audio.",
+      "acceptance_test": "Compare timestamp and talk-time ratios to synthetic audio fixture.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://www.opendg.org/products/"
+      ]
+    },
+    {
+      "id": "OP-041",
+      "feature": "Account opt-out enforcement",
+      "phase": 11,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/data/campaigns.ts"
+      ],
+      "fixture_tests": [
+        "tests/campaigns.test.ts"
+      ],
+      "gap": "Rehearsal honors consent withdrawal. Account-wide suppression immediately before carrier dispatch was unrun.",
+      "dependencies": "Suppression register and durable scheduler",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Recheck suppression after queueing and before a mocked carrier request.",
+      "acceptance_test": "Add opt-out after queueing; confirm no subsequent call and auditable cancellation.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/do-not-call-and-consent-controls"
+      ]
+    },
+    {
+      "id": "OP-042",
+      "feature": "Consent and notices",
+      "phase": 11,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/phone/outbound.ts"
+      ],
+      "fixture_tests": [
+        "tests/campaigns.test.ts"
+      ],
+      "gap": "Explicit consent is enforced in lead and callback paths. Recording disclosure and evidence are open.",
+      "dependencies": "Recording policy and consent records",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Add disclosure gating before recording and reject missing consent metadata.",
+      "acceptance_test": "Require lawful consent metadata where needed and enforce disclosure before recording when required.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/do-not-call-and-consent-controls",
+        "https://outpero.com/terms-and-conditions"
+      ]
+    },
+    {
+      "id": "OP-043",
+      "feature": "National registry checks",
+      "phase": 11,
+      "priority": "parity",
+      "status": "runtime evidence",
+      "code": [
+        "docs/launch-readiness.md"
+      ],
+      "fixture_tests": [],
+      "gap": "No independently verified national DND/NDNC carrier screening was evidenced.",
+      "dependencies": "Carrier and jurisdiction confirmation",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Obtain the approved carrier screening conditions before evaluating live campaigns.",
+      "acceptance_test": "Require independently verified carrier screening workflow before any applicable live campaign.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/ai-voice-agents/features/do-not-call-and-consent-controls",
+        "https://outpero.com/ai-voice-agent-demo",
+        "https://outpero.com/terms-and-conditions"
+      ]
+    },
+    {
+      "id": "OP-044",
+      "feature": "Prepaid wallet",
+      "phase": 12,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/data/billing-review.ts"
+      ],
+      "fixture_tests": [
+        "tests/provider-cost-review.test.ts"
+      ],
+      "gap": "Owner cost review and spend controls exist. There is no prepaid funds/top-up ledger with balance guards.",
+      "dependencies": "Approved billing design and settled cost data",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Reconcile synthetic settlement events in a proposed ledger.",
+      "acceptance_test": "Replay synthetic usage and top-up events; verify exact-once ledger, no unanswered-call debit, balance floor.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/pricing",
+        "https://outpero.com/terms-and-conditions"
+      ]
+    },
+    {
+      "id": "OP-045",
+      "feature": "Monthly numbers and channels",
+      "phase": 12,
+      "priority": "parity",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No number or channel renewal billing lifecycle was found.",
+      "dependencies": "Provisioning and billing policy",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Test renewal state with simulated usage and insufficient balance.",
+      "acceptance_test": "Mock renewal, channel changes and insufficient balance without actual payment.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://outpero.com/pricing",
+        "https://outpero.com/terms-and-conditions"
+      ]
+    },
+    {
+      "id": "OP-046",
+      "feature": "Account authentication and payments",
+      "phase": 1,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/auth/session.ts"
+      ],
+      "fixture_tests": [
+        "tests/rls.test.ts"
+      ],
+      "gap": "Supabase auth and tenant isolation are exercised. Mock payment checkout is open.",
+      "dependencies": "Approved payment contract",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Preserve auth boundaries and verify a mock approved payment flow when scoped.",
+      "acceptance_test": "Test our own tenant isolation and mocked checkout; verify no raw passwords/payment data stored by app.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://app.outpero.com/security"
+      ]
+    },
+    {
+      "id": "OP-047",
+      "feature": "Limited analytics and encrypted recordings",
+      "phase": 12,
+      "priority": "parity",
+      "status": "partial",
+      "code": [
+        "src/lib/data/analytics.ts"
+      ],
+      "fixture_tests": [
+        "tests/analytics.test.ts"
+      ],
+      "gap": "Role-scoped aggregate analytics exist. Private recording access and its audit requirements are open.",
+      "dependencies": "Recording and retention policy",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Verify data minimization and audit private storage operations.",
+      "acceptance_test": "Ensure analytics excludes customer PII, recordings private and access audited.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://app.outpero.com/security"
+      ]
+    },
+    {
+      "id": "OP-048",
+      "feature": "Service isolation and recovery",
+      "phase": 14,
+      "priority": "parity",
+      "status": "runtime evidence",
+      "code": [
+        "docs/launch-readiness.md"
+      ],
+      "fixture_tests": [
+        "tests/production-security.test.ts"
+      ],
+      "gap": "Schema and HTTP controls have fixtures. Managed staging TLS and recovery were unrun.",
+      "dependencies": "Managed staging and synthetic data",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Measure recovery and network isolation in approved staging.",
+      "acceptance_test": "Test service restart, durable state, TLS configuration and network policy in our own staging.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://app.outpero.com/security"
+      ]
+    },
+    {
+      "id": "EX-01",
+      "feature": "Specialist employee handoffs",
+      "phase": 4,
+      "priority": "P1",
+      "status": "partial",
+      "code": [
+        "src/lib/data/follow-ups.ts"
+      ],
+      "fixture_tests": [
+        "tests/brain.test.ts"
+      ],
+      "gap": "Human handoff exists. Policy-limited transfers between employees including loop prevention are open.",
+      "dependencies": "Employee handoff contract",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Model scoped employee-to-employee transfer with a bounded hop count.",
+      "acceptance_test": "Sales hands off to support with approved context; forbidden fields stay hidden; loops stop.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://docs.vapi.ai/quickstart/introduction"
+      ]
+    },
+    {
+      "id": "EX-02",
+      "feature": "Visual conversation workflow builder",
+      "phase": 13,
+      "priority": "P1",
+      "status": "partial",
+      "code": [
+        "src/components/site/workloom-demo.tsx",
+        "src/components/site/workloom-scene.tsx"
+      ],
+      "fixture_tests": [],
+      "gap": "The public Workloom displays synthetic read-only paths and evidence. Workflow authoring, validation, and execution are open.",
+      "dependencies": "Workflow schema and policy",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Define a typed visual graph and its corresponding accessible ordered view.",
+      "acceptance_test": "Reject disconnected or unbounded cycles; execute the expected path for a fixture.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://elevenlabs.io/docs/eleven-agents/customization/agent-workflows"
+      ]
+    },
+    {
+      "id": "EX-03",
+      "feature": "Batch regression simulations",
+      "phase": 6,
+      "priority": "P0",
+      "status": "partial",
+      "code": [
+        "tests/brain.test.ts"
+      ],
+      "fixture_tests": [
+        "tests/brain.test.ts"
+      ],
+      "gap": "The Brain has automated synthetic regressions. A versioned case runner and CI gate were not found.",
+      "dependencies": "Stable fixtures and CI",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Extract structured cases with policy assertions and release-gate output.",
+      "acceptance_test": "Run 20 synthetic cases in CI; failed policy case blocks release.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://www.retellai.com/blog/retell-ai-introduces-simulation-and-batch-testing-for-ai-agents"
+      ]
+    },
+    {
+      "id": "EX-04",
+      "feature": "Branch from historical test conversation",
+      "phase": 13,
+      "priority": "P2",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No historical test trace branching flow was found.",
+      "dependencies": "Evaluation runs and trace model",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Fork only synthetic traces and preserve originals.",
+      "acceptance_test": "Branch without changing original trace or contacting any real customer.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://www.bland.ai/changelog/2026-02-09-pathway-ui-update"
+      ]
+    },
+    {
+      "id": "EX-05",
+      "feature": "Version comparison, staged rollout and rollback",
+      "phase": 6,
+      "priority": "P0",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No immutable employee revisions, staged release, and rollback workflow was found.",
+      "dependencies": "Employee version schema",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Version config and pin each synthetic session to a revision.",
+      "acceptance_test": "Revert a failing revision; in-progress synthetic sessions stay consistent.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://www.retellai.com/learn/how-to-test-and-release-voice-agent-changes"
+      ]
+    },
+    {
+      "id": "EX-06",
+      "feature": "Audio simulation under poor connections",
+      "phase": 7,
+      "priority": "P1",
+      "status": "partial",
+      "code": [
+        "src/lib/browser-speech.ts"
+      ],
+      "fixture_tests": [
+        "tests/speech-interruption.test.ts"
+      ],
+      "gap": "Interruption detection fixtures exist. Noise and degraded-network latency benchmarks were unrun.",
+      "dependencies": "Speech fixtures and timing",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Replay annotated audio under reproducible impairment.",
+      "acceptance_test": "Run interruption, noise and degraded network suite; report p50/p95 and failures.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://docs.livekit.io/testing/simulations/"
+      ]
+    },
+    {
+      "id": "EX-07",
+      "feature": "Config as code",
+      "phase": 14,
+      "priority": "P1",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No employee configuration import/export round-trip contract was found.",
+      "dependencies": "Versioned config schema",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Export validated settings with provider references and preserve secret boundaries.",
+      "acceptance_test": "Export/import round trip preserves settings without credentials or production writes.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://docs.vapi.ai/config-as-code"
+      ]
+    },
+    {
+      "id": "EX-08",
+      "feature": "Conversation and tool outcome scorecards",
+      "phase": 12,
+      "priority": "P1",
+      "status": "partial",
+      "code": [
+        "src/lib/data/analytics.ts"
+      ],
+      "fixture_tests": [
+        "tests/analytics.test.ts"
+      ],
+      "gap": "Verified outcome counts exist. Persisted conversation scorecards and rationale are open.",
+      "dependencies": "Evaluation and receipt links",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Add rubric-based fixture scorecards grounded in receipts.",
+      "acceptance_test": "Fail an unverified booking even if sentiment is positive; store rationale.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://docs.vapi.ai/observability/evals-quickstart"
+      ]
+    },
+    {
+      "id": "EX-09",
+      "feature": "Broader Indian-language coverage",
+      "phase": 7,
+      "priority": "P1",
+      "status": "runtime evidence",
+      "code": [
+        "services/phone/score_fleurs.py"
+      ],
+      "fixture_tests": [],
+      "gap": "A scoring script exists. The additional proposed language coverage was unrun.",
+      "dependencies": "Language fixtures and approved inference",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Record accuracy and comprehension on native-reviewed scripts.",
+      "acceptance_test": "Test Bengali, Gujarati, Punjabi, Odia and Assamese in addition to baseline; do not advertise untested languages.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://docs.sarvam.ai/voice-agents/overview"
+      ]
+    },
+    {
+      "id": "EX-10",
+      "feature": "Provider choice and transparent traces",
+      "phase": 7,
+      "priority": "P0",
+      "status": "partial",
+      "code": [
+        "src/lib/providers/chat-failover.ts"
+      ],
+      "fixture_tests": [
+        "tests/chat-failover.test.ts"
+      ],
+      "gap": "Opt-in free model switching and provider metering have fixtures. End-to-end selection and trace completeness were unrun.",
+      "dependencies": "Provider records and policy",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Tie each decision and attempt to a sanitized trace.",
+      "acceptance_test": "Fail adapter A, switch only if B is allowed and budgeted; retain complete trace.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://www.bolna.ai/integrations"
+      ]
+    },
+    {
+      "id": "EX-11",
+      "feature": "Unified voice, chat and digital channels",
+      "phase": 9,
+      "priority": "P1",
+      "status": "partial",
+      "code": [
+        "src/lib/whatsapp/meta.ts"
+      ],
+      "fixture_tests": [
+        "tests/schema.test.ts"
+      ],
+      "gap": "Linked WhatsApp replies exist. General cross-channel continuity and duplicate identity controls are open.",
+      "dependencies": "Shared consented identity",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Model explicit authorized links across the supported channels.",
+      "acceptance_test": "Continue authorized test chat on another channel without duplicate customer records.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://www.intercom.com/help/en/articles/7837535-fin-ai-agent-faqs"
+      ]
+    },
+    {
+      "id": "EX-12",
+      "feature": "Reusable cross-agent business skills",
+      "phase": 10,
+      "priority": "P0",
+      "status": "partial",
+      "code": [
+        "src/lib/brain/tool-names.ts"
+      ],
+      "fixture_tests": [
+        "tests/brain.test.ts"
+      ],
+      "gap": "Employees share typed allowlisted tools. The two-employee booking and caller-role matrix was unrun.",
+      "dependencies": "Skill contract and policy fixtures",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Test per-employee authorization and caller role on shared skills.",
+      "acceptance_test": "Two employees share one booking skill but only authorized roles can invoke it.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://help.gohighlevel.com/support/solutions/articles/155000008315-skills-platform-for-ai-agents"
+      ]
+    },
+    {
+      "id": "EX-13",
+      "feature": "Durable pause and human approval",
+      "phase": 6,
+      "priority": "P0",
+      "status": "partial",
+      "code": [
+        "src/lib/brain/repository.ts"
+      ],
+      "fixture_tests": [
+        "tests/schema.test.ts"
+      ],
+      "gap": "Durable action states and single-use confirmations are exercised. Restart/replay acceptance was unrun.",
+      "dependencies": "Persistence fixture and worker lifecycle",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Make restart and lease-reconciliation a repeatable synthetic check.",
+      "acceptance_test": "Reject expired approval; replay after restart without duplicate effects.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://langchain-ai.github.io/langgraph/concepts/human_in_the_loop/"
+      ]
+    },
+    {
+      "id": "EX-14",
+      "feature": "Root-cause conversation debugger",
+      "phase": 13,
+      "priority": "P1",
+      "status": "partial",
+      "code": [
+        "src/app/(workspace)/conversations/[id]/page.tsx",
+        "src/components/site/workloom-demo.tsx"
+      ],
+      "fixture_tests": [],
+      "gap": "Transcript citations and outcome indicators exist. The public Workloom illustrates evidence inspection with synthetic data. A workspace debugger that creates a replayable test case is open.",
+      "dependencies": "Sanitized trace and regression runner",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Link policy, action and receipt evidence to an authorized test trace.",
+      "acceptance_test": "Explain why a synthetic booking failed and create a reproducible regression case.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://www.intercom.com/help/en/articles/14707480-use-fin-operator-for-conversation-debugging"
+      ]
+    },
+    {
+      "id": "EX-15",
+      "feature": "IVR navigation by outbound agents",
+      "phase": 8,
+      "priority": "P2",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No outbound IVR navigation was found.",
+      "dependencies": "Carrier DTMF and authorized fixture",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Exercise only an authorized synthetic menu with bounded traversal.",
+      "acceptance_test": "Navigate a synthetic authorized IVR fixture; terminate on unknown menu.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://docs.retellai.com/build/telephony/navigate-ivr"
+      ]
+    },
+    {
+      "id": "EX-16",
+      "feature": "Web voice widget and chat fallback",
+      "phase": 5,
+      "priority": "P0",
+      "status": "partial",
+      "code": [
+        "src/app/embed/[publicId]/page.tsx"
+      ],
+      "fixture_tests": [
+        "tests/public-employee.test.ts"
+      ],
+      "gap": "Public text widget and private speech surfaces exist. Public voice with permission fallback is open.",
+      "dependencies": "Browser permissions and access policy",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Add progressive mic capability within the existing embed and test denial.",
+      "acceptance_test": "Switch to text when mic denied; cross-tenant token fails.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://docs.retellai.com/deploy/chat-widget"
+      ]
+    },
+    {
+      "id": "EX-17",
+      "feature": "Tool mock library and latency-aware simulations",
+      "phase": 6,
+      "priority": "P0",
+      "status": "partial",
+      "code": [
+        "tests/helpers/fake-supabase.ts"
+      ],
+      "fixture_tests": [
+        "tests/calendar-bookings.test.ts"
+      ],
+      "gap": "Targeted fake clients and outage fixtures exist. A reusable latency-aware tool simulation library is open.",
+      "dependencies": "Tool adapters and evaluator",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Standardize synthetic responses, errors and timings.",
+      "acceptance_test": "A mock CRM outage produces safe fallback, no actual network call.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://docs.vapi.ai/observability/simulations-advanced"
+      ]
+    },
+    {
+      "id": "EX-18",
+      "feature": "Configurable AI escalation policies",
+      "phase": 6,
+      "priority": "P0",
+      "status": "partial",
+      "code": [
+        "src/lib/brain/tools.ts"
+      ],
+      "fixture_tests": [
+        "tests/brain.test.ts"
+      ],
+      "gap": "Handoff and escalation messaging exist. Configurable scenario-based routing and reason trails are open.",
+      "dependencies": "Escalation policy schema",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Add explicit policy templates and verify disallowed actions remain blocked.",
+      "acceptance_test": "Refund request routes to staff; no unauthorized refund; trace reason.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://www.intercom.com/help/en/articles/12396892-manage-fin-ai-agent-s-escalation-guidance-and-rules"
+      ]
+    },
+    {
+      "id": "EX-19",
+      "feature": "Knowledge source map and coverage review",
+      "phase": 3,
+      "priority": "P2",
+      "status": "partial",
+      "code": [
+        "src/lib/brain/index.ts"
+      ],
+      "fixture_tests": [
+        "tests/brain.test.ts"
+      ],
+      "gap": "Unanswered questions are tagged and citations appear. Coverage and source invalidation need end-to-end evidence.",
+      "dependencies": "Provenance and knowledge review",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Show source gaps with trace links and validate deletion behavior.",
+      "acceptance_test": "Deleting a source invalidates derived chunks; unanswered fixture creates review item.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://www.bland.ai/changelog"
+      ]
+    },
+    {
+      "id": "EX-20",
+      "feature": "Multimodal media transport",
+      "phase": 7,
+      "priority": "P2",
+      "status": "partial",
+      "code": [
+        "src/lib/browser-speech.ts"
+      ],
+      "fixture_tests": [],
+      "gap": "Text and voice exist. Video transport and quota-based fallback are open.",
+      "dependencies": "Approved media quota and runtime",
+      "estimated_cost": "Fixture work uses the current environment. Incremental live cost remains unverified.",
+      "proposed_change": "Keep video optional and exercise unsupported capability states in fixtures.",
+      "acceptance_test": "Video disabled when quota unavailable; voice/text remain functional.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://github.com/pipecat-ai/pipecat"
+      ]
+    },
+    {
+      "id": "EX-21",
+      "feature": "Conversation outcome and resolution funnel",
+      "phase": 12,
+      "priority": "P1",
+      "status": "partial",
+      "code": [
+        "src/lib/data/analytics.ts"
+      ],
+      "fixture_tests": [
+        "tests/analytics.test.ts"
+      ],
+      "gap": "Workspace counts distinguish verified outcomes. A complete resolution funnel and reconciliation fixture are open.",
+      "dependencies": "Outcome definition and reporting",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Add fixture-backed funnel states with unknown outcomes separated.",
+      "acceptance_test": "Reconcile all synthetic session counts; unresolved must not count as successful.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://www.intercom.com/help/en/articles/8205718-fin-ai-agent-outcomes"
+      ]
+    },
+    {
+      "id": "EX-22",
+      "feature": "Managed agent triggered workflows",
+      "phase": 14,
+      "priority": "P1",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No managed trigger runner for approved CRM events was found.",
+      "dependencies": "Durable jobs and authorized connector",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Prove exactly-once synthetic workflow dispatch and audit.",
+      "acceptance_test": "One synthetic CRM event creates one task; duplicate event does not run twice.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://help.gohighlevel.com/support/solutions/articles/155000008362-managed-agents-conversation-ai-ask-ai-what-s-the-difference-"
+      ]
+    },
+    {
+      "id": "EX-23",
+      "feature": "Authorized website operation adapter",
+      "phase": 14,
+      "priority": "P2",
+      "status": "open",
+      "code": [],
+      "fixture_tests": [],
+      "gap": "No authorized website connector with contract versioning was found.",
+      "dependencies": "Explicit target authorization and typed contracts",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Use an official read API or owned test surface and verify drift in fixtures.",
+      "acceptance_test": "Changed mock read contract is flagged; retest before publish; uncertain writes never replay.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://github.com/goodnight000/api-anything"
+      ]
+    },
+    {
+      "id": "EX-24",
+      "feature": "Regional pronunciation and code-mixing benchmark",
+      "phase": 7,
+      "priority": "P1",
+      "status": "partial",
+      "code": [
+        "services/phone/score_fleurs.py"
+      ],
+      "fixture_tests": [],
+      "gap": "A Telugu evaluation script exists. Code-mixing, entity accuracy and human ratings were unrun.",
+      "dependencies": "Native review, fixtures and approved providers",
+      "estimated_cost": "No additional service required for the proposed fixture check.",
+      "proposed_change": "Run a consented regional benchmark with reproducible metrics.",
+      "acceptance_test": "Record WER, critical entity accuracy, response latency and human ratings; preserve consent.",
+      "acceptance_result": "Full reference acceptance unverified in this audit",
+      "reference_sources": [
+        "https://docs.sarvam.ai/api/integration/build-voice-agent-with-live-kit"
+      ]
+    }
+  ]
+}

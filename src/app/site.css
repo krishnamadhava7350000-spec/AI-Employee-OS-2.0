@@ -5,7 +5,8 @@
   --site-teal: #1a5757;
   --site-copper: #b46d42;
   --site-jade: #80d6ac;
-  --site-neutral: #758388;
+  --site-neutral: #59666a;
+  --site-copper-text: #875032;
   --site-paper: #f3f1e9;
   --site-surface: #fbf6ec;
   --site-line: #d9d4c6;
@@ -140,6 +141,7 @@
 }
 .workloom-choices { display: flex; flex-wrap: wrap; gap: .3rem; }
 .workloom-choices button {
+  min-height: 36px;
   border: 1px solid transparent;
   border-radius: .3rem;
   background: transparent;
@@ -165,13 +167,20 @@
   font-size: .6rem;
   letter-spacing: .1em;
   text-transform: uppercase;
-  color: var(--site-copper);
+  color: var(--site-copper-text);
 }
 
 .workloom-stage {
   position: relative;
   padding: .4rem .6rem 0;
 }
+.workloom-stage::before {
+  position: absolute;
+  inset: 50% 8% auto;
+  border-block-start: 2px solid var(--site-line-strong);
+  content: "";
+}
+.workloom-stage:has(canvas[data-rendered])::before { display: none; }
 .workloom-canvas { display: block; width: 100%; height: clamp(190px, 24vw, 268px); }
 .workloom-node {
   position: absolute;
@@ -222,13 +231,10 @@
   line-height: 1.45;
   color: var(--site-muted);
 }
-.workloom-steps li[data-state="todo"] { opacity: .55; }
 
 .workloom-receipt {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: .6rem 1rem;
+  gap: .35rem;
   min-height: 64px;
   margin: 0 .9rem .7rem;
   border: 1px solid var(--site-line);
@@ -237,8 +243,9 @@
   padding: .55rem .7rem;
   transition: background 200ms ease, border-color 200ms ease;
 }
-.workloom-receipt[data-visible="false"] { border-style: dashed; background: transparent; }
-.workloom-receipt-pending { margin: 0; font-size: .74rem; line-height: 1.45; color: var(--site-neutral); }
+.workloom-receipt[data-outcome="pending"] { border-style: dashed; background: transparent; }
+.workloom-receipt[data-outcome="uncertain"] { border-color: #b99479; background: #fbf0e5; }
+.workloom-receipt[data-outcome="uncertain"] .workloom-receipt-id { color: var(--site-copper-text); }
 .workloom-receipt-id {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: .62rem;
@@ -247,15 +254,29 @@
   color: var(--site-teal);
 }
 .workloom-receipt p { margin: .15rem 0 0; font-size: .8rem; font-weight: 570; }
-.workloom-receipt ul { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0; padding: 0; list-style: none; }
+.workloom-receipt summary {
+  width: fit-content;
+  min-height: 28px;
+  padding-block: .2rem;
+  color: var(--site-teal);
+  font-size: .74rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: .14em;
+}
+.workloom-receipt ul { display: flex; flex-wrap: wrap; gap: .25rem; margin: .35rem 0 0; padding: 0; list-style: none; }
 .workloom-receipt li {
-  border: 1px solid #cfe6d8;
+  border: 1px solid var(--site-line-strong);
   border-radius: 999px;
-  background: #effaf3;
+  background: #f7f4ec;
   padding: .16rem .45rem;
   font-size: .64rem;
+  color: var(--site-muted);
+}
+.workloom-receipt[data-outcome="verified"] li {
+  border-color: #cfe6d8;
+  background: #effaf3;
   color: #1d4d3b;
-  white-space: nowrap;
 }
 
 .workloom-controls {
@@ -268,6 +289,7 @@
   background: #f7f3e8;
 }
 .workloom-control {
+  min-height: 36px;
   border: 1px solid var(--site-line-strong);
   border-radius: .3rem;
   background: #fffdf7;
@@ -320,7 +342,7 @@
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: .64rem;
   letter-spacing: .12em;
-  color: var(--site-copper);
+  color: var(--site-copper-text);
 }
 .site-stages h3 { margin: 0 0 .35rem; font-size: 1rem; font-weight: 620; }
 .site-stages p { margin: 0; color: var(--site-muted); font-size: .87rem; line-height: 1.55; }
@@ -362,7 +384,7 @@
   font-size: .58rem;
   letter-spacing: .1em;
   text-transform: uppercase;
-  color: var(--site-copper);
+  color: var(--site-copper-text);
 }
 .site-receipt-id { font-family: var(--font-mono, ui-monospace, monospace); font-size: .68rem; color: var(--site-neutral); }
 .site-receipt-card dl { display: grid; gap: 0; margin: 0; }
@@ -428,6 +450,9 @@
   .site-stages { grid-template-columns: minmax(0, 1fr); }
   .site-stages li { padding: 1rem 0; border-left: 0; border-top: 1px solid var(--site-line); }
   .site-stages li:first-child { border-top: 0; }
+  .workloom-head { align-items: flex-start; gap: .45rem; }
+  .workloom-choices button { padding-inline: .38rem; }
+  .workloom-node-receipt { left: auto; right: 5%; }
   .workloom-note { margin-left: 0; }
   .site-cta { align-items: flex-start; }
   .site-footer .site-shell { align-items: start; flex-direction: column; }

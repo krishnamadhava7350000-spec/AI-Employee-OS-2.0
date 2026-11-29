@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * The Workloom: an open, folded frame holding tensioned threads.
@@ -54,28 +54,52 @@ function threadPath(ctx: CanvasRenderingContext2D, y: number, w: number, h: numb
 export function WorkloomScene({
   activeThread = 2,
   progress = 0,
-  resolved = false,
+  outcome = null,
   className,
 }: {
   activeThread?: number;
   progress?: number;
-  resolved?: boolean;
+  outcome?: "verified" | "uncertain" | null;
   className?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const draw = useCallback(() => {
+  const [size, setSize] = useState({ width: 0, height: 0, ratio: 1 });
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
-    if (!width || !height) return;
+    const measure = () => {
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      setSize((previous) =>
+        previous.width === width && previous.height === height && previous.ratio === ratio
+          ? previous
+          : { width, height, ratio },
+      );
+    };
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(canvas);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
 
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const { width, height, ratio } = size;
+    if (!canvas || !width || !height) return;
+    const pixelWidth = Math.round(width * ratio);
+    const pixelHeight = Math.round(height * ratio);
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    if (!canvas.dataset.rendered) canvas.dataset.rendered = "true";
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
@@ -132,9 +156,10 @@ export function WorkloomScene({
     ctx.stroke();
     ctx.globalAlpha = 1;
 
+    const outcomeColor = outcome === "verified" ? JADE : COPPER;
     rows.forEach((y, index) => {
       const isActive = index === activeThread;
-      const isResolved = isActive && resolved;
+      const hasOutcome = isActive && outcome !== null;
 
       // Thread into the gate.
       ctx.beginPath();
@@ -147,7 +172,7 @@ export function WorkloomScene({
       // Thread out of the gate.
       ctx.beginPath();
       threadPath(ctx, y, w, h, false);
-      ctx.strokeStyle = isResolved ? JADE : isActive ? TEAL : NEUTRAL;
+      ctx.strokeStyle = hasOutcome ? outcomeColor : isActive ? TEAL : NEUTRAL;
       ctx.globalAlpha = isActive ? 0.85 : 0.32;
       ctx.lineWidth = isActive ? 1.8 : 1;
       ctx.stroke();
@@ -159,16 +184,16 @@ export function WorkloomScene({
       const tileX = 0.885 * w;
       const tileY = y - tileH / 2;
       chamfer(ctx, tileX, tileY, tileW, tileH, 5);
-      ctx.fillStyle = isResolved ? JADE : PORCELAIN;
+      ctx.fillStyle = hasOutcome ? outcomeColor : PORCELAIN;
       ctx.globalAlpha = isActive ? 1 : 0.72;
       ctx.fill();
-      ctx.strokeStyle = isResolved ? TEAL : INK;
+      ctx.strokeStyle = hasOutcome && outcome === "verified" ? TEAL : INK;
       ctx.lineWidth = isActive ? 1.2 : 0.8;
       ctx.globalAlpha = isActive ? 1 : 0.45;
       ctx.stroke();
       ctx.globalAlpha = 1;
 
-      if (isResolved) {
+      if (isActive && outcome === "verified") {
         // Embossed tick — a shape, not a glyph.
         ctx.beginPath();
         ctx.moveTo(tileX + tileW * 0.28, tileY + tileH * 0.52);
@@ -209,24 +234,11 @@ export function WorkloomScene({
       ctx.shadowBlur = 14;
       ctx.beginPath();
       ctx.arc(point[0], point[1], 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = progress > 0.95 ? JADE : TEAL;
+      ctx.fillStyle = TEAL;
       ctx.fill();
       ctx.restore();
     }
-  }, [activeThread, progress, resolved]);
-
-  useEffect(() => {
-    draw();
-    const canvas = canvasRef.current;
-    if (!canvas || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => draw());
-    observer.observe(canvas);
-    window.addEventListener("resize", draw);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", draw);
-    };
-  }, [draw]);
+  }, [activeThread, outcome, progress, size]);
 
   return <canvas ref={canvasRef} className={className} aria-hidden="true" role="presentation" />;
 }
