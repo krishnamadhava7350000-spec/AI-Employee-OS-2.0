@@ -418,6 +418,15 @@
     box-shadow: inset 2px 0 0 var(--color-accent);
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    nav[aria-label="Workspace"] a svg { transition: transform 180ms ease; }
+    nav[aria-label="Workspace"] a:is(:hover, :focus-visible) svg { transform: translateY(-1px) scale(1.08); }
+    nav[aria-label="Workspace"] a[href="/calls"]:is(:hover, :focus-visible) svg { transform: rotate(-12deg); }
+    nav[aria-label="Workspace"] a[href="/conversations"]:is(:hover, :focus-visible) svg path:last-child {
+      transform: translate(1px, 1px);
+    }
+  }
+
   .member-table {
     width: 100%;
     border-collapse: collapse;

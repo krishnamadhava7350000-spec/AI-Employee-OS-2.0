@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 type NavItem = {
   href: string;
@@ -87,16 +87,44 @@ function AnalyticsIcon() {
   );
 }
 
+function NavGlyph({ children }: { children: ReactNode }) {
+  return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;
+}
+
+function CallsIcon() {
+  return <NavGlyph>
+    <path d="m7.8 3.4 2.1 4.1-2 2a14.6 14.6 0 0 0 6.6 6.6l2-2 4.1 2.1c.6.3.8 1 .6 1.6l-.5 1.6c-.3 1.1-1.3 1.8-2.4 1.7C10.2 20.2 3.8 13.8 2.9 5.7c-.1-1.1.6-2.1 1.7-2.4l1.6-.5c.6-.2 1.3 0 1.6.6Z"/>
+    <path d="M14.6 3.4a7 7 0 0 1 6 6m-6-2.5a3.7 3.7 0 0 1 2.5 2.5"/>
+  </NavGlyph>;
+}
+
+function MapIcon() {
+  return <NavGlyph><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></NavGlyph>;
+}
+
+function LeadsIcon() {
+  return <NavGlyph><path d="M3 4h18l-7.3 8.5V19l-3.4 2v-8.5L3 4Z"/><path d="M7.5 8h9"/></NavGlyph>;
+}
+
+function CampaignsIcon() {
+  return <NavGlyph><path d="M4 9h5l10-5v16l-10-5H4V9Zm4.8 6 .9 5H6.3L5 15m4-6v6m13-5v4"/></NavGlyph>;
+}
+
+function BillingIcon() {
+  return <NavGlyph><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M3 9h18M6 15h4"/></NavGlyph>;
+}
+
 const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Overview", icon: OverviewIcon },
-  { href: "/workspace-map", label: "Workspace map", icon: OverviewIcon },
+  { href: "/workspace-map", label: "Workspace map", icon: MapIcon },
   { href: "/employees", label: "Employees", icon: EmployeesIcon },
   { href: "/knowledge", label: "Knowledge", icon: KnowledgeIcon },
   { href: "/conversations", label: "Conversations", icon: ConversationsIcon },
-  { href: "/calls", label: "Calls", icon: ConversationsIcon },
+  { href: "/calls", label: "Calls", icon: CallsIcon },
   { href: "/follow-ups", label: "Follow-ups", icon: FollowUpsIcon },
-  { href: "/leads", label: "Leads", icon: TeamIcon, managersOnly: true },
-  { href: "/campaigns", label: "Campaigns", icon: EmployeesIcon, managersOnly: true },
+  { href: "/leads", label: "Leads", icon: LeadsIcon, managersOnly: true },
+  { href: "/campaigns", label: "Campaigns", icon: CampaignsIcon, managersOnly: true },
   { href: "/analytics", label: "Analytics", icon: AnalyticsIcon, managersOnly: true },
   { href: "/team", label: "Team", icon: TeamIcon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
@@ -105,8 +133,8 @@ const NAV_ITEMS: NavItem[] = [
 export function workspaceMapDestinations(canManage: boolean, canBill: boolean) {
   const destinations = NAV_ITEMS.filter(({ href, managersOnly }) =>
     href !== "/workspace-map" && (!managersOnly || canManage),
-  ).map(({ href, label }) => ({ href, label }));
-  if (canBill) destinations.push({ href: "/billing", label: "Billing" });
+  );
+  if (canBill) destinations.push({ href: "/billing", label: "Billing", icon: BillingIcon });
   return destinations;
 }
 

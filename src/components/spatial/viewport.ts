@@ -1,15 +1,15 @@
 import {
-  AmbientLight, Color, DirectionalLight, LineSegments, Mesh, PerspectiveCamera, Scene, WebGLRenderer, type Material,
+  AmbientLight, Color, DirectionalLight, InstancedMesh, LineSegments, Mesh, PerspectiveCamera, Scene, WebGLRenderer, type Material,
 } from "three";
 
-export function createViewport(canvas: HTMLCanvasElement, background: string, onUnavailable: () => void) {
-  const context = canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "low-power" });
+export function createViewport(canvas: HTMLCanvasElement, background: string | null, onUnavailable: () => void) {
+  const context = canvas.getContext("webgl2", { antialias: true, alpha: background === null, powerPreference: "low-power" });
   if (!context) return null;
 
-  const renderer = new WebGLRenderer({ canvas, context });
+  const renderer = new WebGLRenderer({ canvas, context, alpha: background === null });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   const scene = new Scene();
-  scene.background = new Color(background);
+  if (background) scene.background = new Color(background);
   const camera = new PerspectiveCamera(36, 1, 0.1, 100);
 
   scene.add(new AmbientLight(0xe7f7ef, 1.8));
@@ -56,6 +56,7 @@ export function createViewport(canvas: HTMLCanvasElement, background: string, on
     const materials = new Set(extraMaterials);
     scene.traverse((object) => {
       if (!(object instanceof Mesh) && !(object instanceof LineSegments)) return;
+      if (object instanceof InstancedMesh) object.dispose();
       geometries.add(object.geometry);
       for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
         materials.add(material);

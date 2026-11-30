@@ -116,8 +116,8 @@ Prerequisites: Node.js 20+ (verified on 24) and npm.
    npm run dev
    ```
 
-   The updated homepage starts with **Work in. Proof out.** Drag the scene or use its rotation buttons.
-   A browser without WebGL displays **Scene preview** and still runs the sample workflow.
+   The homepage starts with **Work in. Proof out.** The instrument turns automatically. Choose **Exploded view** to separate its gates, drag to turn it, or select a stage under **How work moves** to inspect the sample job. **Pause motion** freezes the instrument. Reduced-motion preferences start it still.
+   A browser without WebGL shows a 12-second rendered loop under **Scene preview**. A still frame and the sample receipt are available with JavaScript disabled.
 
    If configuration is missing, [`/setup`](src/app/setup/page.tsx) explains it. Otherwise sign up,
    create a workspace, then build an employee.

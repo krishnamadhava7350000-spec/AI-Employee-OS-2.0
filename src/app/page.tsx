@@ -4,25 +4,6 @@ import { WorkloomDemo } from "@/components/site/workloom-demo";
 import { getSupabaseEnvStatus } from "@/lib/env";
 import "./site.css";
 
-const STAGES = [
-  {
-    name: "Intake",
-    detail: "A customer request enters through a configured channel and is scoped to one workspace.",
-  },
-  {
-    name: "Policy gate",
-    detail: "The employee checks permissions and the approval required for the requested action.",
-  },
-  {
-    name: "Tool verification",
-    detail: "The employee performs the action, then reads the result back. Anything unconfirmed is reported as unconfirmed.",
-  },
-  {
-    name: "Receipt",
-    detail: "The outcome is written down with the checks that passed, the sources used and who approved it.",
-  },
-];
-
 const CHANNELS = [
   { name: "Web chat & widget", detail: "Share an employee’s chat link or embed it on an approved site, answered only from knowledge you have published." },
   { name: "Browser voice", detail: "Dictation and spoken replies inside the private Playground, with a transcript for every turn." },
@@ -66,39 +47,20 @@ export default function LandingPage() {
       </header>
 
       <main>
-        <section className="site-shell site-hero" aria-labelledby="site-title">
-          <WorkloomDemo>
-            <div className="site-hero-copy">
-              <p className="site-label">AI Employee OS</p>
-              <h1 id="site-title">Work in.<br /><em>Proof out.</em></h1>
-              <p className="site-intro">
-                Give your AI employees the knowledge to answer, the rules to act,
-                and a way to show your team what happened.
-              </p>
-              <div className="site-hero-actions">
-                <Link href="/signup" className="site-button">Create an employee <span aria-hidden="true">↗</span></Link>
-                <a href="#demo-controls" className="site-text-link">Run a sample job <span aria-hidden="true">↓</span></a>
-              </div>
+        <WorkloomDemo>
+          <div className="site-hero-copy">
+            <p className="site-label">AI Employee OS</p>
+            <h1 id="site-title">Work in.<br /><em>Proof out.</em></h1>
+            <p className="site-intro">
+              Give your AI employees the knowledge to answer, the rules to act,
+              and a way to show your team what happened.
+            </p>
+            <div className="site-hero-actions">
+              <Link href="/signup" className="site-button">Create an employee <span aria-hidden="true">↗</span></Link>
+              <a href="#demo-controls" className="site-text-link">Run a sample job <span aria-hidden="true">↓</span></a>
             </div>
-          </WorkloomDemo>
-        </section>
-
-        <section id="how" className="site-section" aria-labelledby="how-title">
-          <div className="site-shell">
-            <div className="site-section-header">
-              <h2 id="how-title">Every job takes the same four steps.</h2>
-              <p>Follow the customer request, the policy decision and the evidence behind the recorded result.</p>
-            </div>
-            <ol className="site-stages">
-              {STAGES.map((stage) => (
-                <li key={stage.name}>
-                  <h3>{stage.name}</h3>
-                  <p>{stage.detail}</p>
-                </li>
-              ))}
-            </ol>
           </div>
-        </section>
+        </WorkloomDemo>
 
         <section id="channels" className="site-section site-section-tint" aria-labelledby="channels-title">
           <div className="site-shell">

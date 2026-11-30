@@ -1,5 +1,19 @@
 # V4 implementation review
 
+## Animated Workloom and workspace navigation
+
+30 November 2026
+
+The homepage instrument turns on first view. Its ceramic and copper gates rotate around five signal paths. **Exploded view** separates the assembly, **Pause motion** holds its pose, and the four stage close-ups open the corresponding point in the sample job. The receipt lens and written evidence distinguish verified and uncertain outcomes. The ambient animation and the sample job have independent playback controls.
+
+With WebGL disabled, the browser plays a silent 12-second render of the same assembly. Reduced-motion users get a still composition and can inspect the demo manually. The poster and native receipt disclosure also work with JavaScript disabled.
+
+Calls uses a telephone handset and Conversations uses overlapping speech bubbles. The workspace map, leads and campaigns have their own symbols. The desktop sidebar, mobile navigation and workspace stations share each destination’s icon. Focus or hover lifts the selected 3D station.
+
+**Verification.** Chromium with SwiftShader showed movement before input, a frozen image after Pause, rotation by drag and keyboard-accessible buttons, and the expanded assembly. Checks covered the film’s playback, pause and resume with WebGL disabled, offscreen pausing, reduced-motion rendering, context loss, four-stage navigation and the timeout receipt. The homepage fit six widths from 360 to 1920 pixels. The signed-in owner sidebar had 12 distinct glyphs. Map links had separate hit areas at 1040, 1150 and 1440 pixels. Temporary local accounts exercised owner, member and separate-workspace navigation. Typecheck, lint, the production build and all 280 tests passed.
+
+[Browser tour](previews/workloom-tour.mp4) · [Homepage](previews/workloom-home.webp) · [Workspace menu](previews/workspace-menu.png)
+
 ## Full-width Workloom and conversation replay
 
 30 November 2026

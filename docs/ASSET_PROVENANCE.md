@@ -14,7 +14,10 @@ The initial V4 review added no external media, geometry, font, icon library or r
 
 | Asset | Origin and use |
 | --- | --- |
-| `src/components/site/workloom-spatial.tsx` | Original geometry for the two tilted, open ceramic and copper gates, layered base, curved cords, and outcome receipts. The geometry is generated in code for the existing Workloom concept. |
+| `src/components/site/workloom-spatial.tsx` | Pointer interaction, visibility and animation timing for the live model. |
+| `src/components/site/workloom-instrument.ts` | Original revolved gate profiles, motor spindle, five signal paths, iris leaves and status lens. The studio reflections are generated from a small light map in code. |
+| `public/art/workloom-orbit.mp4` and four stage close-ups | Rendered from the same repository geometry in Chromium. The silent loop contains 288 frames at 24 fps. |
+| `src/components/workspace/nav.tsx` | Hand-drawn path geometry for Calls, Workspace map, Leads, Campaigns and Billing, alongside the existing workspace icons. |
 | `src/components/workspace/workspace-map-scene.tsx` | Original station geometry and layout generated from the workspace destinations available to the signed-in role. |
 | `src/components/spatial/materials.ts` | Shared procedural chamfered tile profile authored for these scenes. |
 | `public/art/workloom-preview.webp` | A raster capture of the actual Workloom scene rendered in Chromium. Used while WebGL loads and as the scene preview when WebGL is unavailable. |
