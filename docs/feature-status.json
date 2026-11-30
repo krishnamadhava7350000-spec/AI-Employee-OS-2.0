@@ -1057,7 +1057,7 @@
       "status": "partial",
       "code": [
         "src/components/site/workloom-demo.tsx",
-        "src/components/site/workloom-scene.tsx"
+        "src/components/site/workloom-spatial.tsx"
       ],
       "fixture_tests": [],
       "gap": "The public Workloom displays synthetic read-only paths and evidence. Workflow authoring, validation, and execution are open.",
@@ -1305,16 +1305,17 @@
       "priority": "P1",
       "status": "partial",
       "code": [
-        "src/app/(workspace)/conversations/[id]/page.tsx",
-        "src/components/workspace/conversation-actions.tsx",
-        "src/lib/data/conversations.ts",
-        "src/components/site/workloom-demo.tsx"
+        "src/lib/conversation-replay.ts",
+        "src/components/workspace/conversation-replay.tsx",
+        "src/app/(workspace)/conversations/[id]/page.tsx"
       ],
-      "fixture_tests": [],
-      "gap": "The transcript now shows tenant-scoped stored action states, timestamps and references. The public Workloom illustrates matching outcome distinctions with synthetic data. Creating a replayable regression from a live action remains open.",
+      "fixture_tests": [
+        "tests/conversation-replay.test.ts"
+      ],
+      "gap": "Conversation replay interleaves authorized transcript messages and recorded action events, with links to their evidence. Creating an executable regression fixture from an authorized trace remains open.",
       "dependencies": "Sanitized trace and regression runner",
       "estimated_cost": "No additional service required for the proposed fixture check.",
-      "proposed_change": "Add a sanitizing export that turns an authorized trace into a synthetic regression fixture.",
+      "proposed_change": "Add a sanitizing export and runner for a reviewed synthetic regression fixture.",
       "acceptance_test": "Explain why a synthetic booking failed and create a reproducible regression case.",
       "acceptance_result": "Full reference acceptance unverified in this audit",
       "reference_sources": [

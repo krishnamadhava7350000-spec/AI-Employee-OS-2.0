@@ -1,22 +1,6 @@
+import { actionPresentation } from "@/lib/conversation-replay";
 import { formatConversationTime } from "@/lib/conversation-filters";
 import type { ConversationAction } from "@/lib/data/conversations";
-
-const toolLabels: Readonly<Record<string, string>> = {
-  request_human_handoff: "Human handoff",
-  check_calendar_slot: "Calendar availability",
-  book_calendar_slot: "Calendar booking",
-};
-
-const states: Readonly<Record<string, { label: string; className: string }>> = {
-  proposed: { label: "Awaiting approval", className: "badge badge-warn" },
-  confirmed: { label: "Approved", className: "badge" },
-  executing: { label: "Running", className: "badge" },
-  executed: { label: "Verified", className: "badge badge-accent" },
-  failed: { label: "Failed", className: "badge badge-warn" },
-  uncertain: { label: "Outcome uncertain", className: "badge badge-warn" },
-  cancelled: { label: "Cancelled", className: "badge" },
-  expired: { label: "Approval expired", className: "badge" },
-};
 
 export function ConversationActions({ actions }: { actions: ConversationAction[] | null }) {
   return (
@@ -32,13 +16,12 @@ export function ConversationActions({ actions }: { actions: ConversationAction[]
       ) : (
         <ul className="divide-y divide-line">
           {actions.map((action) => {
-            const state = Object.hasOwn(states, action.status) ? states[action.status] : undefined;
-            const tool = Object.hasOwn(toolLabels, action.tool_name) ? toolLabels[action.tool_name] : "Employee action";
+            const { tool, label, className } = actionPresentation(action);
             return (
-              <li key={action.id} className="p-4">
+              <li key={action.id} id={`action-${action.id}`} className="scroll-mt-4 p-4 target:bg-raised-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-medium">{tool}</h3>
-                  <span className={state?.className ?? "badge"}>{state?.label ?? "Unknown outcome"}</span>
+                  <span className={className}>{label}</span>
                 </div>
                 <details className="mt-2 text-xs text-muted">
                   <summary className="w-fit cursor-pointer py-1 text-ink">Inspect action</summary>

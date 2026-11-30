@@ -26,7 +26,7 @@ human handoffs it produces.
 | 10 | External business tools and integrations | Calendar availability and confirmed Google Calendar bookings tested with fixtures. Live calendar verification and scheduled reminders are pending. |
 | 11 | Leads and campaigns | India lead list, phone consent, campaign approval, and rehearsal. Live bulk dialing requires approved carrier setup and verification. |
 | 12 | Analytics and billing | Workspace analytics, token metering, optional gateway spend controls, owner-only cost review, and INR invoice drafts. Live reconciliation, tax invoice issuance, and payments are pending. |
-| 13 | Premium experience | Employee role templates, a filterable Conversations workspace, and persistent light and dark themes. Verified in the isolated preview. |
+| 13 | Premium experience | Interactive 3D Workloom homepage, role-aware workspace map, chronological conversation replay, employee role templates, and persistent light and dark themes. See the [implementation review](docs/IMPLEMENTATION_STATUS.md). |
 | 14 | Production hardening and launch | Production browser policy, rate limits, and schema readiness checks. Live staging verification and launch approval are pending. |
 
 No paid provider is configured by default, and no fallback is activated automatically.
@@ -39,7 +39,7 @@ the latest cumulative checks and live configuration blockers.
 ## Stack
 
 - **Next.js 15.5** App Router, React 19, TypeScript strict
-- **Tailwind CSS 4**, local Geist fonts
+- **Tailwind CSS 4**, local Geist fonts, Three.js WebGL scenes
 - **Supabase** Postgres, Auth, RLS, pgvector
 - **Experiential Labs** OpenAI-compatible gateway for chat and embeddings
 
@@ -50,26 +50,11 @@ Prerequisites: Node.js 20+ (verified on 24) and npm.
 1. **Install**
 
    ```bash
-   npm install
+   npm ci
    ```
 
-2. **Create a Supabase project** and apply the migrations **in order**:
-
-   ```text
-   supabase/migrations/20261023120000_foundation.sql
-   supabase/migrations/20261023140000_employees.sql
-   supabase/migrations/20261023150000_knowledge.sql   -- creates the vector extension
-   supabase/migrations/20261023160000_brain.sql
-   supabase/migrations/20261023170000_public_chat.sql
-   supabase/migrations/20261123140000_follow_up_inbox.sql
-   supabase/migrations/20261125090000_phone_calls.sql
-   supabase/migrations/20261125100000_phone_leg_outcomes.sql
-   supabase/migrations/20261125110000_phone_conversations.sql
-   supabase/migrations/20261125120000_inbound_audio_start.sql
-   supabase/migrations/20261126100000_outbound_callbacks.sql
-   supabase/migrations/20261126110000_whatsapp_followups.sql
-   supabase/migrations/20261126120000_calendar_bookings.sql
-   ```
+2. **Create a Supabase project** and apply every SQL file in
+   [supabase/migrations](supabase/migrations) in filename order.
 
    The knowledge migration requires the `vector` extension, which Supabase provides.
 
@@ -130,6 +115,9 @@ Prerequisites: Node.js 20+ (verified on 24) and npm.
    ```bash
    npm run dev
    ```
+
+   The updated homepage starts with **Work in. Proof out.** Drag the scene or use its rotation buttons.
+   A browser without WebGL displays **Scene preview** and still runs the sample workflow.
 
    If configuration is missing, [`/setup`](src/app/setup/page.tsx) explains it. Otherwise sign up,
    create a workspace, then build an employee.

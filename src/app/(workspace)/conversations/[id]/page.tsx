@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ConversationActions } from "@/components/workspace/conversation-actions";
+import { ConversationReplay } from "@/components/workspace/conversation-replay";
+import { buildConversationReplay } from "@/lib/conversation-replay";
 import { PageHeader } from "@/components/workspace/page-header";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import {
@@ -83,6 +85,12 @@ export default async function ConversationDetailPage({
         }
       />
 
+      <ConversationReplay
+        key={`${id}-${transcriptPage}`}
+        page={transcriptPage}
+        events={buildConversationReplay(conversation, messages, actions ?? [])}
+      />
+
       <ConversationActions actions={actions} />
 
       <section className="panel mx-auto max-w-[820px] overflow-hidden">
@@ -102,7 +110,8 @@ export default async function ConversationDetailPage({
                 return (
                   <p
                     key={message.id}
-                    className="break-words py-1 text-center text-xs text-muted"
+                    id={`message-${message.id}`}
+                    className="scroll-mt-4 target:bg-raised-2 break-words py-1 text-center text-xs text-muted"
                   >
                     {message.content}
                     {message.metadata.channel === "whatsapp" && <span className="badge ml-2">WhatsApp</span>}
@@ -119,7 +128,8 @@ export default async function ConversationDetailPage({
               return (
                 <div
                   key={message.id}
-                  className={`chat-row ${
+                  id={`message-${message.id}`}
+                  className={`chat-row scroll-mt-4 target:bg-raised-2 ${
                     message.role === "user" ? "user" : "assistant"
                   }`}
                 >

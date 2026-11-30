@@ -1,8 +1,23 @@
 # V4 implementation review
 
-29 November 2026
+## Full-width Workloom and conversation replay
+
+30 November 2026
+
+| Surface | What shipped |
+| --- | --- |
+| Homepage | **Work in. Proof out.** opens on a full-width scene with original chamfered gates, copper seams and a layered instrument base. Drag horizontally to rotate the rendered scene or use the rotation buttons. The scenario controls drive the same scene and its receipt. |
+| Scene preview | A 31 kB capture of the rendered model is visible while the live scene loads and when WebGL is unavailable. The label changes to **Interactive 3D** when the renderer starts. The sample job and receipt stay available in HTML. |
+| Conversation detail | **Conversation replay** combines the current transcript page and recent action timestamps. Select an event or use Previous and Next, then jump to the source message or action evidence. Only recorded approvals and outcomes appear. |
+| Development setup | A fresh `npm ci` resolved the lockfile versions Next.js 15.5.29 and Three.js 0.187.0. A Windows preview report that reused a dependency junction showed Next.js 15.5.28. Its rendering mode was unverified. |
+
+Lint, typecheck, the production build, and **280 tests across 39 files** passed. Chromium with SwiftShader verified rotation by pointer and button, the booking timeout receipt, context loss, the scene preview with WebGL disabled, an HTML receipt with JavaScript disabled, and layout at 360, 390, 768, 1024, 1440 and 1920 CSS pixels.
+
+Local Supabase fixtures verified replay order, the jump to evidence, owner and member navigation, and denial of access from a different workspace. The fixtures were deleted after testing. No new migrations or external provider calls were required. Screenshots and the browser verification script are in `/workspace/scratch/workloom-redesign`.
 
 ## WebGL and workspace update
+
+29 November 2026
 
 - The public Workloom now runs as a procedural WebGL scene. The active thread follows the demo steps and the receipt changes with the stored simulation state. Visitors can switch between two viewing angles. The existing 2D drawing and HTML evidence remain available if WebGL is unavailable.
 - The new `/workspace-map` shows the same destinations as workspace navigation, plus Billing for owners. Each station is a regular link. The map follows the workspace light or dark setting and switches to a link grid on small screens.

@@ -67,24 +67,20 @@ export default function LandingPage() {
 
       <main>
         <section className="site-shell site-hero" aria-labelledby="site-title">
-          <div className="site-hero-copy">
-            <p className="site-label"><span aria-hidden="true" /> AI employees for calls, chat and follow-up</p>
-            <h1 id="site-title">Work flows. <em>Outcomes stay.</em></h1>
-            <p className="site-intro">
-              Set up an AI employee that answers from your documents, asks before it acts,
-              and leaves a receipt your team can check — on web chat, browser voice, phone and WhatsApp.
-            </p>
-            <div className="site-hero-actions">
-              <Link href="/signup" className="site-button">Create an employee <span aria-hidden="true">↗</span></Link>
-              <a href="#demo" className="site-text-link">Explore the demo <span aria-hidden="true">↓</span></a>
+          <WorkloomDemo>
+            <div className="site-hero-copy">
+              <p className="site-label">AI Employee OS</p>
+              <h1 id="site-title">Work in.<br /><em>Proof out.</em></h1>
+              <p className="site-intro">
+                Give your AI employees the knowledge to answer, the rules to act,
+                and a way to show your team what happened.
+              </p>
+              <div className="site-hero-actions">
+                <Link href="/signup" className="site-button">Create an employee <span aria-hidden="true">↗</span></Link>
+                <a href="#demo-controls" className="site-text-link">Run a sample job <span aria-hidden="true">↓</span></a>
+              </div>
             </div>
-            <ul className="site-facts">
-              <li>Workspace-scoped data</li>
-              <li>Approvals before actions</li>
-              <li>Receipts with evidence</li>
-            </ul>
-          </div>
-          <WorkloomDemo />
+          </WorkloomDemo>
         </section>
 
         <section id="how" className="site-section" aria-labelledby="how-title">
@@ -94,9 +90,8 @@ export default function LandingPage() {
               <p>Follow the customer request, the policy decision and the evidence behind the recorded result.</p>
             </div>
             <ol className="site-stages">
-              {STAGES.map((stage, index) => (
+              {STAGES.map((stage) => (
                 <li key={stage.name}>
-                  <span className="site-stage-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
                   <h3>{stage.name}</h3>
                   <p>{stage.detail}</p>
                 </li>
@@ -122,29 +117,6 @@ export default function LandingPage() {
             <p className="site-fineprint">
               Phone and WhatsApp run in rehearsal mode until a carrier and messaging provider are connected to the workspace.
             </p>
-          </div>
-        </section>
-
-        <section className="site-section" aria-labelledby="receipt-title">
-          <div className="site-shell site-receipt-block">
-            <div className="site-section-header">
-              <h2 id="receipt-title">Evidence your team can check.</h2>
-              <p>This sample booking receipt shows the request, approval and calendar confirmation in one place.</p>
-            </div>
-            <article className="site-receipt-card" aria-label="Sample receipt">
-              <header>
-                <span className="site-receipt-chip">Sample receipt</span>
-                <span className="site-receipt-id">RC-2291</span>
-              </header>
-              <dl>
-                <div><dt>Employee</dt><dd>Front desk · version 4</dd></div>
-                <div><dt>Request</dt><dd>“Book the 10:00 slot we talked about.”</dd></div>
-                <div><dt>Checks</dt><dd>Consent on file · calling window ok · approval given</dd></div>
-                <div><dt>Tool calls</dt><dd>Calendar free/busy read · booking created · booking re-read</dd></div>
-                <div><dt>Sources</dt><dd>Booking policy §2 · service hours table</dd></div>
-                <div><dt>Result</dt><dd className="site-receipt-ok">Booked · confirmed by the calendar · 10:00 IST</dd></div>
-              </dl>
-            </article>
           </div>
         </section>
 

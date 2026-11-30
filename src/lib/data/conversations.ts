@@ -194,6 +194,7 @@ export type ConversationAction = {
   id: string;
   tool_name: string;
   status: string;
+  confirmed_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -205,7 +206,7 @@ export async function listConversationActions(
 ): Promise<ConversationAction[]> {
   const { data, error } = await supabase
     .from("brain_actions")
-    .select("id, tool_name, status, created_at, updated_at")
+    .select("id, tool_name, status, confirmed_at, created_at, updated_at")
     .eq("organization_id", organizationId)
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: false })

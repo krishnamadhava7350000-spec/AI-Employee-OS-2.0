@@ -1,5 +1,5 @@
 import {
-  AmbientLight, Color, DirectionalLight, LineSegments, Mesh, PerspectiveCamera, Scene, WebGLRenderer,
+  AmbientLight, Color, DirectionalLight, LineSegments, Mesh, PerspectiveCamera, Scene, WebGLRenderer, type Material,
 } from "three";
 
 export function createViewport(canvas: HTMLCanvasElement, background: string, onUnavailable: () => void) {
@@ -49,11 +49,11 @@ export function createViewport(canvas: HTMLCanvasElement, background: string, on
   }
   canvas.addEventListener("webglcontextlost", contextLost);
 
-  function dispose() {
+  function dispose(extraMaterials: Material[] = []) {
     observer.disconnect();
     canvas.removeEventListener("webglcontextlost", contextLost);
     const geometries = new Set<Mesh["geometry"]>();
-    const materials = new Set<Exclude<Mesh["material"], unknown[]>>();
+    const materials = new Set(extraMaterials);
     scene.traverse((object) => {
       if (!(object instanceof Mesh) && !(object instanceof LineSegments)) return;
       geometries.add(object.geometry);

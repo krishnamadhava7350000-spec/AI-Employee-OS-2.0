@@ -1,8 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { WorkloomScene } from "./workloom-scene";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 type Scenario = {
   id: string;
@@ -79,13 +78,13 @@ const WorkloomSpatial = dynamic(
 );
 const STEP_MS = 1150;
 
-export function WorkloomDemo() {
+export function WorkloomDemo({ children }: { children: ReactNode }) {
   const [scenarioIndex, setScenarioIndex] = useState(0);
   const [progress, setProgress] = useState(0);
   const [running, setRunning] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [spatialReady, setSpatialReady] = useState(false);
-  const [angle, setAngle] = useState(0.29);
+  const [angle, setAngle] = useState(0.32);
   const frame = useRef<number | null>(null);
   const scenario = SCENARIOS[scenarioIndex] ?? SCENARIOS[0];
   const completed = progress >= 1;
@@ -157,8 +156,36 @@ export function WorkloomDemo() {
 
   return (
     <figure className="workloom" id="demo" aria-labelledby="workloom-caption">
-      <div className="workloom-head">
-        <div className="workloom-choices" role="group" aria-label="Choose a job to watch">
+      <div className="workloom-stage" data-spatial={spatialReady}>
+        <div className="workloom-render">
+          <div className="workloom-poster" aria-hidden="true" />
+          <WorkloomSpatial
+            activeThread={scenario.thread}
+            progress={progress}
+            outcome={completed ? scenario.receipt.status : null}
+            angle={angle}
+            onAngle={setAngle}
+            onReady={setSpatialReady}
+          />
+        </div>
+        {children}
+        <div className="workloom-view">
+          <span className="workloom-mode">{spatialReady ? "Interactive 3D" : "Scene preview"}</span>
+          {spatialReady && (
+            <div role="group" aria-label="Rotate Workloom">
+              <button type="button" aria-label="Rotate left" onClick={() => setAngle((view) => Math.max(-0.8, view - 0.25))}>
+                <span aria-hidden="true">↶</span>
+              </button>
+              <button type="button" aria-label="Rotate right" onClick={() => setAngle((view) => Math.min(0.8, view + 0.25))}>
+                <span aria-hidden="true">↷</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="workloom-head" id="demo-controls">
+        <div className="workloom-choices" role="group" aria-label="Choose a sample job">
           {SCENARIOS.map((item, index) => (
             <button
               key={item.id}
@@ -173,95 +200,60 @@ export function WorkloomDemo() {
             </button>
           ))}
         </div>
-        <span className="workloom-data">Demo data</span>
-      </div>
-
-      <div className="workloom-stage" data-spatial={spatialReady}>
-        {!spatialReady && (
-          <WorkloomScene
-            className="workloom-canvas"
-            activeThread={scenario.thread}
-            progress={progress}
-            outcome={completed ? scenario.receipt.status : null}
-          />
-        )}
-        <WorkloomSpatial
-          activeThread={scenario.thread}
-          progress={progress}
-          outcome={completed ? scenario.receipt.status : null}
-          angle={angle}
-          onReady={setSpatialReady}
-        />
-        {spatialReady && (
-          <div className="workloom-view" role="group" aria-label="3D viewing angle">
-            <button type="button" aria-pressed={angle < 0} onClick={() => setAngle(-0.43)}>Left</button>
-            <button type="button" aria-pressed={angle >= 0} onClick={() => setAngle(0.29)}>Right</button>
-          </div>
-        )}
-        <span className="workloom-node workloom-node-input">Input</span>
-        <span className="workloom-node workloom-node-gate">Policy</span>
-        <span className="workloom-node workloom-node-receipt">Receipt</span>
-      </div>
-
-      <div className="workloom-readout">
-        <p className="workloom-request">{scenario.request}</p>
-        <ol className="workloom-steps">
-          {scenario.steps.map((step, index) => (
-            <li
-              key={step.title}
-              aria-current={index === activeStep ? "step" : undefined}
-              data-state={index < activeStep ? "done" : index === activeStep ? "active" : "todo"}
-            >
-              <span className="workloom-step-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-              <span>
-                <strong>{step.title}</strong>
-                <span>{step.detail}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      </div>
-
-      <p className="sr-only" role="status">
-        {completed ? scenario.receipt.outcome : currentStep?.title}
-      </p>
-      <div className="workloom-receipt" data-outcome={completed ? scenario.receipt.status : "pending"}>
-        <div>
-          <span className="workloom-receipt-id">
-            {completed ? `Receipt ${scenario.receipt.id}` : "Receipt pending"}
-          </span>
-          <p>{completed ? scenario.receipt.outcome : "Step through the sequence to see the receipt."}</p>
+        <div className="workloom-controls" role="group" aria-label="Demo playback">
+          <button type="button" className="workloom-control workloom-control-primary" onClick={togglePlayback} disabled={reducedMotion}>
+            {running ? "Pause" : completed ? "Replay" : "Play"}
+          </button>
+          <button type="button" className="workloom-control" onClick={advance} disabled={completed}>Step</button>
+          <button type="button" className="workloom-control" onClick={reset} disabled={progress === 0 && !running}>Reset</button>
         </div>
-        <details key={scenario.id + completed}>
-          <summary>{completed ? "Inspect evidence" : "Read the sample outcome"}</summary>
-          {!completed && <p>{scenario.receipt.outcome}</p>}
-          <ul>
-            {scenario.receipt.evidence.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </details>
       </div>
 
-      <div className="workloom-controls" role="group" aria-label="Demo playback">
-        <button
-          type="button"
-          className="workloom-control workloom-control-primary"
-          onClick={togglePlayback}
-          disabled={reducedMotion}
-        >
-          {running ? "Pause" : completed ? "Replay" : "Play"}
-        </button>
-        <button type="button" className="workloom-control" onClick={advance} disabled={completed}>
-          Step
-        </button>
-        <button type="button" className="workloom-control" onClick={reset} disabled={progress === 0 && !running}>
-          Reset
-        </button>
-        <p id="workloom-caption" className="workloom-note">
-          {reducedMotion ? "Use Step to move through the simulation." : "Actions in this demo are simulated."}
+      <div className="workloom-details">
+        <div className="workloom-readout">
+          <p className="workloom-request">{scenario.request}</p>
+          <ol className="workloom-steps">
+            {scenario.steps.map((step, index) => (
+              <li
+                key={step.title}
+                aria-current={index === activeStep ? "step" : undefined}
+                data-state={index < activeStep ? "done" : index === activeStep ? "active" : "todo"}
+              >
+                <span className="workloom-step-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                <span>
+                  <strong>{step.title}</strong>
+                  <span>{step.detail}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <p className="sr-only" role="status">
+          {completed ? scenario.receipt.outcome : currentStep?.title}
         </p>
+        <div className="workloom-receipt" data-outcome={completed ? scenario.receipt.status : "pending"}>
+          <div>
+            <span className="workloom-receipt-id">
+              {completed ? `Receipt ${scenario.receipt.id}` : "Receipt pending"}
+            </span>
+            <p>{completed ? scenario.receipt.outcome : "Step through the sequence to see the receipt."}</p>
+          </div>
+          <details key={scenario.id + completed}>
+            <summary>{completed ? "Inspect evidence" : "Read the sample outcome"}</summary>
+            {!completed && <p>{scenario.receipt.outcome}</p>}
+            <ul>
+              {scenario.receipt.evidence.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </details>
+        </div>
+
       </div>
+      <p id="workloom-caption" className="workloom-note">
+        {reducedMotion ? "Sample data · Use Step to advance." : "Sample data · Actions are simulated."}
+      </p>
     </figure>
   );
 }

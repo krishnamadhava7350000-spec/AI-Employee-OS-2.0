@@ -2,7 +2,7 @@
 
 The [machine-readable register](feature-status.json) maps all 48 Outpero reference requirements and 24 extension requirements from the supplied V4 master blueprint. Each row records the reference acceptance test, code and fixture evidence where found, the gap, dependencies, service-cost assumptions and the next change. Phase values indicate the primary work area for each gap.
 
-The audit covers `6eb101f` on `origin/dev/project-login-verification`. The Workloom homepage demo contributes to the read-only inspection portion of EX-02. The conversation action inspector adds stored evidence for EX-14. Replayable regression export remains open.
+The audit covers `6eb101f` on `origin/dev/project-login-verification`. The Workloom homepage demo contributes to the read-only inspection portion of EX-02. Conversation replay and its action inspector cover chronological evidence review for EX-14. Executable regression export remains open.
 
 | Repository audit status | Outpero rows | Extension rows | Total |
 | --- | ---: | ---: | ---: |
