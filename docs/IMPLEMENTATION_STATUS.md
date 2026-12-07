@@ -1,5 +1,19 @@
 # V4 implementation review
 
+## Signed-in workspace
+
+7 December 2026
+
+Opening the app after sign-in takes an existing member to Overview. The four physical keys on its WebGL console open Employees, Knowledge, Conversations and Follow-ups. Each destination also has a labeled activity card. New accounts see the console alongside the workspace creation form.
+
+Thirteen workspace destinations have original models. Each page shows its section’s object on arrival, including nested pages such as employee setup, the Playground and conversation detail. Drag the model or use the rotation buttons. Browsers without WebGL use 36 pre-rendered angles of the same object. Reduced-motion preferences keep the initial pose still. The desktop sidebar and the mobile **Switch section** menu use matching thumbnails and retain the existing role restrictions.
+
+Employee role templates show their functions through modeled objects. In conversation replay, stepping between events brings the selected message or action into a raised detail card. Both features use the existing form defaults and workspace records.
+
+The production build, lint, typecheck and 282 tests passed. Chromium checks used a disposable local Supabase database with all 22 repository migrations. They exercised sign-in, workspace creation, all four console shortcuts, all 13 destinations, mobile menu navigation, role selection and conversation replay. The visuals were checked in both themes, with WebGL disabled on mobile and with JavaScript disabled for native page navigation. The captures contain synthetic records.
+
+[Signed-in walkthrough](previews/workspace-tour.mp4) · [Overview](previews/workspace-dashboard.webp) · [Employee setup](previews/workspace-employee-setup.webp) · [Mobile menu](previews/workspace-mobile.webp)
+
 ## Animated Workloom and workspace navigation
 
 30 November 2026

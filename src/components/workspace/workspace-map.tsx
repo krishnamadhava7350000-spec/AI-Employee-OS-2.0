@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { ModuleIcon } from "./module-object";
 import { workspaceMapDestinations } from "./nav";
 import styles from "./workspace-map.module.css";
 
@@ -34,7 +35,7 @@ export function WorkspaceMap({ canManage, canBill, theme }: {
               <Link href={href}
                 onPointerEnter={() => setHovered(index)} onPointerLeave={() => setHovered(null)}
                 onFocus={() => setFocused(index)} onBlur={() => setFocused(null)}>
-                <Icon />{label}
+                <ModuleIcon href={href}><Icon /></ModuleIcon>{label}
               </Link>
             </li>
           );

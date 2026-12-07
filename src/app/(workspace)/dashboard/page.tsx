@@ -8,6 +8,7 @@ import { getOrganizationMemberCount } from "@/lib/data/orgs";
 import { getWorkspaceStats } from "@/lib/data/stats";
 import { getProviderStatus } from "@/lib/providers";
 import { isServiceRoleConfigured } from "@/lib/supabase/service";
+import { WorkspaceObject, ModuleIcon } from "@/components/workspace/module-object";
 import "./overview.css";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -44,7 +45,6 @@ export default async function DashboardPage() {
   return (
     <div className="overview">
       <header className="overview-hero">
-        <div className="overview-orbit" aria-hidden="true"><span /><span /><span /><i /></div>
         <div className="overview-hero-content">
           <p className="overview-kicker">Workspace overview</p>
           <h1>{context.activeOrganization.name}</h1>
@@ -54,6 +54,7 @@ export default async function DashboardPage() {
             <Link href="/conversations" className="overview-secondary">Open conversations</Link>
           </div>
         </div>
+        <WorkspaceObject shortcuts />
       </header>
 
       {provider.mode === "disabled" && <p className="notice notice-error" role="alert">{provider.detail}</p>}
@@ -63,6 +64,7 @@ export default async function DashboardPage() {
         {metrics.map(({ label, value, detail, href }) => (
           <li key={label}>
             <Link href={href}>
+              <ModuleIcon href={href} />
               <span className="overview-metric-label">{label}</span>
               <div className="overview-metric-value"><strong>{counts.format(value)}</strong><span>{detail}</span></div>
               <span className="overview-metric-arrow" aria-hidden="true">↗</span>

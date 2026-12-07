@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ModuleIcon } from "./module-object";
 import { EmployeeForm, type EmployeeFormDefaults } from "./employee-form";
 
 const roles = [
@@ -32,6 +33,8 @@ const roles = [
     greeting: "Hi, I can help you work through an issue. What happened?",
   },
 ] as const;
+
+const roleArtwork = { reception: "/calls", sales: "/leads", support: "/conversations" } as const;
 
 const baseDefaults: EmployeeFormDefaults = {
   name: "",
@@ -65,11 +68,13 @@ export function EmployeeSetup({ action, documents, organizationId }: {
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {roles.map((item) => (
             <button key={item.id} type="button" className="role-template" aria-pressed={roleId === item.id} onClick={() => setRoleId(item.id)}>
+              <ModuleIcon href={roleArtwork[item.id]} />
               <span className="block font-semibold">{item.roleTitle}</span>
               <span className="mt-1 block text-sm leading-relaxed text-muted">{item.description}</span>
             </button>
           ))}
           <button type="button" className="role-template" aria-pressed={roleId === null} onClick={() => setRoleId(null)}>
+            <ModuleIcon href="/settings" />
             <span className="block font-semibold">Custom</span>
             <span className="mt-1 block text-sm leading-relaxed text-muted">Configure the employee for your own workflow.</span>
           </button>

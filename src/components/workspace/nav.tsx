@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ComponentType, ReactNode } from "react";
+import { useRef, type ComponentType, type ReactNode } from "react";
+import { ModuleIcon } from "./module-object";
+import { moduleFromPath, moduleNames } from "./modules";
 
 type NavItem = {
   href: string;
@@ -116,25 +118,25 @@ function BillingIcon() {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { href: "/dashboard", label: "Overview", icon: OverviewIcon },
-  { href: "/workspace-map", label: "Workspace map", icon: MapIcon },
-  { href: "/employees", label: "Employees", icon: EmployeesIcon },
-  { href: "/knowledge", label: "Knowledge", icon: KnowledgeIcon },
-  { href: "/conversations", label: "Conversations", icon: ConversationsIcon },
-  { href: "/calls", label: "Calls", icon: CallsIcon },
-  { href: "/follow-ups", label: "Follow-ups", icon: FollowUpsIcon },
-  { href: "/leads", label: "Leads", icon: LeadsIcon, managersOnly: true },
-  { href: "/campaigns", label: "Campaigns", icon: CampaignsIcon, managersOnly: true },
-  { href: "/analytics", label: "Analytics", icon: AnalyticsIcon, managersOnly: true },
-  { href: "/team", label: "Team", icon: TeamIcon },
-  { href: "/settings", label: "Settings", icon: SettingsIcon },
+  { href: "/dashboard", label: moduleNames["dashboard"], icon: OverviewIcon },
+  { href: "/workspace-map", label: moduleNames["workspace-map"], icon: MapIcon },
+  { href: "/employees", label: moduleNames["employees"], icon: EmployeesIcon },
+  { href: "/knowledge", label: moduleNames["knowledge"], icon: KnowledgeIcon },
+  { href: "/conversations", label: moduleNames["conversations"], icon: ConversationsIcon },
+  { href: "/calls", label: moduleNames["calls"], icon: CallsIcon },
+  { href: "/follow-ups", label: moduleNames["follow-ups"], icon: FollowUpsIcon },
+  { href: "/leads", label: moduleNames["leads"], icon: LeadsIcon, managersOnly: true },
+  { href: "/campaigns", label: moduleNames["campaigns"], icon: CampaignsIcon, managersOnly: true },
+  { href: "/analytics", label: moduleNames["analytics"], icon: AnalyticsIcon, managersOnly: true },
+  { href: "/team", label: moduleNames["team"], icon: TeamIcon },
+  { href: "/settings", label: moduleNames["settings"], icon: SettingsIcon },
 ];
 
 export function workspaceMapDestinations(canManage: boolean, canBill: boolean) {
   const destinations = NAV_ITEMS.filter(({ href, managersOnly }) =>
     href !== "/workspace-map" && (!managersOnly || canManage),
   );
-  if (canBill) destinations.push({ href: "/billing", label: "Billing", icon: BillingIcon });
+  if (canBill) destinations.push({ href: "/billing", label: moduleNames["billing"], icon: BillingIcon });
   return destinations;
 }
 
@@ -157,7 +159,7 @@ export function SidebarNav({ canManage }: { canManage: boolean }) {
             aria-current={active ? "page" : undefined}
             className="nav-link"
           >
-            <Icon />
+            <ModuleIcon href={href}><Icon /></ModuleIcon>
             {label}
           </Link>
         );
@@ -169,26 +171,29 @@ export function SidebarNav({ canManage }: { canManage: boolean }) {
 export function MobileNav({ canManage }: { canManage: boolean }) {
   const pathname = usePathname();
 
+  const menu = useRef<HTMLDetailsElement>(null);
+  const summary = useRef<HTMLElement>(null);
+  const activeSection = moduleFromPath(pathname);
   return (
-    <nav aria-label="Workspace" className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
-      {NAV_ITEMS.filter((item) => canManage || !item.managersOnly).map(({ href, label, icon: Icon }) => {
-        const active = isActive(pathname, href);
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-label={label}
-            aria-current={active ? "page" : undefined}
-            className={
-              active
-                ? "grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-raised-2 text-ink"
-                : "grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-raised-2 hover:text-ink"
-            }
-          >
-            <Icon />
+    <details className="mobile-sections" ref={menu} onKeyDown={(event) => {
+      if (event.key === "Escape" && menu.current?.open) {
+        menu.current.open = false;
+        summary.current?.focus();
+      }
+    }}>
+      <summary ref={summary}>
+        <ModuleIcon href={pathname} />
+        <span>{moduleNames[activeSection]}</span>
+        <span className="mobile-switch-label">Switch section <span aria-hidden="true">⌄</span></span>
+      </summary>
+      <nav aria-label="Workspace">
+        {NAV_ITEMS.filter(item => canManage || !item.managersOnly).map(({ href, label, icon: Icon }) => (
+          <Link key={href} href={href} aria-current={isActive(pathname, href) ? "page" : undefined}
+            onClick={() => { if (menu.current) menu.current.open = false; }}>
+            <ModuleIcon href={href}><Icon /></ModuleIcon>{label}
           </Link>
-        );
-      })}
-    </nav>
+        ))}
+      </nav>
+    </details>
   );
 }

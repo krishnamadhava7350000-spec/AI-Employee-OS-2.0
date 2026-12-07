@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { signOutAction } from "@/app/(auth)/actions";
 import { createOrganizationAction } from "@/app/onboarding/actions";
+import { cookies } from "next/headers";
+import { WorkspaceObject } from "@/components/workspace/module-object";
+import "../(workspace)/workspace.css";
 import { Logo } from "@/components/logo";
 import { SubmitButton } from "@/components/submit-button";
 import { getSessionContext } from "@/lib/auth/session";
@@ -41,25 +44,24 @@ export default async function OnboardingPage({
     ? (ERROR_MESSAGES[error] ?? "The workspace could not be created.")
     : undefined;
 
+  const theme = (await cookies()).get("aios-workspace-theme")?.value === "light" ? "light" : "dark";
   return (
-    <div className="onboarding-shell grid-surface">
+    <div className="workspace onboarding-shell" data-theme={theme}>
       <div className="w-full max-w-[500px]">
         <div className="mb-7 flex justify-center">
           <Logo />
         </div>
 
         <div className="panel p-6 sm:p-8">
-          <div className="flex items-center justify-between gap-3">
-            <span className="eyebrow">Step 1 of 1</span>
-            <span className="badge badge-accent">Owner access</span>
+          <div className="onboarding-intro">
+            <div>
+              <p className="eyebrow">Owner access</p>
+              <h1 className="mt-2 text-[27px] font-medium tracking-[-0.03em]">Name your workspace</h1>
+            </div>
+            <WorkspaceObject />
           </div>
-
-          <h1 className="mt-4 text-[27px] font-medium tracking-[-0.03em]">
-            Name your workspace
-          </h1>
-          <p className="mt-2 text-[12.5px] leading-[1.65] text-muted">
-            This becomes your organization — the tenant boundary for employees,
-            knowledge and customer sessions. You will be its owner.
+          <p className="mt-3 text-sm leading-relaxed text-muted">
+            Your employees, knowledge and customer conversations belong to this organization. You’ll be its owner.
           </p>
 
           {errorMessage && (
@@ -90,8 +92,7 @@ export default async function OnboardingPage({
                 required
               />
               <p className="mt-2 text-[11px] leading-relaxed text-faint">
-                A URL-safe identifier is generated automatically. Tenant access
-                is enforced by Postgres policy, not by this form.
+                Your workspace link is generated from this name.
               </p>
             </div>
 
@@ -117,9 +118,6 @@ export default async function OnboardingPage({
           </div>
         </div>
 
-        <p className="mt-5 text-center font-mono text-[9px] uppercase tracking-[0.12em] text-faint">
-          One RPC · atomic organization + owner membership
-        </p>
       </div>
     </div>
   );

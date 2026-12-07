@@ -26,7 +26,7 @@ human handoffs it produces.
 | 10 | External business tools and integrations | Calendar availability and confirmed Google Calendar bookings tested with fixtures. Live calendar verification and scheduled reminders are pending. |
 | 11 | Leads and campaigns | India lead list, phone consent, campaign approval, and rehearsal. Live bulk dialing requires approved carrier setup and verification. |
 | 12 | Analytics and billing | Workspace analytics, token metering, optional gateway spend controls, owner-only cost review, and INR invoice drafts. Live reconciliation, tax invoice issuance, and payments are pending. |
-| 13 | Premium experience | Interactive 3D Workloom homepage, role-aware workspace map, chronological conversation replay, employee role templates, and persistent light and dark themes. See the [implementation review](docs/IMPLEMENTATION_STATUS.md). |
+| 13 | Premium experience | Interactive Workloom homepage, 13 modeled workspace destinations, a shortcut console on Overview, role-aware workspace map, chronological conversation replay, employee role templates, and persistent light and dark themes. See the [implementation review](docs/IMPLEMENTATION_STATUS.md). |
 | 14 | Production hardening and launch | Production browser policy, rate limits, and schema readiness checks. Live staging verification and launch approval are pending. |
 
 No paid provider is configured by default, and no fallback is activated automatically.
@@ -118,6 +118,8 @@ Prerequisites: Node.js 20+ (verified on 24) and npm.
 
    The homepage starts with **Work in. Proof out.** The instrument turns automatically. Choose **Exploded view** to separate its gates, drag to turn it, or select a stage under **How work moves** to inspect the sample job. **Pause motion** freezes the instrument. Reduced-motion preferences start it still.
    A browser without WebGL shows a 12-second rendered loop under **Scene preview**. A still frame and the sample receipt are available with JavaScript disabled.
+
+   After signing in, Overview’s four console keys open Employees, Knowledge, Conversations and Follow-ups. You can also open these destinations from the activity cards. Drag a section’s model or use its rotation buttons. On a phone, **Switch section** opens the labeled workspace menu.
 
    If configuration is missing, [`/setup`](src/app/setup/page.tsx) explains it. Otherwise sign up,
    create a workspace, then build an employee.

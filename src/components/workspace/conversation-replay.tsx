@@ -1,5 +1,6 @@
 "use client";
 
+import { ModuleIcon } from "./module-object";
 import { useState } from "react";
 import { formatConversationTime } from "@/lib/conversation-filters";
 import type { ReplayEvent } from "@/lib/conversation-replay";
@@ -39,12 +40,17 @@ export function ConversationReplay({ events, page }: { events: ReplayEvent[]; pa
 
         <div className="min-w-0 p-4 sm:p-5">
           <div className="min-h-28" id="replay-event" aria-live="polite" aria-atomic="true">
-            <p className="text-xs text-muted">
-              <time dateTime={current.at}>{formatConversationTime(current.at)} IST</time>
-              <span aria-hidden="true"> · </span>{current.kind === "message" ? "Message" : "Recorded action"}
-            </p>
-            <h3 className="mt-2 text-base font-semibold">{current.title}</h3>
-            <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted">{current.detail}</p>
+            <article key={current.id} className="replay-sheet">
+              <div className="flex flex-wrap items-center gap-2">
+                <ModuleIcon href={current.kind === "message" ? "/conversations" : "/follow-ups"} />
+                <p className="text-xs text-muted">
+                  <time dateTime={current.at}>{formatConversationTime(current.at)} IST</time>
+                  <span aria-hidden="true"> · </span>{current.kind === "message" ? "Message" : "Recorded action"}
+                </p>
+              </div>
+              <h3 className="mt-2 text-base font-semibold">{current.title}</h3>
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted">{current.detail}</p>
+            </article>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <button type="button" className="btn btn-ghost btn-sm" disabled={selected <= 0} onClick={() => setSelected(selected - 1)}>Previous</button>

@@ -7,6 +7,8 @@ import { ThemeSwitch } from "@/components/workspace/theme-switch";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import { canManageOrganization, roleLabel } from "@/lib/auth/roles";
 
+import "./workspace.css";
+
 export default async function WorkspaceLayout({
   children,
 }: {
@@ -24,7 +26,7 @@ export default async function WorkspaceLayout({
           <Logo />
         </div>
 
-        <div className="rounded-xl border border-line bg-raised p-2.5">
+        <div className="organization-card rounded-xl border border-line bg-raised p-2.5">
           <p className="eyebrow px-1 text-[8.5px]">Organization</p>
           <p className="mt-1.5 truncate px-1 text-[13px] font-medium">
             {activeOrganization.name}
