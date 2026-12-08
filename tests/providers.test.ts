@@ -272,6 +272,22 @@ describe("Experiential Labs adapter", () => {
     expect(result.vectors[0]).toHaveLength(1536);
   });
 
+  it("matches reordered embeddings to their source text and rejects malformed batches", async () => {
+    const first = Array(1536).fill(0);
+    const second = Array(1536).fill(1);
+    const data = [{ index: 1, embedding: second }, { index: 0, embedding: first }];
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data })));
+    const provider = createExperientialProvider(config);
+    const embed = () => provider.embed!({ texts: ["first", "second"], requestId: "batch" });
+
+    expect((await embed()).vectors).toEqual([first, second]);
+    data[0]!.index = 0;
+    await expect(embed()).rejects.toMatchObject({ code: "provider_unavailable" });
+    data[0]!.index = 1;
+    second[0] = null;
+    await expect(embed()).rejects.toMatchObject({ code: "provider_unavailable" });
+  });
+
   it("maps rate limits to a safe provider error", async () => {
     vi.stubGlobal(
       "fetch",

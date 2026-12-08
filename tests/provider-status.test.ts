@@ -49,6 +49,20 @@ describe("provider health status", () => {
     expect(providerHealthStatus("disabled")).toBe("not_configured");
   });
 
+  it("reports an unusable embedding size before advertising chat or indexing", () => {
+    vi.stubEnv("EXPLABS_API_KEY", "mock-key");
+    vi.stubEnv("EXPLABS_AUTO_SWITCH", "false");
+    vi.stubEnv("EMBEDDING_DIMENSIONS", "1024");
+    try {
+      expect(getProviderStatus()).toMatchObject({
+        mode: "disabled", indexingAllowed: false, detail: expect.stringContaining("1536"),
+      });
+      expect(getAiProvider).toThrow("Experiential Labs is not configured");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("does not collapse every mode into a healthy status", () => {
     const statuses = MODES.map(providerHealthStatus);
     expect(new Set(statuses).size).toBe(MODES.length);

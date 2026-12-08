@@ -2,11 +2,9 @@ export const dynamic = "force-static";
 
 const WIDGET_SCRIPT = `(function () {
   if (window.__aeoWidgetLoaded) return;
-  window.__aeoWidgetLoaded = true;
-
   var script = document.currentScript;
   var employeeId = script && script.getAttribute("data-employee");
-  if (!employeeId || !/^[0-9a-f-]{36}$/i.test(employeeId)) return;
+  if (!employeeId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(employeeId)) return;
 
   var origin;
   try {
@@ -15,9 +13,11 @@ const WIDGET_SCRIPT = `(function () {
     return;
   }
 
+  window.__aeoWidgetLoaded = true;
   var button = document.createElement("button");
   button.type = "button";
   button.setAttribute("aria-label", "Open chat");
+  button.setAttribute("aria-expanded", "false");
   button.textContent = "Chat";
   button.style.cssText = [
     "position:fixed",
@@ -35,7 +35,8 @@ const WIDGET_SCRIPT = `(function () {
   ].join(";");
 
   var frame = document.createElement("iframe");
-  frame.src = origin + "/embed/" + encodeURIComponent(employeeId);
+  frame.id = "aeo-chat-" + employeeId;
+  button.setAttribute("aria-controls", frame.id);
   frame.title = "AI assistant";
   frame.setAttribute("allow", "clipboard-write");
   frame.style.cssText = [
@@ -54,13 +55,21 @@ const WIDGET_SCRIPT = `(function () {
 
   button.addEventListener("click", function () {
     var open = frame.style.display === "block";
+    if (!open && !frame.hasAttribute("src")) {
+      frame.src = origin + "/embed/" + encodeURIComponent(employeeId);
+    }
     frame.style.display = open ? "none" : "block";
     button.textContent = open ? "Chat" : "Close";
     button.setAttribute("aria-label", open ? "Open chat" : "Close chat");
+    button.setAttribute("aria-expanded", open ? "false" : "true");
   });
 
-  document.body.appendChild(frame);
-  document.body.appendChild(button);
+  function mount() {
+    document.body.appendChild(button);
+    document.body.appendChild(frame);
+  }
+  if (document.body) mount();
+  else document.addEventListener("DOMContentLoaded", mount, { once: true });
 })();`;
 
 export function GET() {

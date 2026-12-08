@@ -35,12 +35,14 @@ async function serviceChecks() {
 
 export async function GET() {
   const env = getSupabaseEnvStatus();
-  const providers = providerHealthStatus(getProviderStatus().mode);
+  const provider = getProviderStatus();
+  const providers = providerHealthStatus(provider.mode);
+  const knowledgeIndexing = provider.indexingAllowed ? "available" : "disabled";
 
   if (!env.configured) {
     return NextResponse.json({
       status: "unconfigured",
-      checks: { environment: "unconfigured", database: "not_checked", serviceRole: "not_checked", schema: "not_checked", providers },
+      checks: { environment: "unconfigured", database: "not_checked", serviceRole: "not_checked", schema: "not_checked", providers, knowledgeIndexing },
     }, { status: 503 });
   }
 
@@ -59,6 +61,6 @@ export async function GET() {
   const ready = database === "reachable" && serviceRole === "reachable" && schema === "ready" && providers !== "not_configured";
   return NextResponse.json({
     status: ready ? "ok" : "degraded",
-    checks: { environment: "ok", database, serviceRole, schema, providers },
+    checks: { environment: "ok", database, serviceRole, schema, providers, knowledgeIndexing },
   }, { status: ready ? 200 : 503 });
 }

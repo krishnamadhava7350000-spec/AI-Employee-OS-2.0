@@ -1,7 +1,7 @@
 import "server-only";
 
 import { AppError } from "@/lib/errors";
-import { resolveExperientialChatModel } from "@/lib/env";
+import { resolveExperientialChatModel, STORED_EMBEDDING_DIMENSIONS } from "@/lib/env";
 import { createExperientialProvider } from "./experiential";
 import { createChatFailoverProvider, rankedFreeChatModels } from "./chat-failover";
 import { isFreeChatAlias, parseKeySpendLimit } from "./spending";
@@ -52,9 +52,12 @@ function readSettings() {
   const freeModels = rankedFreeChatModels(process.env.EXPLABS_FREE_CHAT_MODELS)
     .filter((model) => maximumSpendUsd !== 0 || isFreeChatAlias(model));
   const model = autoSwitch && freeModels[0] ? freeModels[0] : resolveExperientialChatModel(process.env.EXPLABS_MODEL);
+  const dimensions = Number(process.env.EMBEDDING_DIMENSIONS || STORED_EMBEDDING_DIMENSIONS);
   let configurationIssue: string | undefined;
   if (!apiKey) {
     configurationIssue = "Set EXPLABS_API_KEY to enable employee chat and knowledge indexing.";
+  } else if (dimensions !== STORED_EMBEDDING_DIMENSIONS) {
+    configurationIssue = `Set EMBEDDING_DIMENSIONS to ${STORED_EMBEDDING_DIMENSIONS} to match the stored vectors.`;
   } else if (maximumSpendUsd === null) {
     configurationIssue = "EXPLABS_MAX_KEY_SPEND_USD must be a nonnegative USD amount.";
   } else if (maximumSpendUsd === 0 && (autoSwitch ? freeModels.length === 0 : !isFreeChatAlias(model))) {
@@ -73,7 +76,7 @@ function readSettings() {
     maximumSpendUsd,
     embeddingModel:
       process.env.EXPLABS_EMBEDDING_MODEL?.trim() || "text-embedding-3-small",
-    dimensions: Number(process.env.EMBEDDING_DIMENSIONS || 1536),
+    dimensions,
   };
 }
 

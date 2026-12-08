@@ -10,7 +10,9 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:browser": "playwright test",
+    "check:release": "npm run typecheck && npm run lint && npm test -- --maxWorkers=3 && node scripts/generate-supabase-bundle.mjs --check && npm audit --omit=dev && npm run build && npm run test:browser"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
@@ -28,6 +30,7 @@
     "@electric-sql/pglite": "0.5.11",
     "@electric-sql/pglite-pgvector": "^0.0.12",
     "@eslint/eslintrc": "3.3.7",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/postcss": "4.3.3",
     "@types/node": "^24.0.0",
     "@types/react": "^19.1.0",

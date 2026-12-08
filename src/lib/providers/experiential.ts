@@ -1,4 +1,5 @@
 import { AppError, ConfigError } from "@/lib/errors";
+import { STORED_EMBEDDING_DIMENSIONS } from "@/lib/env";
 import { ensureGatewaySpendAllowed, EXPERIENTIAL_ORIGIN, isFreeChatAlias } from "./spending";
 import type {
   AiProvider,
@@ -28,7 +29,6 @@ const GATEWAY_CHAT_MODELS = new Set([
   "gpt-6-luna",
   "qwen3.8-27b",
 ]);
-const SUPPORTED_DIMENSIONS = 1536;
 
 function resolveBaseUrl(config: ExperientialConfig): string {
   return (config.baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, "");
@@ -228,9 +228,9 @@ function parseEmbeddingResponse(
 
   const vectors = new Array<number[]>(expected);
   for (const entry of entries) {
-    const index = typeof entry.index === "number" ? entry.index : -1;
-    if (!Number.isInteger(index) || index < 0 || index >= expected) {
-      throw new AppError("provider_unavailable", "Embedding index out of range", {
+    const index = typeof entry?.index === "number" ? entry.index : -1;
+    if (!Number.isInteger(index) || index < 0 || index >= expected || vectors[index] !== undefined) {
+      throw new AppError("provider_unavailable", "Invalid or duplicate embedding index", {
         publicMessage: "The embedding provider returned an invalid response.",
       });
     }
@@ -245,14 +245,14 @@ function parseEmbeddingResponse(
       );
     }
 
-    const vector = entry.embedding.map(Number);
+    const vector = entry.embedding;
     if (
-      vector.length !== SUPPORTED_DIMENSIONS ||
+      vector.length !== STORED_EMBEDDING_DIMENSIONS ||
       vector.some((value) => !Number.isFinite(value))
     ) {
       throw new AppError(
         "provider_unavailable",
-        `Embedding dimensions ${vector.length} do not match ${SUPPORTED_DIMENSIONS}`,
+        "Embedding has an invalid size or contains non-numeric values",
         {
           publicMessage:
             "The configured embedding model does not match this build's vector size.",
@@ -276,9 +276,9 @@ function parseEmbeddingResponse(
 }
 
 export function createExperientialProvider(config: ExperientialConfig): AiProvider {
-  if (config.dimensions !== SUPPORTED_DIMENSIONS) {
+  if (config.dimensions !== STORED_EMBEDDING_DIMENSIONS) {
     throw new ConfigError(
-      `EMBEDDING_DIMENSIONS must be ${SUPPORTED_DIMENSIONS} in this build`,
+      `EMBEDDING_DIMENSIONS must be ${STORED_EMBEDDING_DIMENSIONS} in this build`,
       {
         publicMessage:
           "The embedding dimensions setting does not match the stored vector size.",

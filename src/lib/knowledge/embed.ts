@@ -2,11 +2,12 @@ import "server-only";
 
 import { recordProviderUsage, type UsageScope } from "@/lib/data/provider-usage";
 import { AppError } from "@/lib/errors";
+import { STORED_EMBEDDING_DIMENSIONS as EMBEDDING_DIMENSIONS } from "@/lib/env";
 import { logger } from "@/lib/logging/logger";
 import { getAiProvider } from "@/lib/providers";
 import type { ProviderUsageSample } from "@/lib/providers/types";
 
-export const EMBEDDING_DIMENSIONS = 1536;
+export { EMBEDDING_DIMENSIONS };
 
 export type EmbeddingBatch = {
   vectors: number[][];

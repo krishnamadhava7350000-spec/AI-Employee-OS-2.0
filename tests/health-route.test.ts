@@ -3,6 +3,7 @@ import type { ProviderMode } from "@/lib/providers";
 
 const state = vi.hoisted(() => ({
   mode: "experiential" as ProviderMode,
+  indexingAllowed: true,
   configured: true,
   databaseOk: true,
   serviceStatus: 200,
@@ -31,6 +32,7 @@ vi.mock("@/lib/providers", async (importOriginal) => {
       model: "stub-model",
       embeddingModel: "stub-embedding",
       dimensions: 1536,
+      indexingAllowed: state.indexingAllowed && state.mode === "experiential",
       detail: "stubbed",
     }),
   };
@@ -70,6 +72,7 @@ async function health() {
 
 beforeEach(() => {
   state.mode = "experiential";
+  state.indexingAllowed = true;
   state.configured = true;
   state.databaseOk = true;
   state.serviceStatus = 200;
@@ -91,7 +94,16 @@ describe("GET /api/health", () => {
         serviceRole: "reachable",
         schema: "ready",
         providers: "available",
+        knowledgeIndexing: "available",
       },
+    });
+  });
+
+  it("distinguishes free-only chat from the ability to index new documents", async () => {
+    state.indexingAllowed = false;
+    expect(await health()).toMatchObject({
+      status: 200,
+      body: { checks: { providers: "available", knowledgeIndexing: "disabled" } },
     });
   });
 

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ConfigError } from "@/lib/errors";
 
 export const LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
+export const STORED_EMBEDDING_DIMENSIONS = 1536;
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
 export function resolveExperientialChatModel(value?: string): string {
@@ -85,7 +86,7 @@ const serverEnvSchema = z.object({
     .int()
     .min(256)
     .max(2048)
-    .default(1536),
+    .default(STORED_EMBEDDING_DIMENSIONS),
   CHAT_IP_SALT: optionalText,
   LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
 });
@@ -201,7 +202,7 @@ export function getPlatformCapabilities(): {
   return {
     serviceRole: Boolean(parsed?.SUPABASE_SERVICE_ROLE_KEY),
     aiProvider: Boolean(parsed?.EXPLABS_API_KEY),
-    configuredEmbeddingDimensions: parsed?.EMBEDDING_DIMENSIONS ?? 1536,
+    configuredEmbeddingDimensions: parsed?.EMBEDDING_DIMENSIONS ?? STORED_EMBEDDING_DIMENSIONS,
   };
 }
 
