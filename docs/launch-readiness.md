@@ -48,6 +48,9 @@ launcher on a separate origin with head and body snippets and a fixture chat
 frame. To use an installed Chromium, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to
 its executable path. The browser suite starts its own app on loopback port 4173.
 
+GitHub Actions uses the same command on pushes and pull requests targeting the
+development or main branch. Check the run for the exact candidate commit.
+
 ## Launch decision
 
 - Confirm the release checks passed on the release commit.
