@@ -1,5 +1,29 @@
 # MVP verification through Phase 14
 
+## Text chat and widget release check, 8 December 2026
+
+The application change in `4bbec86` passed 285 application tests across 40
+files, TypeScript, lint, the migration bundle check and the production build.
+The production dependency audit reported zero known vulnerabilities. Two
+Chromium tests exercised the built widget script on a separate origin. Both a
+head installation and an async body installation opened one launcher, retained
+the message draft on close and reopen, and supported keyboard activation.
+
+A separate production-mode rehearsal used an isolated Supabase database and a
+loopback AI fixture. A synthetic owner signed in, created a workspace and
+indexed a knowledge note. On a separate allowed website, a visitor opened the
+widget and received an answer citing that note. The user and assistant messages
+were stored in the conversation. Chromium blocked the iframe on an unlisted
+website. The synthetic employee was archived and its test login disabled.
+
+The configured app origin was localhost. The Cloud network policy blocked a
+read-only request to the hosted Supabase project before it reached the service,
+so the hosted server credential still needs verification. Google OAuth, live
+inference and embeddings, a public HTTPS widget installation, and real-device
+testing remain open. Follow the [launch checklist](launch-readiness.md).
+
+## November verification
+
 Verified on the development branch on 26–27 November 2026. The browser checks used
 isolated PostgreSQL with pgvector, GoTrue, and PostgREST. The app used a local
 fixture for chat and embeddings. Audio engine tests ran on loopback. Carrier,
