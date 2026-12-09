@@ -360,6 +360,15 @@ the whole codebase into `handover/` (git-ignored). Runtime secrets are never par
 3. Add external tools one at a time, each with a verified effect and an idempotency key.
 4. Verify settled usage and provider rates before issuing invoices.
 
+### Not started: second brain processing
+
+The employees read knowledge documents today. They do not build memory from their own
+past conversations yet. **Second brain processing is not implemented.** It is planned for a
+future phase: after an employee has enough verified transcripts, a later step could turn
+those transcripts into reusable memory that the employee can retrieve, with the same
+approval and source rules that knowledge uses now. Do not count it as a current feature,
+and do not start it until its phase is deliberately started.
+
 ### Planned capabilities by phase
 
 Each AI employee has a role, business knowledge, and permissions that carry across its
