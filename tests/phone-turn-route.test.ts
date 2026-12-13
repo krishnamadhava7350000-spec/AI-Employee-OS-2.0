@@ -77,3 +77,16 @@ it.each(["inbound", "outbound"] as const)("writes and replays a terminal %s repl
     p_conversation: conversation, p_turn: 1, p_reply: "Goodbye.", p_end: true,
   });
 });
+
+it("finishes a failed generation with a safe reply, keeping the next turn available", async () => {
+  rpc.mockResolvedValueOnce({ data: { kind: "generate", conversationId: conversation } })
+    .mockResolvedValueOnce({ data: true });
+  runBrain.mockRejectedValueOnce(new Error("offline"));
+  const response = await post({ legId: "leg", turn: 1, text: "Is it booked?" });
+  expect(response.status).toBe(200);
+  const { text } = await response.json();
+  expect(text).toContain("could not verify");
+  expect(rpc).toHaveBeenLastCalledWith("finish_phone_turn", {
+    p_conversation: conversation, p_turn: 1, p_reply: text, p_end: false,
+  });
+});

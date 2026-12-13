@@ -1,10 +1,6 @@
 # AI Employee OS
 
-A working implementation of **Phases 1–5** of the *AI Employee OS Master Project Blueprint*, plus
-the deterministic security gates that Phase 6 depends on.
-
-This workspace began empty. It is **not** the repository referenced by baseline
-`453c525c415e39eea0e4e140962765dd8c39955f`; no existing repository was available to audit.
+The implementation includes a multi-tenant workspace, AI employees, knowledge retrieval, chat and optional channel pilots. The phase table describes implementation scope. The [continuation register](docs/continuation/START-HERE.md) tracks separate acceptance tests and open work.
 
 You can create a workspace, build a grounded AI employee from your own documents, test it in a
 playground, publish it as a public chat page or embedded widget, and review the conversations and
@@ -35,6 +31,14 @@ Deployment and live-verification steps for these gates are tracked in the
 [launch readiness guide](docs/launch-readiness.md).
 See the [MVP verification report](docs/mvp-verification.md) for
 the latest cumulative checks and live configuration blockers.
+
+## Local continuation features
+
+- **Employees → Workflow simulator** lets managers edit a fictional decision graph, test an offline CRM success, outage or timeout, and branch from a test turn. Save a v1 workflow file to keep the graph. The 20 most recent runs stay in the tab until navigation or refresh. Nothing publishes automatically.
+- **Employees → New employee** imports v1 employee settings into an unsaved draft. Managers can export the form from the new or edit screen. Review the free text for sensitive material before sharing. Selected document IDs must exist in the target workspace. Recheck tools, origins and document scope before activation.
+- **Employees, Knowledge and Leads** show 50 records per page. **Campaigns** retains up to 50 draft recipients across contact pages and searches. Its schedule test uses a fictional weekday calendar in India Standard Time. It sends no calls and does not configure a worker.
+- **Calls** supports status filters and expandable details. Managers can export the displayed page. The CSV omits carrier IDs, phone numbers and transcript bodies.
+- This revision requires the pending migrations through `20261213090000_phone_recovery.sql`. A failed generation falls back to a safe reply. A claimed phone turn left unanswered for 60 seconds can recover on replay or the next turn. Hangup requests distinguish API acceptance from a rejected or uncertain request. Carrier confirmation of termination is a separate event.
 
 ## Stack
 

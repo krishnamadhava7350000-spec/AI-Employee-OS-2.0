@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requestCallback } from "@/app/(workspace)/calls/actions";
 import { POST } from "@/app/api/phone/exotel/outbound/route";
-import { indianMobile, outboundCarrierSettings, outboundDialEnabled, startRequestedCallback } from "@/lib/phone/outbound";
+import { hangupRequestedCallback, indianMobile, outboundCarrierSettings, outboundDialEnabled, startRequestedCallback } from "@/lib/phone/outbound";
 
 const { rpc, after, reserveAudioStart, requireOrganizationContext } = vi.hoisted(() => ({
   rpc: vi.fn(), after: vi.fn(), reserveAudioStart: vi.fn(), requireOrganizationContext: vi.fn(),
@@ -115,3 +115,20 @@ it("rejects an operator without the configured workspace role or explicit callba
   expect(rpc).not.toHaveBeenCalled();
   expect(calls).not.toHaveBeenCalled();
 });
+
+it.each([[503, "uncertain"], [400, "rejected"], [204, "accepted"]] as const)(
+  "replays only confirmed carrier acceptance after HTTP %i", async (status, outcome) => {
+    const send = vi.fn().mockResolvedValue(new Response(null, { status }));
+    vi.stubGlobal("fetch", send);
+    rpc.mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ data: outcome })
+      .mockResolvedValueOnce({ data: false }).mockResolvedValueOnce({ data: outcome });
+    for (let i = 0; i < 2; i++) {
+      const result = hangupRequestedCallback(service, outboundCarrierSettings()!, "test-leg");
+      if (status === 204) await expect(result).resolves.toBeUndefined();
+      else await expect(result).rejects.toThrow("unconfirmed");
+    }
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenNthCalledWith(2, "phone_hangup_outcome", expect.objectContaining({ p_result: outcome }));
+    expect(rpc).toHaveBeenNthCalledWith(4, "phone_hangup_outcome", expect.objectContaining({ p_result: null }));
+  },
+);

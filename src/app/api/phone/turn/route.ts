@@ -3,7 +3,7 @@ import { hangupRequestedCallback, outboundCarrierSettings } from "@/lib/phone/ou
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { runBrain } from "@/lib/brain";
-import { callRehearsalOpening } from "@/lib/brain/call-rehearsal";
+import { callerWantsToEnd, callRehearsalOpening } from "@/lib/brain/call-rehearsal";
 import { getEmployee } from "@/lib/data/employees";
 import { getOrganizationName } from "@/lib/data/orgs";
 import { hasPhoneAuthorization, readPhoneBody } from "@/lib/phone/http";
@@ -82,6 +82,12 @@ export async function POST(request: Request) {
         id: state.conversationId, employeeId: employee.id, organizationId: employee.organizationId,
         sessionId: null, channel: "phone", status: "open",
       },
+    }).catch(() => {
+      const ending = callerWantsToEnd(text, isOutbound);
+      return {
+        text: ending ? "Goodbye." : "I could not verify that response. Please check with the team before repeating a request.",
+        endCall: ending,
+      };
     });
     const finished = await service.rpc("finish_phone_turn", {
       p_conversation: state.conversationId, p_turn: turn, p_reply: reply.text,

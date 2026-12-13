@@ -1,3 +1,4 @@
+import { EmployeeExport } from "./employee-export";
 import Link from "next/link";
 import { SubmitButton } from "@/components/submit-button";
 import { TOOL_HELP, TOOL_NAMES } from "@/lib/brain/tool-names";
@@ -333,7 +334,8 @@ export function EmployeeForm({
       </section>
 
       {canManage && (
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-between gap-3">
+          <EmployeeExport />
           <SubmitButton
             className="btn btn-primary btn-sm"
             pendingLabel="Saving…"

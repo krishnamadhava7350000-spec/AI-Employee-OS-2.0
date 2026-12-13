@@ -1,5 +1,42 @@
 # MVP verification through Phase 14
 
+## Local continuation after ebb66d4, 13 December 2026
+
+The application and test code matched the clean Linux release copy. Node 24
+passed type checking, lint, 351 tests in 47 files, the migration bundle check,
+production and full npm advisory audits, production build and two Chromium
+launcher tests. The phone bridge passed eight Python fixtures. English and
+Telugu engine checks remained skipped. The new Python CI job has not run on
+GitHub. No live service was activated.
+
+Five additional Chromium tests passed with a disposable Supabase project,
+28 ordered migrations, local mailbox and synthetic model endpoints. This
+host required the documented CLI probe workaround. The tests verified
+application health, real local authentication, recovery, PDF limits, cited
+answers, a stored handoff, iframe restrictions and logout. The additional
+workflows covered the following.
+
+- The sandbox routed a test request, branched to a fictional CRM outage,
+  reopened the original and rejected a cycle. It fit 360, 820 and 1,400 px
+  viewports. The 20 policy cases passed locally. Changing one expected policy
+  result in a separate copy caused a nonzero test exit.
+- Browser fixtures reached the last of 1,001 employees and 1,001 documents,
+  selected two recipients from a pool of 103 across a search, and reconciled
+  two failed calls in a set of 53 with the detail and filtered CSV.
+- A v1 settings export populated an unsaved new form with matching values
+  and zero employees created. The offline calendar skipped a closed date and
+  halted after opt-out. No campaign dispatch was exercised.
+- SQL and mocked adapter tests verified an interrupted turn, late completion,
+  conflicting requests and accepted, rejected and uncertain hangup results.
+  A provider accepting a request does not prove that a call has ended.
+
+The [continuation register](continuation/START-HERE.md) records ten passes
+under the original 72 tests. Five are inherited local or fixture results.
+OP-038, EX-02, EX-04, EX-07 and EX-17 now have local acceptance evidence.
+OP-007 remains uncredited after retrieval repair because the full fact limit
+contract still needs work. Live deployments, hosted migration, Windows CI,
+real providers, speech quality and independent launch approval remain open.
+
 ## Local recovery review, 13 December 2026
 
 The recovery candidate builds on `23c1a08`. The results below cover local

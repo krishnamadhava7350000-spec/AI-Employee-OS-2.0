@@ -1,4 +1,5 @@
 import "server-only";
+import { readInventory } from "./pages";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "@/lib/errors";
@@ -87,18 +88,22 @@ function dbError(
   return new AppError(code, message, { cause: error, publicMessage });
 }
 
-export async function listEmployees(
-  supabase: SupabaseClient,
-  organizationId: string,
-): Promise<EmployeeRecord[]> {
-  const { data, error } = await supabase
-    .from("ai_employees")
-    .select(EMPLOYEE_COLUMNS)
-    .eq("organization_id", organizationId)
-    .order("created_at", { ascending: false });
+export async function listEmployeesPage(
+  supabase: SupabaseClient, organizationId: string, page?: number,
+) {
+  const result = await readInventory(
+    (from, to) => supabase.from("ai_employees").select(EMPLOYEE_COLUMNS, { count: "exact" })
+      .eq("organization_id", organizationId)
+      .order("created_at", { ascending: false }).order("id").range(from, to),
+    (error) => dbError("Failed to load employees", error), page,
+  );
+  return { rows: (result.rows as unknown as EmployeeRow[]).map(mapEmployee), total: result.total };
+}
 
-  if (error) throw dbError("Failed to load employees", error);
-  return ((data ?? []) as unknown as EmployeeRow[]).map(mapEmployee);
+export async function listEmployees(
+  supabase: SupabaseClient, organizationId: string,
+): Promise<EmployeeRecord[]> {
+  return (await listEmployeesPage(supabase, organizationId)).rows;
 }
 
 export async function getEmployee(

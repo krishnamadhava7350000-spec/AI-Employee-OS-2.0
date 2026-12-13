@@ -119,7 +119,7 @@ describe("Phase 2-6 schema and security", () => {
   });
 
   it("allows only the server service role to check launch schema readiness", async () => {
-    const probe = "select public.launch_readiness_20261212() as ready";
+    const probe = "select public.launch_readiness_20261213() as ready";
     await expect(asUser(db, TEST_USERS.alice, () => db.query(probe)))
       .rejects.toMatchObject({ code: "42501" });
     const result = await asService(db, () => db.query(probe));
@@ -133,7 +133,7 @@ describe("Phase 2-6 schema and security", () => {
     await db.exec("begin");
     try {
       await db.exec(disable);
-      const check = await asService(db, () => db.query("select public.launch_readiness_20261212() as ready"));
+      const check = await asService(db, () => db.query("select public.launch_readiness_20261213() as ready"));
       expect(check.rows).toEqual([{ ready: false }]);
     } finally {
       await db.exec("rollback");
@@ -774,11 +774,24 @@ describe("Phase 2-6 schema and security", () => {
       expect((await hangup()).rows).toEqual([{ ok: false }]);
       const next = await begin(1);
       expect(next).toMatchObject({ kind: "generate" });
-      await db.query("select public.finish_phone_turn($1,1,'Goodbye',true)", [next?.conversationId]);
-      expect(await begin(1)).toEqual({ kind: "reply", text: "Goodbye", endCall: true });
-      expect(await begin(2)).toEqual({ kind: "conflict" });
+      expect(await begin(1)).toEqual({ kind: "conflict" });
+      await db.exec("reset role");
+      await db.query("update public.phone_turn_cursors set claimed_at=now()-interval '2 minutes' where call_id=(select id from public.phone_calls where carrier_call_id=$1)", [leg]);
+      await db.exec("set role service_role");
+      expect(await begin(1)).toMatchObject({ kind: "reply", text: expect.stringContaining("could not verify") });
+      expect((await db.query("select public.finish_phone_turn($1,1,'Late reply',false) as ok", [next?.conversationId])).rows).toEqual([{ ok: false }]);
+      expect(await begin(2)).toMatchObject({ kind: "generate" });
+      await db.query("select public.finish_phone_turn($1,2,'Goodbye',true)", [next?.conversationId]);
+      expect(await begin(2)).toEqual({ kind: "reply", text: "Goodbye", endCall: true });
+      expect(await begin(3)).toEqual({ kind: "conflict" });
       expect((await hangup()).rows).toEqual([{ ok: true }]);
       expect((await hangup()).rows).toEqual([{ ok: false }]);
+      const outcome = (value: string | null, org = acmeId) => db.query(
+        "select public.phone_hangup_outcome($1,$2,$3,$4) as result", [org, employeeId, leg, value]);
+      expect((await outcome(null)).rows).toEqual([{ result: null }]);
+      expect((await outcome("uncertain")).rows).toEqual([{ result: "uncertain" }]);
+      expect((await outcome("accepted")).rows).toEqual([{ result: "uncertain" }]);
+      expect((await outcome(null, TEST_USERS.carol)).rows).toEqual([{ result: null }]);
     });
     const attempts = () => db.query("select id,state from public.phone_outbound_attempts where id=$1", [id]);
     expect((await asUser(db, TEST_USERS.alice, attempts)).rows).toEqual([{ id, state: "accepted" }]);

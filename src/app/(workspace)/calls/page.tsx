@@ -1,3 +1,7 @@
+import { PageLinks } from "@/components/workspace/page-links";
+import { CallExport } from "@/components/workspace/call-export";
+import { CALL_STATES } from "@/lib/call-report";
+import { PAGE_SIZE, pageNumber } from "@/lib/data/pages";
 import { randomUUID } from "node:crypto";
 import { outboundDialEnabled } from "@/lib/phone/outbound";
 import Link from "next/link";
@@ -29,14 +33,28 @@ const callbackMessages = {
 
 export const metadata: Metadata = { title: "Calls" };
 
-export default async function CallsPage({ searchParams }: { searchParams: Promise<{ result?: string; callback?: string }> }) {
-  const { result, callback } = await searchParams;
+export default async function CallsPage({ searchParams }: {
+  searchParams: Promise<{ result?: string; callback?: string; status?: string; page?: string }>;
+}) {
+  const params = await searchParams;
+  const { result, callback } = params;
+  const page = pageNumber(params.page);
+  const status = CALL_STATES.find((name) => name === params.status);
   const { supabase, activeOrganization, role } = await requireOrganizationContext();
-  const { data, error } = await supabase.from("phone_calls")
-    .select("*, employee:ai_employees(name)")
-    .eq("organization_id", activeOrganization.id)
-    .order("occurred_at", { ascending: false })
-    .order("id").limit(50);
+  const query = supabase.from("phone_calls")
+    .select("id, direction, status, occurred_at, duration_seconds, audio_start_state, conversation_id, hangup_requested, hangup_outcome, employee:ai_employees(name)", { count: "exact" })
+    .eq("organization_id", activeOrganization.id);
+  if (status) query.eq("status", status);
+  const { data, count, error } = await query.order("occurred_at", { ascending: false })
+    .order("id").range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  const rows = (data ?? []).map((call) => {
+    const employee = Array.isArray(call.employee) ? call.employee[0] : call.employee;
+    return {
+      id: call.id, employee: employee?.name ?? "Employee", direction: call.direction,
+      status: call.status, event: new Date(call.occurred_at).toISOString(), seconds: call.duration_seconds,
+      hangup: call.hangup_requested ? call.hangup_outcome ?? "unconfirmed" : "",
+    };
+  });
   const missingTable = error?.code === "PGRST205" || error?.code === "42P01";
 
   const mayDial = canManageOrganization(role) && outboundDialEnabled()?.organization === activeOrganization.id;
@@ -46,7 +64,19 @@ export default async function CallsPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title="Calls" description="The 50 most recent phone calls handled by your employees." />
+      <PageHeader title="Calls" description="Review call outcomes and transcripts, with 50 calls per page."
+        actions={canManageOrganization(role) && rows.length > 0 && <CallExport rows={rows} page={page} />} />
+      <form method="get" action="/calls" className="mb-4 flex flex-wrap items-end gap-3">
+        <label className="field-label">Call status
+          <select name="status" className="input mt-1" key={status ?? ""} defaultValue={status ?? ""}>
+            <option value="">All statuses</option>
+            {CALL_STATES.map((value) => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}
+          </select>
+        </label>
+        <button className="btn btn-ghost" type="submit">Filter calls</button>
+        <span className="text-sm text-muted" role="status">{count ?? 0} matching calls</span>
+      </form>
+      <PageLinks path="/calls" page={page} total={count ?? 0} query={status ? "&status=" + status : ""} />
       {canManageOrganization(role) && exotelConfig()?.organizationId === activeOrganization.id && !error && (
         <form action={importCall} className="panel mb-4 flex flex-wrap items-end gap-3 p-4">
           <label className="flex-1"><span className="field-label">Exotel call ID</span>
@@ -95,19 +125,24 @@ export default async function CallsPage({ searchParams }: { searchParams: Promis
           ? "Apply the phone calls migration to enable call history."
           : "Call history could not be loaded. Refresh to try again."}</p>
       ) : !data?.length ? (
-        <p className="panel p-6 text-muted">Call history will appear here when your phone provider reports its first call.</p>
+        <p className="panel p-6 text-muted">No calls match this view.</p>
       ) : (
         <section className="panel overflow-x-auto">
           <table className="member-table">
             <thead><tr>{["Employee", "Direction", "Status", "Last event", "Duration", "Transcript"].map((title) => <th scope="col" key={title}>{title}</th>)}</tr></thead>
-            <tbody>{data.map((call) => {
-              const employee = Array.isArray(call.employee) ? call.employee[0] : call.employee;
+            <tbody>{data.map((call, index) => {
+              const summary = rows[index]!;
               return (
                 <tr key={call.id}>
-                  <td>{employee?.name ?? "Employee"}</td>
+                  <td><details>
+                    <summary className="cursor-pointer">{summary.employee}</summary>
+                    <p className="mt-2 text-xs text-muted">Call ID {summary.id}</p>
+                    <time className="text-xs" dateTime={summary.event}>{summary.event}</time>
+                  </details></td>
                   <td>{call.direction === "inbound" ? "Incoming" : "Outgoing"}</td>
                   <td>
                     {String(call.status).replaceAll("_", " ")}
+                    {summary.hangup && <small className="block text-muted">Hangup request · {summary.hangup}</small>}
                     {call.audio_start_state && <small className="block text-muted">{audioStates[call.audio_start_state]}</small>}
                   </td>
                   <td>{formatDate(call.occurred_at)}</td>

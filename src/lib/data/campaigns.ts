@@ -1,4 +1,5 @@
 import "server-only";
+import { PAGE_SIZE } from "./pages";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -47,15 +48,16 @@ export function campaignLeadEligible(lead: Pick<Lead, "stage" | "consent_at" | "
 export function listCampaignLeads(
   client: SupabaseClient,
   organization: string,
-  options: { eligible?: boolean; search?: string } = {},
+  options: { eligible?: boolean; search?: string; page?: number } = {},
 ) {
-  const query = client.from("campaign_leads").select(leadColumns).eq("organization_id", organization);
+  const offset = ((options.page ?? 1) - 1) * PAGE_SIZE;
+  const query = client.from("campaign_leads").select(leadColumns, { count: "exact" }).eq("organization_id", organization);
   if (options.eligible) query.not("consent_at", "is", null).is("opted_out_at", null).neq("stage", "closed");
   if (options.search) {
     const search = options.search.replace(/[\\%_*]/g, "\\$&");
     query.ilike("name", `%${search}%`);
   }
-  return query.order("created_at", { ascending: false }).order("id").limit(100).overrideTypes<Lead[], { merge: false }>();
+  return query.order("created_at", { ascending: false }).order("id").range(offset, offset + PAGE_SIZE - 1).overrideTypes<Lead[], { merge: false }>();
 }
 
 export function listCallCampaigns(client: SupabaseClient, organization: string) {

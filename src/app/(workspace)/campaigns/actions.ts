@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { canManageOrganization } from "@/lib/auth/roles";
 import { requireOrganizationContext } from "@/lib/auth/session";
-import { CAMPAIGN_LIMIT } from "@/lib/data/campaigns";
+import { CAMPAIGN_LIMIT, listCampaignLeads } from "@/lib/data/campaigns";
 
 const campaignDraft = z.object({
   id: z.uuid(), employee: z.uuid(),
@@ -54,4 +54,13 @@ export async function transitionCampaignAction(formData: FormData) {
   revalidatePath("/campaigns");
   revalidatePath(path);
   redirect(`${path}?saved=${step}`);
+}
+
+export async function recipientPage(workspace: string, page: number, search: string) {
+  const { supabase, activeOrganization } = await manager();
+  if (workspace !== activeOrganization.id || !Number.isSafeInteger(page) || page < 1 ||
+      page > 1000000 || typeof search !== "string" || search.length > 80) return null;
+  const { data, count, error } = await listCampaignLeads(supabase, workspace, { eligible: true, search, page });
+  if (error) return null;
+  return { rows: data.map(({ id, name, phone }) => ({ id, name, phone })), total: count ?? 0 };
 }

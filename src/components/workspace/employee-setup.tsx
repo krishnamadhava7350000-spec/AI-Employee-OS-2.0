@@ -1,5 +1,6 @@
 "use client";
 
+import { parseEmployeeSpec, SPEC_BYTES } from "@/lib/validation/employee-spec";
 import { useState } from "react";
 import { ModuleIcon } from "./module-object";
 import { EmployeeForm, type EmployeeFormDefaults } from "./employee-form";
@@ -57,8 +58,12 @@ export function EmployeeSetup({ action, documents, organizationId }: {
   organizationId: string;
 }) {
   const [roleId, setRoleId] = useState<string | null>(null);
+  const [imported, setImported] = useState<EmployeeFormDefaults>();
+  const [revision, setRevision] = useState(0);
+  const [notice, setNotice] = useState("");
   const role = roles.find((item) => item.id === roleId);
-  const defaults = role ? { ...baseDefaults, ...role, goals: [...role.goals] } : baseDefaults;
+  const seed = imported ?? baseDefaults;
+  const defaults = role ? { ...seed, ...role, goals: [...role.goals] } : seed;
 
   return (
     <div className="space-y-5">
@@ -81,7 +86,25 @@ export function EmployeeSetup({ action, documents, organizationId }: {
         </div>
         <p className="sr-only" role="status">{role ? `${role.roleTitle} template selected` : "Custom role selected"}</p>
       </section>
-      <EmployeeForm action={action} documents={documents} organizationId={organizationId}
+      <details className="panel p-4">
+        <summary className="cursor-pointer font-medium">Import employee settings</summary>
+        <p className="my-2 text-sm text-muted">Opening a v1 JSON file replaces unsaved form edits. Review the draft, tool permissions and document selections before saving. Use fictional data for tests.</p>
+        <input type="file" aria-label="Open employee JSON" accept=".json" className="input" onChange={async (event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (!file) return;
+          try {
+            if (file.size > SPEC_BYTES) throw Error("Configuration exceeds 128 KiB.");
+            const parsed = parseEmployeeSpec(await file.text(), documents.map((doc) => doc.id));
+            setImported(parsed);
+            setRoleId(null);
+            setRevision((v) => v + 1);
+            setNotice("Loaded for review. No employee has been created.");
+          } catch (error) { setNotice((error as Error).message); }
+        }} />
+        <p role="status" className="text-sm text-muted">{notice}</p>
+      </details>
+      <EmployeeForm key={revision} action={action} documents={documents} organizationId={organizationId}
         defaults={defaults} profileKey={roleId ?? "custom"} canManage submitLabel="Create employee" />
     </div>
   );

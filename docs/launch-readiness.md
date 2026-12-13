@@ -9,8 +9,8 @@ Supabase. Open password reset links in the requesting browser. Keep service and 
 
 Apply pending Supabase migrations in filename order on existing databases.
 `supabase/apply-all.sql` is for a fresh database. The read-only launch probe
-for this revision is `launch_readiness_20261212()`, installed by
-`20261212140000_recovery_readiness.sql`. A database missing the final
+for this revision is `launch_readiness_20261213()`, installed by
+`20261213090000_phone_recovery.sql`. A database missing the final
 migration must return HTTP 503 with `schema: incomplete`. Verify staging can return
 `200` from `/api/health` with `database: reachable`, `serviceRole: reachable`,
 `schema: ready`, and `providers: available`. For a release that accepts new

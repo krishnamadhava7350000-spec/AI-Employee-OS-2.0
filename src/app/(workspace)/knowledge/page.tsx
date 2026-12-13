@@ -1,3 +1,5 @@
+import { PageLinks } from "@/components/workspace/page-links";
+import { pageNumber } from "@/lib/data/pages";
 import type { Metadata } from "next";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { PageHeader } from "@/components/workspace/page-header";
@@ -10,7 +12,7 @@ import {
 } from "@/app/(workspace)/knowledge/actions";
 import { canManageOrganization } from "@/lib/auth/roles";
 import { requireOrganizationContext } from "@/lib/auth/session";
-import { listKnowledgeDocuments } from "@/lib/data/knowledge";
+import { listKnowledgeDocumentsPage } from "@/lib/data/knowledge";
 import { formatDate } from "@/lib/format";
 import { getProviderStatus } from "@/lib/providers";
 
@@ -31,14 +33,11 @@ export default async function KnowledgePage({
   searchParams: SearchParams;
 }) {
   const context = await requireOrganizationContext();
-  const [documents, params] = await Promise.all([
-    listKnowledgeDocuments(
-      context.supabase,
-      context.activeOrganization.id,
-    ),
-    searchParams,
-  ]);
-
+  const params = await searchParams;
+  const page = pageNumber(params.page);
+  const { rows: documents, total } = await listKnowledgeDocumentsPage(
+    context.supabase, context.activeOrganization.id, page,
+  );
   const canManage = canManageOrganization(context.role);
   const provider = getProviderStatus();
   const error = typeof params.error === "string" ? params.error : undefined;
@@ -58,8 +57,8 @@ export default async function KnowledgePage({
         description="Only extracted text is stored; original uploads are discarded. Retrieval is hybrid, organization-scoped and filtered by each employee's access mode."
         actions={
           <div className="flex items-center gap-2">
-            <span className="badge">{ready.length} ready</span>
-            <span className="badge">{chunks} chunks</span>
+            <span className="badge">{ready.length} ready on this page</span>
+            <span className="badge">{chunks} chunks on this page</span>
           </div>
         }
       />
@@ -154,6 +153,7 @@ export default async function KnowledgePage({
         </div>
       )}
 
+      <PageLinks path="/knowledge" page={page} total={total} />
       <section className="panel overflow-hidden">
         <div className="panel-head">
           <h2 className="text-[13.5px] font-medium">Documents</h2>
@@ -162,7 +162,7 @@ export default async function KnowledgePage({
           </span>
         </div>
 
-        {documents.length === 0 ? (
+        {page > 1 && !documents.length ? null : !documents.length ? (
           <div className="p-6">
             <p className="text-[12.5px] leading-relaxed text-muted">
               No documents yet. Add approved business facts so employees can

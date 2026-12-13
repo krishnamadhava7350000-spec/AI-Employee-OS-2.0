@@ -115,7 +115,18 @@ export async function hangupRequestedCallback(service: SupabaseClient, carrier: 
     p_org: carrier.organization, p_employee: carrier.employee, p_leg: leg,
   });
   if (error) throw new Error("Could not record hangup request.");
-  if (!data) return;
-  const response = await postLeg(carrier, `/${leg}/actions/hangup`, {});
-  if (!response.ok) throw new Error("Carrier hangup status unconfirmed.");
+  let outcome: "accepted" | "rejected" | "uncertain" | null = null;
+  if (data === true) {
+    try {
+      const response = await postLeg(carrier, `/${leg}/actions/hangup`, {});
+      outcome = response.ok ? "accepted" : response.status >= 400 && response.status < 500 &&
+        response.status !== 408 ? "rejected" : "uncertain";
+    } catch {
+      outcome = "uncertain";
+    }
+  }
+  const saved = await service.rpc("phone_hangup_outcome", {
+    p_org: carrier.organization, p_employee: carrier.employee, p_leg: leg, p_result: outcome,
+  });
+  if (saved.error || saved.data !== "accepted") throw new Error("Carrier hangup status unconfirmed.");
 }

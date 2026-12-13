@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 async function schemaStatus(client: SupabaseClient) {
   try {
-    const { data, error } = await client.rpc("launch_readiness_20261212").abortSignal(AbortSignal.timeout(5000));
+    const { data, error } = await client.rpc("launch_readiness_20261213").abortSignal(AbortSignal.timeout(5000));
     if (error) return error.code === "PGRST202" || error.code === "42883" ? "incomplete" : "unreachable";
     return data === true ? "ready" : "incomplete";
   } catch {

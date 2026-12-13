@@ -1,3 +1,5 @@
+import { ScheduleTrial } from "@/components/workspace/schedule-trial";
+import { RecipientPicker } from "@/components/workspace/recipient-picker";
 import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -38,6 +40,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
       <PageHeader title="Campaigns" description="Review the opening and recipient list, then check who is eligible in a rehearsal. Rehearsals place zero calls."
         actions={<Link href="/leads" className="btn btn-ghost">Manage leads</Link>} />
       {message && <p role="alert" className="notice notice-error mb-4">{message}</p>}
+      <ScheduleTrial />
       {campaigns.error || leads.error ? (
         <p role="alert" className="notice notice-error">Campaign records are unavailable. Check that the leads and campaigns migration has been applied.</p>
       ) : (
@@ -56,18 +59,8 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                 </select></div>
                 <label><span className="field-label">Opening script</span><textarea name="opening" className="input mt-1 min-h-24" required minLength={10} maxLength={400}
                   placeholder="Introduce your business, explain why you’re calling, and ask whether it’s a good time." /></label>
-                <fieldset className="min-w-0">
-                  <legend className="field-label">Recipients</legend>
-                  <p className="mb-2 text-xs text-muted">Choose up to {CAMPAIGN_LIMIT} from the most recent contacts with recorded consent.</p>
-                  <ul className="max-h-64 divide-y divide-line overflow-y-auto rounded-lg border border-line">
-                    {leads.data.map((lead) => <li key={lead.id}>
-                      <label className="flex cursor-pointer items-center gap-3 p-3">
-                        <input name="leads" type="checkbox" value={lead.id} />
-                        <span className="min-w-0 break-words text-sm">{lead.name}<span className="ml-2 font-mono text-xs text-muted">{lead.phone}</span></span>
-                      </label>
-                    </li>)}
-                  </ul>
-                </fieldset>
+                <RecipientPicker key={id} workspace={id} limit={CAMPAIGN_LIMIT} total={leads.count ?? 0}
+                  initial={leads.data.map(({ id, name, phone }) => ({ id, name, phone }))} />
                 <SubmitButton pendingLabel="Saving draft…">Create draft</SubmitButton>
               </form>
             )}

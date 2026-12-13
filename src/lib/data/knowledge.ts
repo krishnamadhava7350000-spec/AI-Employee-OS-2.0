@@ -1,4 +1,5 @@
 import "server-only";
+import { readInventory } from "./pages";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "@/lib/errors";
@@ -82,18 +83,22 @@ function mapMatches(rows: MatchRow[] | null): KnowledgeMatch[] {
   }));
 }
 
-export async function listKnowledgeDocuments(
-  supabase: SupabaseClient,
-  organizationId: string,
-): Promise<KnowledgeDocumentRecord[]> {
-  const { data, error } = await supabase
-    .from("knowledge_documents")
-    .select(DOCUMENT_COLUMNS)
-    .eq("organization_id", organizationId)
-    .order("created_at", { ascending: false });
+export async function listKnowledgeDocumentsPage(
+  supabase: SupabaseClient, organizationId: string, page?: number,
+) {
+  const result = await readInventory(
+    (from, to) => supabase.from("knowledge_documents").select(DOCUMENT_COLUMNS, { count: "exact" })
+      .eq("organization_id", organizationId)
+      .order("created_at", { ascending: false }).order("id").range(from, to),
+    (error) => dbError("Failed to load knowledge documents", error), page,
+  );
+  return { rows: (result.rows as unknown as DocumentRow[]).map(mapDocument), total: result.total };
+}
 
-  if (error) throw dbError("Failed to load knowledge documents", error);
-  return ((data ?? []) as unknown as DocumentRow[]).map(mapDocument);
+export async function listKnowledgeDocuments(
+  supabase: SupabaseClient, organizationId: string,
+): Promise<KnowledgeDocumentRecord[]> {
+  return (await listKnowledgeDocumentsPage(supabase, organizationId)).rows;
 }
 
 export async function getKnowledgeDocument(

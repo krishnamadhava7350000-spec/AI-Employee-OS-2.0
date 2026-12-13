@@ -1,3 +1,5 @@
+import { PageLinks } from "@/components/workspace/page-links";
+import { pageNumber } from "@/lib/data/pages";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SubmitButton } from "@/components/submit-button";
@@ -70,7 +72,7 @@ function LeadCard({ lead }: { lead: Lead }) {
 }
 
 export default async function LeadsPage({ searchParams }: {
-  searchParams: Promise<{ q?: string; error?: string; saved?: string }>;
+  searchParams: Promise<{ page?: string; q?: string; error?: string; saved?: string }>;
 }) {
   const context = await requireOrganizationContext();
   if (!canManageOrganization(context.role)) {
@@ -79,7 +81,8 @@ export default async function LeadsPage({ searchParams }: {
 
   const params = await searchParams;
   const search = typeof params.q === "string" ? params.q.trim().slice(0, 80) : "";
-  const { data: leads, error } = await listCampaignLeads(context.supabase, context.activeOrganization.id, { search });
+  const page = pageNumber(params.page);
+  const { data: leads, count, error } = await listCampaignLeads(context.supabase, context.activeOrganization.id, { search, page });
   const message = typeof params.error === "string" && Object.hasOwn(errors, params.error) ? errors[params.error] : undefined;
 
   return (
@@ -104,9 +107,9 @@ export default async function LeadsPage({ searchParams }: {
               <button className="btn btn-ghost" type="submit">Search</button>
               {search && <Link href="/leads" className="btn btn-ghost">Clear</Link>}
             </form>
+            <PageLinks path="/leads" page={page} total={count ?? 0} query={search ? "&q=" + encodeURIComponent(search) : ""} />
             {leads.length ? (
               <>
-                {leads.length === 100 && <p className="mb-3 text-sm text-muted">Showing up to 100 results. Refine your search for older contacts.</p>}
                 <ul className="space-y-3">{leads.map((lead) => <LeadCard key={lead.id} lead={lead} />)}</ul>
               </>
             ) : <p className="panel p-5 text-muted">{search ? "No matching leads." : "No leads yet."}</p>}
