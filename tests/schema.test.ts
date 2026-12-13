@@ -170,6 +170,32 @@ describe("Phase 2-6 schema and security", () => {
     }
   });
 
+  // A customer question carries filler words. Matching every word of it once
+  // dropped useful documents, so ranking must accept any word of the question.
+  it("matches a document when the question wraps the fact in extra words", async () => {
+    await db.exec("begin");
+    try {
+      await db.query(`
+        with doc as (
+          insert into public.knowledge_documents
+            (organization_id,title,source_type,content,status,chunk_count,embedding_model,created_by)
+          values ($1,'Rates','text','car price is 200 rupees','ready',1,$2,$4) returning id,content
+        ), chunk as (
+          insert into public.knowledge_chunks
+            (organization_id,document_id,chunk_index,content,token_count,embedding,embedding_model)
+          select $1,id,0,content,5,$3::vector,$2 from doc returning content
+        )
+        select count(*)::int as items from chunk`, [acmeId, EMBEDDING_MODEL, vector(0), TEST_USERS.alice]);
+      const matches = await asService(db, () => db.query(
+        "select document_title from public.match_public_employee_knowledge($1,null,null,'What is the car price?',6)",
+        [employeePublicId],
+      ));
+      expect(matches.rows).toEqual([{ document_title: "Rates" }]);
+    } finally {
+      await db.exec("rollback");
+    }
+  });
+
   it("reserves each chat turn once and enforces the cap in the database", async () => {
     await asService(db, async () => {
       const session = await db.query<{id: string}>(
