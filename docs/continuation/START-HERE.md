@@ -1,16 +1,16 @@
 # Continue AI Employee OS 2.0
 
-Use the GitHub branch `dev/project-login-verification` for this checkpoint. It includes the recovery and application changes through `1511af8`. Preserve the existing Next.js, Supabase and phone implementation.
+Use the GitHub branch `dev/project-login-verification` for this checkpoint. It includes the recovery and application changes through `731d694`. Preserve the existing Next.js, Supabase and phone implementation.
 
 - [Antigravity prompt for this checkout](ANTIGRAVITY-PROMPT.txt)
 - [Printable roadmap](AIOS-roadmap.pdf) and [filterable requirement tracker](AIOS-tracker.xlsx)
 - [Original audit](audit-report.pdf) and [recovery assessment](recovery-plan.pdf)
 
-These reports are dated snapshots. The roadmap was generated before the GitHub push. Its bundle instructions apply to the offline handoff. A checkout containing this revision already includes the application changes.
+The roadmap and tracker reflect the application checkpoint. The original audit and recovery assessment are historical snapshots. Follow the JSON registers for the latest evidence.
 
 ## Before editing
 
-1. Confirm the source with `git status --short --branch` and `git rev-parse HEAD`. Run `git merge-base --is-ancestor 1511af8 HEAD` to verify that the application checkpoint is included in a full checkout. If the workspace has new commits or edits, inspect them and keep them. Never reset, force push or replace another developer's work.
+1. Confirm the source with `git status --short --branch` and `git rev-parse HEAD`. Run `git merge-base --is-ancestor 731d694 HEAD` to verify that the application checkpoint is included in a full checkout. If the workspace has new commits or edits, inspect them and keep them. Never reset, force push or replace another developer's work.
 2. Read `AGENTS.md`, `README.md`, `docs/mvp-verification.md` and `docs/launch-readiness.md`. Run `node scripts/check-roadmap.mjs`. The register retains 48 original and 24 extension tests. Its fingerprint protects the original test wording. A passing register check only verifies internal consistency.
 3. Review `docs/continuation/requirements.json` and `work-packages.json` for the next unverified item. `findings.json` uses historical source lines from 23c1a08. Recheck current code before relying on those lines. `frontend.json` tracks 26 separate design controls. Keep those and the 41 findings outside the 72-item denominator.
 4. Read uploaded references as design material. Original functionality and visual assets take priority. Avoid copying vendor copy, branding, layouts or proprietary assets.
@@ -18,7 +18,7 @@ These reports are dated snapshots. The roadmap was generated before the GitHub p
 
 ## First work sequence
 
-- **W11, OP-001 and A09.** Start from `src/components/workspace/employee-setup.tsx` and `src/lib/validation/employee-spec.ts`. Create a typed job-brief draft using a deterministic local adapter. Keep name, script, voice choice and capture fields editable. Enforce the existing tool and knowledge permissions. Verify the new draft in Chromium and ensure nothing activates without review. Add immutable revisions, pin sessions to one revision, test two simultaneous editors and rehearse rollback before live trials.
+- **W11, EX-05 and A09.** Add immutable revisions, pin sessions to one revision, test two simultaneous editors and rehearse rollback on fictional sessions. Recheck access on every operation even when the session began with wider permissions. Keep the OP-001 draft test passing. Verify OP-002 separately with a consenting Telugu speaker.
 - **W08, A30 and A38.** Implement manager-only invitations and role changes with revocation, expiry, audit and last-owner protection. Exercise two isolated tenants. Compare the duplicate index and its unique counterpart on disposable data before proposing a migration.
 - **W04 and W12, OP-005 through OP-007.** Add a separate, bounded collection of approved facts. Preserve existing file support. Check 999, 1,000 and 1,001 characters, 499, 500 and 501 items, and 29,999, 30,000 and 30,001 characters. Reject unapproved or removed facts. Ask for an obscure approved fact, inspect the citation and verify abstention with an unrelated query.
 - **W10 and W13.** Add authenticated tenant lead intake and status isolation, deduplication, rate limits and the queue. Reuse `src/lib/simulation/schedule.ts` only after persisting configuration and consent. A dry run cannot dial. Require a transactional reservation, account suppression and carrier screening before considering any live dispatch. Use a virtual clock and mocked ledger and provider for all development.
@@ -50,6 +50,14 @@ The release command includes both advisory audits, type checking, lint, the appl
 - Append a checkpoint to this file with the last tested Git revision, package, exact changed files, remaining blockers and next failing test. Keep local commits separate from shared branches. Never include credentials, customer data or private logs.
 - If the session ends, start the next session with that checkpoint. Browser sessions, runtime containers, model memory and usage limits do not transfer between products. No background agent is installed by this handoff.
 
-## Current checkpoint · 13 December 2026
+## Previous checkpoint · 13 December 2026
 
-The application checkpoint includes base `23c1a08`, recovery `ebb66d4` and continuation `1511af8`. See the current verification log for results. The next independent development task is W11 OP-001. Start with a fixture for a bilingual appointment receptionist and an assertion that editing the draft cannot enable a new provider, contact a customer or change an active revision.
+The application checkpoint includes base `23c1a08`, recovery `ebb66d4` and continuation `1511af8`. See the current verification log for results. The next task at that point was the bilingual appointment receptionist builder, addressed in the following checkpoint.
+
+## Current checkpoint · 13 December 2026 · 731d694
+
+W11 OP-001 and A35 passed locally. The register records **11 of 72** original tests with evidence, leaving **61 open**. OP-002 still requires real speech. Deployment remains on hold. Run `git show --name-only 731d694` for the exact file list. See [verification](../mvp-verification.md) for test scope. The database needs pending migrations through `20261213143000_employee_brief.sql` before using this version. No hosted changes were made.
+
+To see the change, sign in as a manager and open **Employees → New employee → Use example → Build draft**. Compare the [desktop](builder-1440.png) and [mobile](builder-360.png) captures of the preview panel.
+
+Start EX-05 with a failing test. Keep a conversation open on revision A, publish B to a synthetic trial, open another conversation and roll back B. Assert that each session uses its own consistent configuration, new sessions see A, and revoked document access stays revoked. Preserve the existing optimistic edit checks.

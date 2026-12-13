@@ -95,7 +95,7 @@
     "exit_test": "Trace a fresh synthetic document to a grounded widget reply and stored follow-up; independent reviewer verifies Critical closure. Exercise recovery and owner sign-off on the exact revision.",
     "findings": "A36",
     "original_requirements": "OP-008 OP-048",
-    "remaining_and_evidence": "Five local browser journeys and earlier restore rehearsal. External sign-off remains open. Recheck 28 migrations, HTTPS, alerts, isolation and rollback."
+    "remaining_and_evidence": "Six local browser journeys with 29 migrations and an earlier restore rehearsal. External sign-off, HTTPS, alerts, isolation and rollback checks remain open."
   },
   {
     "package": "W08",
@@ -151,7 +151,7 @@
     "exit_test": "Run a versioned 20-case corpus, prevent forbidden delegation and loops, roll back an active trial, and prove two-worker booking authorization. Gate wide employee configuration rollouts here.",
     "findings": "A09 A33 A35",
     "original_requirements": "OP-001 OP-002 EX-01 EX-03 EX-05 EX-07 EX-10 EX-12 EX-17 EX-18",
-    "remaining_and_evidence": "Employee JSON and a synthetic test corpus exist. Next add editable brief drafts, capture fields, immutable versions, staged release and rollback."
+    "remaining_and_evidence": "Editable typed drafts, JSON and a synthetic corpus tested. Verify real Telugu dictation separately. Next add immutable versions, session pinning, staged release and rollback."
   },
   {
     "package": "W12",

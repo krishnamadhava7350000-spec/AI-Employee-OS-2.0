@@ -1,5 +1,34 @@
 # MVP verification through Phase 14
 
+## Employee builder · 731d694 · 13 December 2026
+
+A clean Linux install passed `npm run check:release` with type checking, lint,
+357 tests in 48 files, SQL bundle validation, zero reported vulnerabilities
+in both npm audits, a production build and two launcher browser tests.
+Eight Python phone fixtures passed. Two speech engine checks were skipped.
+The first launcher attempt overlapped with the journeys on local port 4173.
+The suites need exclusive use of that port for their browser runs.
+
+`npm run check:journey` passed six Chromium tests on the production build
+against disposable local Supabase with 29 migrations, synthetic identities
+and model fixtures. This cloud host needed the Docker health-probe
+workaround described below. Local login and application health were exercised.
+
+- The new case in `tests/journey/workspace.spec.ts` rejected a request for
+  passwords, previewed an English and Telugu appointment receptionist, and
+  checked for horizontal overflow at 360 and 1,440 pixels. It edited the name,
+  greeting, voice style and requested fields. There were zero employees
+  before saving. The saved row was a draft with no tools, no knowledge
+  access and the widget disabled. The editor restored the saved fields.
+- The browser supplied a synthetic Telugu transcript and intercepted speech
+  output to inspect pitch, speed and greeting. Real dictation, pronunciation,
+  carrier voice and live model behavior remain unverified. The builder uses
+  local keyword rules. The capture schema guides the prompt and does not
+  independently store contact records or enforce model compliance.
+- SQL tests checked stale edits, manager access, invalid choices, older clients
+  and clearing the fields. The register now gives OP-001 one point. OP-002
+  remains partial with zero points. No deployment or hosted migration occurred.
+
 ## Local continuation after ebb66d4, 13 December 2026
 
 The application and test code matched the clean Linux release copy. Node 24

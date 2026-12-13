@@ -378,7 +378,7 @@
     "severity": "Medium",
     "title": "Signed-in employee creation has role templates but no natural-language job-brief builder",
     "package": "W11",
-    "checkpoint": "Open",
+    "checkpoint": "Verified locally · OP-001 · 731d694",
     "path": "src/components/workspace/employee-setup.tsx",
     "line": "65",
     "recommended_solution": "Add a reviewable configuration-draft contract and editable extracted fields before activating an employee. Keep manual creation as a supported path.",
