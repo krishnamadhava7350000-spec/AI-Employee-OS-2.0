@@ -1,3 +1,4 @@
+import { fields, fieldOptions, voices, voiceOptions, type VoiceProfile, type CaptureField } from "@/lib/employee-brief";
 import { EmployeeExport } from "./employee-export";
 import Link from "next/link";
 import { SubmitButton } from "@/components/submit-button";
@@ -13,6 +14,8 @@ export type EmployeeFormDefaults = {
   persona: string;
   tone: string;
   languages: string[];
+  voiceProfile?: VoiceProfile;
+  captureFields?: CaptureField[];
   goals: string[];
   knowledgeAccess: KnowledgeAccess;
   allowedTools: string[];
@@ -31,6 +34,7 @@ export function EmployeeForm({
   updatedAt,
   organizationId,
   profileKey,
+  briefKey,
   canManage,
   submitLabel,
   readOnlyReason,
@@ -42,6 +46,7 @@ export function EmployeeForm({
   updatedAt?: string;
   organizationId?: string;
   profileKey?: string;
+  briefKey?: number;
   canManage: boolean;
   submitLabel: string;
   readOnlyReason?: string;
@@ -73,6 +78,7 @@ export function EmployeeForm({
               Name
             </label>
             <input
+              key={briefKey}
               id="name"
               name="name"
               className="input"
@@ -143,6 +149,7 @@ export function EmployeeForm({
               Languages
             </label>
             <input
+              key={briefKey}
               id="languages"
               name="languages"
               className="input"
@@ -154,6 +161,28 @@ export function EmployeeForm({
               Comma-separated tags, up to 8.
             </p>
           </div>
+
+          <div className="sm:col-span-2">
+            <label className="field-label" htmlFor="voiceProfile">Playground voice style</label>
+            <select className="input" key={briefKey} id="voiceProfile" name="voiceProfile"
+              defaultValue={defaults.voiceProfile ?? "default"} disabled={!canManage}>
+              {voiceOptions.map((id) => <option key={id} value={id}>{voices[id].label}</option>)}
+            </select>
+            <p className="mt-2 text-xs text-muted">Adjusts pitch and speed in the browser. Phone calls use separate voice settings.</p>
+          </div>
+
+          <fieldset key={"fields-" + briefKey} className="min-w-0 sm:col-span-2" disabled={!canManage}>
+            <legend className="field-label">Details to ask for</legend>
+            <p className="mb-3 text-xs text-muted">The script asks permission before requesting contact details. These choices guide the conversation and do not create a customer record.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {fieldOptions.map((id) => (
+                <label key={id} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name="captureFields" value={id} defaultChecked={defaults.captureFields?.includes(id)} />
+                  <span>{fields[id].label} <span className="text-xs text-muted">· {fields[id].type}</span></span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
           <div className="sm:col-span-2">
             <label className="field-label" htmlFor="goals">

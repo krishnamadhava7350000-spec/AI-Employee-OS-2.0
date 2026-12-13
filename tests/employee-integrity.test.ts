@@ -17,10 +17,10 @@ describe("employee configuration and retained history", () => {
     widget_enabled: false, allowed_origins: [],
   };
   const owner = <T>(fn: () => Promise<T>) => asUser(db, TEST_USERS.alice, fn);
-  const save = async (docs: string[], employee: string | null = null, version: string | null = null, name = "Mira") => {
+  const save = async (docs: string[], employee: string | null = null, version: string | null = null, name = "Mira", settings: Record<string, unknown> = {}) => {
     const result = await db.query<{ id: string }>(
       "select public.save_employee_configuration($1,$2,$3,$4,$5) as id",
-      [org, employee, version, JSON.stringify({ ...fields, name }), docs],
+      [org, employee, version, JSON.stringify({ ...fields, name, ...settings }), docs],
     );
     return result.rows[0]!.id;
   };
@@ -47,6 +47,24 @@ describe("employee configuration and retained history", () => {
     await db.query("insert into public.memberships(organization_id,user_id,role) values ($1,$2,'member')", [org, TEST_USERS.bob]);
   }, 120_000);
   afterAll(async () => { await db?.close(); });
+
+  it("keeps the draft private and preserves new settings through older clients", async () => {
+    await owner(async () => {
+      const settings = { voice_profile: "calm", capture_fields: ["phone", "date"] };
+      const id = await save([first], null, null, "Anika", { ...settings, status: "active" });
+      const read = async () => (await db.query(
+        "select status,voice_profile,capture_fields from public.ai_employees where id=$1", [id],
+      )).rows[0];
+      await save([second], id, (await snapshot(id)).version);
+      expect(await read()).toEqual({ status: "draft", ...settings });
+      for (const invalid of [{ voice_profile: "unknown" }, { capture_fields: ["phone", "phone"] }, { capture_fields: ["password"] }]) {
+        await expect(save([], id, (await snapshot(id)).version, "Anika", invalid)).rejects.toMatchObject({ code: "23514" });
+      }
+      expect(await read()).toEqual({ status: "draft", ...settings });
+      await save([second], id, (await snapshot(id)).version, "Anika", { voice_profile: "warm", capture_fields: [] });
+      expect(await read()).toEqual({ status: "draft", voice_profile: "warm", capture_fields: [] });
+    });
+  });
 
   it("rolls back a rejected create and a rejected edit, including the previous selections", async () => {
     await owner(async () => {

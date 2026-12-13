@@ -158,6 +158,8 @@ export default async function EmployeeDetailPage({
               defaults={{
                 name: employee.name,
                 roleTitle: employee.roleTitle,
+                voiceProfile: employee.voiceProfile,
+                captureFields: employee.captureFields,
                 persona: employee.persona,
                 tone: employee.tone,
                 languages: employee.languages,

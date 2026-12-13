@@ -28,6 +28,8 @@ function readForm(formData: FormData) {
     roleTitle: field(formData, "roleTitle"),
     persona: field(formData, "persona"),
     tone: field(formData, "tone"),
+    voiceProfile: formData.get("voiceProfile") ?? undefined,
+    captureFields: formData.has("voiceProfile") ? formData.getAll("captureFields") : undefined,
     languages: field(formData, "languages", "en"),
     goals: field(formData, "goals"),
     knowledgeAccess: field(formData, "knowledgeAccess", "all"),

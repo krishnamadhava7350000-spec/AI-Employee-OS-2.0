@@ -29,6 +29,9 @@ export function exportEmployeeSpec(form: FormData) {
     "greeting", "escalationMessage", "allowedOrigins"];
   const settings = {
     ...Object.fromEntries(fields.map((name) => [name, form.get(name)])),
+    ...(form.has("voiceProfile") && {
+      voiceProfile: form.get("voiceProfile"), captureFields: form.getAll("captureFields"),
+    }),
     allowedTools: form.getAll("allowedTools"),
     widgetEnabled: form.has("widgetEnabled"),
   };

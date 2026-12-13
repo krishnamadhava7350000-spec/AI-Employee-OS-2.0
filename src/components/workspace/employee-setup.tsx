@@ -2,6 +2,8 @@
 
 import { parseEmployeeSpec, SPEC_BYTES } from "@/lib/validation/employee-spec";
 import { useState } from "react";
+import type { BriefDraft } from "@/lib/employee-brief";
+import { JobBriefBuilder } from "./job-brief-builder";
 import { ModuleIcon } from "./module-object";
 import { EmployeeForm, type EmployeeFormDefaults } from "./employee-form";
 
@@ -62,11 +64,20 @@ export function EmployeeSetup({ action, documents, organizationId }: {
   const [revision, setRevision] = useState(0);
   const [notice, setNotice] = useState("");
   const role = roles.find((item) => item.id === roleId);
-  const seed = imported ?? baseDefaults;
+  const [brief, setBrief] = useState<BriefDraft>();
+  const [briefVersion, setBriefVersion] = useState(0);
+  const seed = { ...(imported ?? baseDefaults), ...brief };
   const defaults = role ? { ...seed, ...role, goals: [...role.goals] } : seed;
 
   return (
     <div className="space-y-5">
+      <JobBriefBuilder key={"brief-" + revision} onApply={(draft) => {
+        setBrief(draft);
+        setRoleId(null);
+        setBriefVersion((v) => v + 1);
+        setNotice("");
+        requestAnimationFrame(() => document.getElementById("name")?.focus());
+      }} />
       <section className="workspace-feature p-4 sm:p-6" aria-labelledby="role-templates">
         <h2 id="role-templates" className="text-lg font-semibold">Start with a role template</h2>
         <p className="mt-1 text-sm text-muted">Templates fill in the role, persona, tone, goals and greeting. You can edit each field before saving.</p>
@@ -97,6 +108,7 @@ export function EmployeeSetup({ action, documents, organizationId }: {
             if (file.size > SPEC_BYTES) throw Error("Configuration exceeds 128 KiB.");
             const parsed = parseEmployeeSpec(await file.text(), documents.map((doc) => doc.id));
             setImported(parsed);
+            setBrief(undefined);
             setRoleId(null);
             setRevision((v) => v + 1);
             setNotice("Loaded for review. No employee has been created.");
@@ -105,7 +117,7 @@ export function EmployeeSetup({ action, documents, organizationId }: {
         <p role="status" className="text-sm text-muted">{notice}</p>
       </details>
       <EmployeeForm key={revision} action={action} documents={documents} organizationId={organizationId}
-        defaults={defaults} profileKey={roleId ?? "custom"} canManage submitLabel="Create employee" />
+        defaults={defaults} briefKey={briefVersion} profileKey={(roleId ?? "custom") + briefVersion} canManage submitLabel="Create employee" />
     </div>
   );
 }

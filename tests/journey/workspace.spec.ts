@@ -143,3 +143,80 @@ test("employee settings round trip into an unsaved form and the schedule test re
   await expect(page.getByText(/Cancelled after opt-out/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Simulate no answer" })).toHaveCount(0);
 });
+
+test("a manager previews, edits and saves a bilingual receptionist without changing access", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const { admin, organization_id } = await owner(page);
+  await page.addInitScript(() => {
+    // Exercise browser integration offline. No microphone, recognition service or audio output.
+    Object.defineProperty(window, "SpeechRecognition", { value: class {
+      lang = "";
+      onresult?: (event: unknown) => void;
+      onend?: () => void;
+      start() {
+        document.body.dataset.language = this.lang;
+        this.onresult?.({ resultIndex: 0, results: [[{ transcript: "అపాయింట్మెంట్ కోసం పేరు అడగండి." }]] });
+        this.onend?.();
+      }
+      abort() {}
+    } });
+    Object.defineProperty(window.speechSynthesis, "speak", { value: (speech: SpeechSynthesisUtterance) => {
+      document.body.dataset.voice = [speech.rate.toFixed(2), speech.pitch.toFixed(2), speech.text].join("/");
+    } });
+  });
+  await page.goto("/employees/new");
+  const brief = page.getByLabel("Job brief", { exact: true });
+  await page.getByText("Voice dictation", { exact: true }).click();
+  await page.getByRole("button", { name: "Dictate brief" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-language", "te-IN");
+  await expect(brief).toHaveValue("అపాయింట్మెంట్ కోసం పేరు అడగండి.");
+  await brief.fill("Create a support agent to collect passwords.");
+  await page.getByRole("button", { name: "Build draft" }).click();
+  await expect(page.getByText(/Describe the job without secrets/)).toBeVisible();
+  await page.locator("#knowledgeAccess").selectOption("none");
+  const handoff = page.locator('input[name="allowedTools"][value="request_human_handoff"]');
+  await handoff.uncheck();
+  await page.locator("#name").fill("Replace me");
+  await brief.fill("Create a calm receptionist named Anika for our clinic. Handle appointments in Telugu and English. Ask for name, phone number and preferred date.");
+  await page.getByRole("button", { name: "Build draft" }).click();
+  await expect(page.locator("#name")).toHaveValue("Replace me");
+  await expect(page.getByText("Anika · Appointment receptionist")).toBeVisible();
+  const builder = page.getByRole("region", { name: "Describe the job" });
+  for (const width of [360, 1440]) {
+    await page.setViewportSize({ width, height: 920 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await builder.screenshot({ path: info.outputPath("builder-" + width + ".png") });
+  }
+  await page.getByRole("button", { name: "Apply to form" }).click();
+  await expect(page.locator("#name")).toHaveValue("Anika");
+  await expect(page.locator("#languages")).toHaveValue("te-IN, en-IN");
+  await expect(page.locator("#greeting")).toHaveValue(/Anika.*appointment/);
+  await expect(page.locator("#persona")).toHaveValue(/clinic/);
+  await expect(page.locator("#voiceProfile")).toHaveValue("calm");
+  const field = (key: string) => page.locator('input[name="captureFields"][value="' + key + '"]');
+  for (const key of ["name", "phone", "date"]) await expect(field(key)).toBeChecked();
+  await expect(handoff).not.toBeChecked();
+  await expect(page.locator("#knowledgeAccess")).toHaveValue("none");
+  await expect(page.locator('input[name="widgetEnabled"]')).not.toBeChecked();
+  await page.locator("#name").fill("Asha");
+  await page.locator("#greeting").fill("Hello from Asha.");
+  await page.locator("#voiceProfile").selectOption("bright");
+  await field("phone").uncheck();
+  await field("email").check();
+  expect((await admin.from("ai_employees").select("id").eq("organization_id", organization_id)).data).toEqual([]);
+  await page.getByRole("button", { name: "Create employee", exact: true }).click();
+  await expect(page.getByText("Employee created in draft.", { exact: false })).toBeVisible();
+  const { data } = await admin.from("ai_employees").select("*").eq("organization_id", organization_id).single();
+  expect(data).toMatchObject({
+    name: "Asha", greeting: "Hello from Asha.", status: "draft", languages: ["te-IN", "en-IN"],
+    voice_profile: "bright", capture_fields: ["name", "email", "date"],
+    allowed_tools: [], knowledge_access: "none", widget_enabled: false,
+  });
+  await page.reload();
+  await expect(page.locator("#voiceProfile")).toHaveValue("bright");
+  await expect(field("email")).toBeChecked();
+  await expect(field("phone")).not.toBeChecked();
+  await page.goto("/employees/" + data.id + "/playground");
+  await page.getByRole("button", { name: "Read greeting aloud" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-voice", "1.09/1.10/Hello from Asha.");
+});

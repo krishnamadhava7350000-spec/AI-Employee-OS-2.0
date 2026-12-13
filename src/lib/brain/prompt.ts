@@ -1,3 +1,4 @@
+import { captureInstructions } from "@/lib/employee-brief";
 import type { ChatMessage } from "@/lib/providers/types";
 import type { EmployeeRecord } from "@/lib/data/employees";
 
@@ -47,7 +48,7 @@ Persona: ${employee.persona}
 Tone: ${employee.tone}
 Languages: ${employee.languages.join(", ")}
 Goals:
-${goals}
+${goals}${captureInstructions(employee.captureFields)}
 
 Operating rules:
 1. Ground factual answers in the knowledge excerpts below. If you cannot verify a business detail, follow rule 10. Never invent prices, availability, policies or business facts. After a supported fact append [[K1|a short verbatim supporting passage]] using its actual excerpt number and words. Omit source annotations for unknown answers.

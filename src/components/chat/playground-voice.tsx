@@ -1,5 +1,7 @@
 "use client";
 
+import { voices, type VoiceProfile } from "@/lib/employee-brief";
+
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { watchForSpeech } from "./speech-interruption";
 import {
@@ -13,6 +15,7 @@ export type PlaybackControl = { toggle: (id: string, text: string) => void };
 export type PlaybackPosition = { id: string; start: number; end: number };
 
 export function PlaygroundVoice({
+  voiceProfile,
   disabled,
   endAfterReply = false,
   reply,
@@ -25,6 +28,7 @@ export function PlaygroundVoice({
   onTranscript,
   onVoiceTurn,
 }: {
+  voiceProfile?: VoiceProfile;
   disabled: boolean;
   endAfterReply?: boolean;
   reply?: string;
@@ -185,6 +189,9 @@ export function PlaygroundVoice({
     if (!text.trim() || recognition.current) return;
     stopPlayback();
     const utterance = new SpeechSynthesisUtterance(text);
+    const voice = voices[voiceProfile ?? "default"];
+    utterance.rate = voice.rate;
+    utterance.pitch = voice.pitch;
     playback.current = utterance;
     const finish = (event: Event) => {
       if (playback.current !== utterance) return;
@@ -221,7 +228,7 @@ export function PlaygroundVoice({
         },
       );
     }
-  }, [onPlaybackChange, onPlaybackPosition, stopPlayback]);
+  }, [onPlaybackChange, onPlaybackPosition, stopPlayback, voiceProfile]);
 
   useEffect(() => {
     if (lastReplyId.current === replyId) return;

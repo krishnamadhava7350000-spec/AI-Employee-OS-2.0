@@ -9,14 +9,21 @@ Supabase. Open password reset links in the requesting browser. Keep service and 
 
 Apply pending Supabase migrations in filename order on existing databases.
 `supabase/apply-all.sql` is for a fresh database. The read-only launch probe
-for this revision is `launch_readiness_20261213()`, installed by
-`20261213090000_phone_recovery.sql`. A database missing the final
+for this revision is `launch_readiness_employee_brief()`, installed by
+`20261213143000_employee_brief.sql`. A database missing the final
 migration must return HTTP 503 with `schema: incomplete`. Verify staging can return
 `200` from `/api/health` with `database: reachable`, `serviceRole: reachable`,
 `schema: ready`, and `providers: available`. For a release that accepts new
 documents, also require `knowledgeIndexing: available`. Free-only chat keeps
 indexing disabled. These values report configuration. Index a test document and
 get a cited answer to verify the provider end to end.
+
+The employee brief migration preserves existing profiles by defaulting to the
+device voice and an empty list of requested fields. Apply it before rolling
+out the updated employee queries. Rehearse on a disposable copy first.
+Check creation and editing with manager and member accounts. Confirm an older
+client can save without erasing the new choices. If rolling back the app,
+retain the additive migration and check the earlier readiness probe.
 
 Keep the Node origin private behind a trusted proxy. Set `CHAT_CLIENT_IP_HEADER`
 to a header the proxy overwrites. Set a unique random `CHAT_IP_SALT` with at

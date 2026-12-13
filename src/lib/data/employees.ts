@@ -1,4 +1,5 @@
 import "server-only";
+import type { CaptureField, VoiceProfile } from "@/lib/employee-brief";
 import { readInventory } from "./pages";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -15,6 +16,8 @@ export type EmployeeRecord = {
   id: string;
   organizationId: string;
   publicId: string;
+  voiceProfile?: VoiceProfile;
+  captureFields?: CaptureField[];
   name: string;
   roleTitle: string;
   persona: string;
@@ -36,6 +39,8 @@ type EmployeeRow = {
   id: string;
   organization_id: string;
   public_id: string;
+  voice_profile: VoiceProfile;
+  capture_fields: CaptureField[];
   name: string;
   role_title: string;
   persona: string;
@@ -54,13 +59,15 @@ type EmployeeRow = {
 };
 
 const EMPLOYEE_COLUMNS =
-  "id, organization_id, public_id, name, role_title, persona, tone, languages, goals, status, knowledge_access, allowed_tools, greeting, escalation_message, widget_enabled, allowed_origins, created_at, updated_at";
+  "id, organization_id, public_id, voice_profile, capture_fields, name, role_title, persona, tone, languages, goals, status, knowledge_access, allowed_tools, greeting, escalation_message, widget_enabled, allowed_origins, created_at, updated_at";
 
 function mapEmployee(row: EmployeeRow): EmployeeRecord {
   return {
     id: row.id,
     organizationId: row.organization_id,
     publicId: row.public_id,
+    voiceProfile: row.voice_profile,
+    captureFields: row.capture_fields,
     name: row.name,
     roleTitle: row.role_title,
     persona: row.persona,
@@ -152,6 +159,8 @@ export async function saveEmployeeConfiguration(
     p_fields: {
       name: input.name,
       role_title: input.roleTitle,
+      voice_profile: input.voiceProfile,
+      capture_fields: input.captureFields,
       persona: input.persona,
       tone: input.tone,
       languages: input.languages,

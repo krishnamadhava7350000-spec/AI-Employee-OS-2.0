@@ -39,6 +39,7 @@ export default async function NewEmployeePage({ searchParams }: {
 
       {typeof error === "string" && error && <p className="notice notice-error mb-4" role="alert">{error.slice(0, 220)}</p>}
       <EmployeeSetup
+        key={context.activeOrganization.id}
         action={createEmployeeAction}
         organizationId={context.activeOrganization.id}
         documents={documents.map(({ id, title, status }) => ({ id, title, status }))}

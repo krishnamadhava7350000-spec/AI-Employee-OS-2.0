@@ -1,3 +1,4 @@
+import { fieldOptions, voiceOptions } from "@/lib/employee-brief";
 import { z } from "zod";
 import { TOOL_NAMES } from "@/lib/brain/tool-names";
 
@@ -73,6 +74,9 @@ export const employeeFormSchema = z.object({
   goals: listFromText.pipe(
     z.array(z.string().min(3, "Goals need at least 3 characters").max(200)).max(10),
   ),
+  voiceProfile: z.enum(voiceOptions).optional(),
+  captureFields: z.array(z.enum(fieldOptions)).max(fieldOptions.length)
+    .refine((values) => new Set(values).size === values.length, "Choose each field once").optional(),
   knowledgeAccess: knowledgeAccessSchema,
   allowedTools: z.array(z.enum(TOOL_NAMES)).max(TOOL_NAMES.length),
   greeting: z.string().trim().max(400).default(""),

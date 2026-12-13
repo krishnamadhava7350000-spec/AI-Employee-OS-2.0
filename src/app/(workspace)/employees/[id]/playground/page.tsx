@@ -70,6 +70,7 @@ export default async function PlaygroundPage({
             mode="internal"
             employeeId={employee.id}
             employeeName={employee.name}
+            voiceProfile={employee.voiceProfile}
             greeting={greeting}
           />
         </div>

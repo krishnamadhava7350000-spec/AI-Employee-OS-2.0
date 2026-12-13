@@ -1,5 +1,7 @@
 "use client";
 
+import { type VoiceProfile } from "@/lib/employee-brief";
+
 import type { CallDirection } from "@/lib/brain/call-rehearsal";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { PlaygroundVoice, type PlaybackControl, type PlaybackPosition } from "./playground-voice";
@@ -33,6 +35,7 @@ export function EmployeeChat({
   mode,
   publicId,
   employeeId,
+  voiceProfile,
   employeeName,
   greeting,
   compact = false,
@@ -42,6 +45,7 @@ export function EmployeeChat({
   mode: "public" | "internal";
   publicId?: string;
   employeeId?: string;
+  voiceProfile?: VoiceProfile;
   employeeName: string;
   greeting: string;
   compact?: boolean;
@@ -471,6 +475,7 @@ export function EmployeeChat({
         {mode === "internal" ? (
           <PlaygroundVoice
             key={rehearsal}
+            voiceProfile={voiceProfile}
             disabled={disabled}
             endAfterReply={callEnded}
             reply={latestReply?.text}

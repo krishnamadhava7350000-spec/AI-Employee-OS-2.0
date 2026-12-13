@@ -1,3 +1,4 @@
+import { buildSystemPrompt } from "@/lib/brain/prompt";
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { confirmBrainAction, runBrain } from "@/lib/brain";
@@ -680,4 +681,13 @@ describe("callerWantsToEnd", () => {
     expect(callerWantsToEnd("no thanks", true)).toBe(true);
     expect(callerWantsToEnd("no thanks", false)).toBe(false);
   });
+});
+
+it("only adds opted-in task fields to the employee instructions", () => {
+  const input = { organizationName: "Clinic", employee, knowledge: [] };
+  expect(buildSystemPrompt(input)).not.toContain("Optional information for this task");
+  const prompt = buildSystemPrompt({ ...input, employee: { ...employee, captureFields: ["email", "date"] } });
+  expect(prompt).toContain("Optional information for this task: email address, preferred date.");
+  expect(prompt).toContain("Ask permission before collecting contact details.");
+  expect(prompt).not.toContain("phone number, preferred date");
 });

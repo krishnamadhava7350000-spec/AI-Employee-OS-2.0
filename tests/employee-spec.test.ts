@@ -36,3 +36,14 @@ it("refuses unknown document references, unexpected settings, unknown versions a
   unsafe.set("persona", "Support operator password: synthetic");
   expect(() => exportEmployeeSpec(unsafe)).toThrow(/credentials/);
 });
+
+it("round-trips the speaking style and selected fields while rejecting unsupported choices", () => {
+  const data = form();
+  data.set("voiceProfile", "bright");
+  data.append("captureFields", "date");
+  const raw = exportEmployeeSpec(data);
+  expect(parseEmployeeSpec(raw, [doc])).toMatchObject({ voiceProfile: "bright", captureFields: ["date"] });
+  const invalid = JSON.parse(raw);
+  invalid.settings.captureFields.push("password");
+  expect(() => parseEmployeeSpec(JSON.stringify(invalid), [doc])).toThrow();
+});

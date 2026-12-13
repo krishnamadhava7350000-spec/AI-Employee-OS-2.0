@@ -56,7 +56,7 @@ vi.mock("@/lib/supabase/service", () => ({
     }) }) }),
     rpc: (name: string) => ({
       abortSignal: async () => ({
-        data: name === "launch_readiness_20261213" && state.schemaReady,
+        data: name === "launch_readiness_employee_brief" && state.schemaReady,
         error: state.schemaError ? { code: state.schemaError } : null,
       }),
     }),
