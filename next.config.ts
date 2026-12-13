@@ -13,6 +13,11 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Keep the browser's origin on auth redirects. Next's default normalizer
+  // rewrites 127.0.0.1 to localhost and strands the original session cookies.
+  skipMiddlewareUrlNormalize: true,
+  // Five MiB of file content plus the multipart form and action metadata.
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

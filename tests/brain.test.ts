@@ -457,6 +457,31 @@ describe("Brain lifecycle", () => {
     expect(fake.table("messages")[1]?.content).toBe(reply.text);
   });
 
+  it.each(["before", "after"] as const)("reconciles a lost receipt response %s the ledger commit without repeating the handoff", async boundary => {
+    const { fake, service } = setup();
+    const actor = { type: "customer" as const, id: "session-1" };
+    const context = { service, employee, organizationName: "Acme", conversation, actor };
+    const proposal = await runBrain({ ...context, channel: "web", userText: "I need a human follow-up.",
+      provider: fakeProvider("", JSON.stringify({ reason: "Customer requested help." })).provider });
+    const rpc = fake.rpc.bind(fake);
+    let inject = true;
+    vi.spyOn(fake, "rpc").mockImplementation(async (name, args) => {
+      if (name === "complete_brain_action" && inject) {
+        inject = false;
+        if (boundary === "after") await rpc(name, args);
+        return { data: null, error: { message: "Fixture: receipt acknowledgment unavailable" } };
+      }
+      return rpc(name, args);
+    });
+    const reply = await confirmBrainAction({ ...context, actionId: proposal.action!.id, token: proposal.action!.token! });
+    expect(reply.action?.status).toBe("executed");
+    expect(fake.table("handoffs")).toHaveLength(1);
+    expect(fake.table("brain_actions")).toMatchObject([{ status: "executed" }]);
+    const receipts = fake.table("messages").filter(row => (row.metadata as {verified?: boolean}).verified);
+    expect(receipts).toMatchObject([{ content: reply.text }]);
+    expect(fake.table("audit_events").some(row => row.action === "action.failed")).toBe(false);
+  });
+
   it("proposes a handoff, executes it once on confirmation, and rejects reuse", async () => {
     const { fake, service } = setup();
     const { provider } = fakeProvider(
@@ -491,7 +516,8 @@ describe("Brain lifecycle", () => {
     });
 
     expect(confirmed.action?.status).toBe("executed");
-    expect(confirmed.text).toContain("teammate");
+    expect(confirmed.text).toContain("Your follow-up request is recorded");
+    expect(confirmed.text).not.toMatch(/notified|will follow up/i);
     expect(fake.table("handoffs")).toHaveLength(1);
     expect(fake.table("brain_actions")[0]?.status).toBe("executed");
     expect(fake.table("conversations")[0]?.status).toBe("handoff");

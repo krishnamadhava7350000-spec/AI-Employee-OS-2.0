@@ -34,7 +34,7 @@ async function handle(request: NextRequest, requestHeaders: Headers): Promise<Ne
   // Public pages do not need a Supabase round trip.
   if (!needsAuth) return NextResponse.next({ request: { headers: requestHeaders } });
 
-  const origin = resolveAuthOrigin(request.url);
+  const origin = resolveAuthOrigin(request.url, request.headers.get("host"));
 
   if (!getSupabaseEnvStatus().configured) {
     return NextResponse.redirect(new URL("/setup", origin));

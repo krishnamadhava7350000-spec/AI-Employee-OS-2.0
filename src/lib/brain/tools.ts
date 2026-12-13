@@ -62,6 +62,8 @@ async function findHandoff(
     .from("handoffs")
     .select("id")
     .eq("organization_id", context.organizationId)
+    .eq("employee_id", context.employeeId)
+    .eq("conversation_id", context.conversationId)
     .eq("idempotency_key", context.idempotencyKey)
     .maybeSingle();
 
@@ -75,7 +77,7 @@ async function executeHandoff(
 ): Promise<ToolExecution> {
   const args = handoffSchema.parse(rawArgs);
 
-  const { data, error } = await context.service
+  const { data, error, status } = await context.service
     .from("handoffs")
     .insert({
       organization_id: context.organizationId,
@@ -89,55 +91,16 @@ async function executeHandoff(
     .abortSignal(AbortSignal.timeout(8000))
     .maybeSingle();
 
-  if (error) {
-    // A duplicate means this idempotency key already produced a row: that is
-    // authoritative proof the action completed, even if the first response
-    // was lost.
-    if (error.code === "23505") {
-      const existing = await findHandoff(context);
-      if (existing) {
-        return {
-          verified: true,
-          summary: "A teammate has already been notified and will follow up.",
-          reference: existing.id.slice(0, 8),
-        };
-      }
-    }
-
-    if (error.name === "AbortError" || /timeout|aborted/i.test(error.message)) {
-      const existing = await findHandoff(context);
-      if (existing) {
-        return {
-          verified: true,
-          summary: "A teammate has been notified and will follow up.",
-          reference: existing.id.slice(0, 8),
-        };
-      }
-      throw new ToolOutcomeUnknownError(
-        "Handoff request timed out and could not be reconciled",
-      );
-    }
-
-    throw error;
-  }
-
-  if (!data?.id) {
-    const existing = await findHandoff(context);
-    if (existing) {
-      return {
-        verified: true,
-        summary: "A teammate has been notified and will follow up.",
-        reference: existing.id.slice(0, 8),
-      };
-    }
-    throw new ToolOutcomeUnknownError("Handoff insert returned no row");
-  }
-
+  const unknown = status === 0 || status >= 500 || error?.name === "AbortError" ||
+    /timeout|aborted|fetch failed/i.test(error?.message ?? "");
+  if (error && error.code !== "23505" && !unknown) throw error;
+  const handoff = data?.id ? data : await findHandoff(context);
+  if (!handoff?.id) throw new ToolOutcomeUnknownError("Handoff could not be reconciled");
   return {
     verified: true,
-    summary: "A teammate has been notified and will follow up.",
-    reference: String(data.id).slice(0, 8),
-    data: { handoffId: String(data.id) },
+    summary: "Your follow-up request is recorded for a teammate to review.",
+    reference: String(handoff.id).slice(0, 8),
+    data: { handoffId: String(handoff.id) },
   };
 }
 

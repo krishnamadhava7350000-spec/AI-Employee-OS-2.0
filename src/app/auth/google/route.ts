@@ -4,6 +4,8 @@ import { getSupabaseEnvStatus } from "@/lib/env";
 import { logger } from "@/lib/logging/logger";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+import { safeInternalPath } from "@/lib/validation/org";
+
 export const dynamic = "force-dynamic";
 
 /**
@@ -12,17 +14,20 @@ export const dynamic = "force-dynamic";
  * /auth/callback exchanges the returned code for a session.
  */
 export async function GET(request: NextRequest) {
-  const origin = resolveAuthOrigin(request.url);
+  const origin = resolveAuthOrigin(request.url, request.headers.get("host"));
 
   if (!getSupabaseEnvStatus().configured) {
     return NextResponse.redirect(new URL("/setup", origin));
   }
 
+  const next = safeInternalPath(new URL(request.url).searchParams.get("next"), "/onboarding");
+  const callback = new URL("/auth/callback", origin);
+  callback.searchParams.set("next", next);
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: {
-      redirectTo: `${origin}/auth/callback?next=/onboarding`,
+      redirectTo: callback.href,
     },
   });
 

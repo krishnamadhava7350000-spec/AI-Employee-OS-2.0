@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { signOutAction } from "@/app/(auth)/actions";
 import { createOrganizationAction } from "@/app/onboarding/actions";
 import { cookies } from "next/headers";
 import { WorkspaceObject } from "@/components/workspace/module-object";
@@ -107,7 +106,7 @@ export default async function OnboardingPage({
             <span className="max-w-[240px] truncate text-[11.5px] text-faint">
               {session.user.email}
             </span>
-            <form action={signOutAction}>
+            <form method="post" action="/auth/sign-out">
               <button
                 type="submit"
                 className="text-[11.5px] text-muted hover:text-ink"

@@ -22,6 +22,7 @@ export const internalMessageSchema = z
 
 export const publicChatRequestSchema = z.object({
   message: publicMessageSchema,
+  turnId: uuidSchema.optional(),
 });
 
 export const internalChatRequestSchema = z.object({

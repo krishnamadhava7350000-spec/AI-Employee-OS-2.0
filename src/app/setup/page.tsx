@@ -10,13 +10,13 @@ export const dynamic = "force-dynamic";
 const STEPS = [
   {
     title: "Create a Supabase project",
-    body: "Use the free tier. No card is required for this foundation. From Authentication → URL Configuration, add the auth callback for your origin.",
-    code: "http://localhost:3000/auth/callback",
+    body: "Use the free tier. No card is required for this foundation. From Authentication → URL Configuration, allow both sign-in and recovery redirects for your origin.",
+    code: "http://localhost:3000/auth/callback\nhttp://localhost:3000/auth/recovery",
   },
   {
     title: "Apply all migrations in order",
-    body: "Each phase builds on the previous one, so apply the files in timestamp order. Either run supabase db push with the Supabase CLI, or paste each file into the SQL editor one at a time. Skipping a file leaves later features without their tables or policies.",
-    code: "supabase/migrations/20261023120000_foundation.sql\nsupabase/migrations/20261023140000_employees.sql\nsupabase/migrations/20261023150000_knowledge.sql\nsupabase/migrations/20261023160000_brain.sql\nsupabase/migrations/20261023170000_public_chat.sql\nsupabase/migrations/20261123140000_follow_up_inbox.sql\nsupabase/migrations/20261125090000_phone_calls.sql",
+    body: "For an empty database, run supabase/apply-all.sql once in the SQL Editor. For an existing project, run supabase db push from the linked checkout to apply pending migrations. If you manage migrations manually, apply only the remaining files in supabase/migrations in timestamp order.",
+    code: "supabase/apply-all.sql",
   },
   {
     title: "Set three environment variables",

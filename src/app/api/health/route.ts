@@ -6,11 +6,13 @@ import { getSupabaseEnvStatus } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient, isServiceRoleConfigured } from "@/lib/supabase/service";
 
+import { trustedIpSaltReady } from "@/lib/security/rate-limit";
+
 export const dynamic = "force-dynamic";
 
 async function schemaStatus(client: SupabaseClient) {
   try {
-    const { data, error } = await client.rpc("launch_readiness").abortSignal(AbortSignal.timeout(5000));
+    const { data, error } = await client.rpc("launch_readiness_20261212").abortSignal(AbortSignal.timeout(5000));
     if (error) return error.code === "PGRST202" || error.code === "42883" ? "incomplete" : "unreachable";
     return data === true ? "ready" : "incomplete";
   } catch {
@@ -58,9 +60,10 @@ export async function GET() {
 
   const { serviceRole, schema } = database === "reachable" ? await serviceChecks()
     : { serviceRole: "not_checked", schema: "not_checked" };
-  const ready = database === "reachable" && serviceRole === "reachable" && schema === "ready" && providers !== "not_configured";
+  const chatIpReady = trustedIpSaltReady();
+  const ready = chatIpReady && database === "reachable" && serviceRole === "reachable" && schema === "ready" && providers !== "not_configured";
   return NextResponse.json({
     status: ready ? "ok" : "degraded",
-    checks: { environment: "ok", database, serviceRole, schema, providers, knowledgeIndexing },
+    checks: { environment: chatIpReady ? "ok" : "invalid_chat_ip_config", database, serviceRole, schema, providers, knowledgeIndexing },
   }, { status: ready ? 200 : 503 });
 }

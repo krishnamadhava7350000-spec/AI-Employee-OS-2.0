@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
@@ -118,11 +119,79 @@ describe("Phase 2-6 schema and security", () => {
   });
 
   it("allows only the server service role to check launch schema readiness", async () => {
-    const probe = "select public.launch_readiness() as ready";
+    const probe = "select public.launch_readiness_20261212() as ready";
     await expect(asUser(db, TEST_USERS.alice, () => db.query(probe)))
       .rejects.toMatchObject({ code: "42501" });
     const result = await asService(db, () => db.query(probe));
     expect(result.rows).toEqual([{ ready: true }]);
+  });
+
+  it.each([
+    "alter table public.handoffs disable trigger handoffs_record_verified_effect",
+    "alter table public.brain_actions disable trigger count_chat_confirmation",
+  ])("reports incomplete recovery capabilities after %s", async (disable) => {
+    await db.exec("begin");
+    try {
+      await db.exec(disable);
+      const check = await asService(db, () => db.query("select public.launch_readiness_20261212() as ready"));
+      expect(check.rows).toEqual([{ ready: false }]);
+    } finally {
+      await db.exec("rollback");
+    }
+  });
+
+  it("retrieves a rare fact among 500 items totaling 30,000 characters", async () => {
+    await db.exec("begin");
+    try {
+      const fixture = await db.query(`
+        with docs as (
+          insert into public.knowledge_documents
+            (organization_id,title,source_type,content,status,chunk_count,embedding_model,created_by)
+          select $1, 'Guide ' || n, 'text',
+            rpad(case when n = 500 then 'Larkspur locker number is 749.' else 'Badge ' || n end,
+                 case n when 1 then 1000 when 500 then 116 else 58 end, ' notes'),
+            'ready', 1, $2, $4
+          from generate_series(1,500) n returning id,content
+        ), chunks as (
+          insert into public.knowledge_chunks
+            (organization_id,document_id,chunk_index,content,token_count,embedding,embedding_model)
+          select $1,id,0,content,12,$3::vector,$2 from docs returning content
+        )
+        select count(*)::int as items, max(length(content)) as longest,
+               sum(length(content))::int as total from chunks`, [acmeId, EMBEDDING_MODEL, vector(0), TEST_USERS.alice]);
+      expect(fixture.rows).toEqual([{ items: 500, longest: 1000, total: 30000 }]);
+      const matches = await asService(db, () => db.query(
+        "select document_title,content from public.match_public_employee_knowledge($1,null,null,'Larkspur locker',6)",
+        [employeePublicId],
+      ));
+      expect(matches.rows).toEqual([{ document_title: "Guide 500", content: expect.stringContaining("749") }]);
+    } finally {
+      await db.exec("rollback");
+    }
+  });
+
+  it("reserves each chat turn once and enforces the cap in the database", async () => {
+    await asService(db, async () => {
+      const session = await db.query<{id: string}>(
+        "insert into public.employee_sessions(organization_id,employee_id,token_hash) values ($1,$2,$3) returning id",
+        [acmeId, employeeId, "7".repeat(64)],
+      );
+      const id = session.rows[0]!.id;
+      const reserve = async (turn: string) => {
+        const response = await db.query<{outcome: string}>(
+          "select public.reserve_chat_turn($1,$2,$3,$4,2) as outcome",
+          [id, acmeId, employeeId, turn],
+        );
+        return response.rows[0]!.outcome;
+      };
+      const first = randomUUID();
+      expect(await reserve(first)).toBe("reserved");
+      expect(await reserve(first)).toBe("duplicate");
+      expect(await reserve(randomUUID())).toBe("reserved");
+      expect(await reserve(randomUUID())).toBe("limit");
+      expect((await db.query("select message_count from employee_sessions where id=$1", [id])).rows)
+        .toEqual([{ message_count: 2 }]);
+    });
   });
 
   it("lets an owner create an employee with a distinct public id", async () => {
@@ -217,6 +286,19 @@ describe("Phase 2-6 schema and security", () => {
     );
   });
 
+  it("rejects unrelated keywords and incompatible vectors on all retrieval paths", async () => {
+    const query = (name: string, id: string) => db.query(
+      `select * from public.${name}($1, $2::vector, $3, $4, 6)`,
+      [id, vector(0), "retired-model", "quasar"],
+    );
+    const privateRows = await asUser(db, TEST_USERS.alice, () => query("match_employee_knowledge", employeeId));
+    expect(privateRows.rows).toEqual([]);
+    await asService(db, async () => {
+      expect((await query("match_public_employee_knowledge", employeePublicId)).rows).toEqual([]);
+      expect((await query("match_employee_knowledge_service", employeeId)).rows).toEqual([]);
+    });
+  });
+
   it("honours selected and none knowledge access", async () => {
     await asUser(db, TEST_USERS.alice, async () => {
       await db.query(
@@ -231,10 +313,18 @@ describe("Phase 2-6 schema and security", () => {
       );
     });
 
+    // An exact vector match for the unselected document must not leak through,
+    // and the selected document is orthogonal to this query.
+    const unrelated = await asUser(db, TEST_USERS.alice, () =>
+      db.query("select * from public.match_employee_knowledge($1, $2::vector, $3, '', 6)",
+        [employeeId, vector(0), EMBEDDING_MODEL]),
+    );
+    expect(unrelated.rows).toHaveLength(0);
+
     const selected = await asUser(db, TEST_USERS.alice, () =>
       db.query<{ document_title: string }>(
         `select * from public.match_employee_knowledge($1, $2::vector, $3, $4, 6)`,
-        [employeeId, vector(0), EMBEDDING_MODEL, ""],
+        [employeeId, vector(1), EMBEDDING_MODEL, ""],
       ),
     );
     expect(selected.rows.map((row) => row.document_title)).toEqual([

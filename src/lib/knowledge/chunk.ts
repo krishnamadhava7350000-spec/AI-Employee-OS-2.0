@@ -28,7 +28,17 @@ function splitLongSegment(segment: string, maxChars: number): string[] {
       flush();
       const words = sentence.split(/\s+/);
       let wordBuffer = "";
-      for (const word of words) {
+      for (let word of words) {
+        if (word.length > maxChars) {
+          if (wordBuffer) parts.push(wordBuffer);
+          wordBuffer = "";
+          // Do not separate a high surrogate from its low surrogate.
+          while (word.length > maxChars) {
+            const end = /[\uD800-\uDBFF]/u.test(word.charAt(maxChars - 1)) ? maxChars - 1 : maxChars;
+            parts.push(word.slice(0, end));
+            word = word.slice(end);
+          }
+        }
         if ((wordBuffer + " " + word).trim().length > maxChars) {
           if (wordBuffer.trim()) parts.push(wordBuffer.trim());
           wordBuffer = word;
@@ -56,7 +66,7 @@ function overlapTail(chunk: string, overlapChars: number): string {
   if (overlapChars <= 0 || chunk.length <= overlapChars) return "";
   const tail = chunk.slice(-overlapChars);
   const firstSpace = tail.indexOf(" ");
-  return (firstSpace === -1 ? tail : tail.slice(firstSpace + 1)).trim();
+  return tail.slice(firstSpace + 1).replace(/^[\uDC00-\uDFFF]/u, "").trim();
 }
 
 /**
@@ -75,7 +85,7 @@ export function chunkText(
   );
 
   const text = normalizeText(input);
-  if (!text) return [];
+  if (text.length < 20) return [];
 
   const paragraphs = text
     .split(/\n{2,}/)
@@ -114,7 +124,7 @@ export function chunkText(
 
   const cleaned = chunks
     .map((content) => content.trim())
-    .filter((content) => content.length >= 20);
+    .filter(Boolean);
 
   return cleaned.map((content, index) => ({
     index,

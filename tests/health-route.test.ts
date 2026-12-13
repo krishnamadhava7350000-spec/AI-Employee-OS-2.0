@@ -56,7 +56,7 @@ vi.mock("@/lib/supabase/service", () => ({
     }) }) }),
     rpc: (name: string) => ({
       abortSignal: async () => ({
-        data: name === "launch_readiness" && state.schemaReady,
+        data: name === "launch_readiness_20261212" && state.schemaReady,
         error: state.schemaError ? { code: state.schemaError } : null,
       }),
     }),
@@ -81,6 +81,21 @@ beforeEach(() => {
 });
 
 describe("GET /api/health", () => {
+  it("reports an unsafe trusted IP configuration without revealing the salt", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("CHAT_CLIENT_IP_HEADER", "x-real-ip");
+    vi.stubEnv("CHAT_IP_SALT", "short-synthetic-value");
+    try {
+      const result = await health();
+      expect(result).toMatchObject({
+        status: 503, body: { checks: { environment: "invalid_chat_ip_config" } },
+      });
+      expect(JSON.stringify(result.body)).not.toContain("short-synthetic-value");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("reports an approved provider as available", async () => {
     state.mode = "experiential";
     const { status, body } = await health();

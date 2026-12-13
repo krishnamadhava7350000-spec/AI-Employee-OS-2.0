@@ -200,21 +200,26 @@ export async function loadEmployeeSession(
   };
 }
 
-export async function touchEmployeeSession(
+export async function reserveChatTurn(
   service: SupabaseClient,
   session: EmployeeSessionRecord,
+  turnId: string,
+  limit: number,
 ): Promise<void> {
-  const { error } = await service
-    .from("employee_sessions")
-    .update({
-      message_count: session.messageCount + 1,
-      last_seen_at: new Date().toISOString(),
-    })
-    .eq("id", session.id)
-    .eq("organization_id", session.organizationId);
-
-  if (error) {
-    // A failed counter update must not lose a successfully generated reply.
-    // The hard per-session cap is enforced from the last known count.
-  }
+  const { data, error } = await service.rpc("reserve_chat_turn", {
+    p_session: session.id, p_org: session.organizationId, p_employee: session.employeeId,
+    p_turn: turnId, p_limit: limit,
+  });
+  if (error) throw new AppError("internal", "Chat quota reservation failed", { cause: error });
+  if (data === "reserved") return;
+  if (data === "duplicate") throw new AppError("conflict", "Chat turn already received", {
+    publicMessage: "This message was already submitted.",
+  });
+  if (data === "expired") throw new AppError("unauthenticated", "Chat session is closed", {
+    publicMessage: "That chat session has expired. Start a new chat.",
+  });
+  if (data === "limit") throw new AppError("internal", "Session message limit reached", {
+    status: 429, publicMessage: "This chat has reached its message limit. Start a new chat to continue.",
+  });
+  throw new AppError("internal", "Unexpected chat quota response");
 }

@@ -45,7 +45,7 @@ the latest cumulative checks and live configuration blockers.
 
 ## Quick start
 
-Prerequisites: Node.js 20+ (verified on 24) and npm.
+Prerequisites: Node.js 24 and npm for the release checks.
 
 1. **Install**
 
@@ -67,9 +67,11 @@ Prerequisites: Node.js 20+ (verified on 24) and npm.
 
    ```text
    http://localhost:3000/auth/callback
+   http://localhost:3000/auth/recovery
    ```
 
-   Add the production callback when you deploy.
+   Allow both paths on the canonical HTTPS origin for staging and production.
+   Password recovery requires opening the link in the browser that requested it.
 
    **Continue with Google** is optional. Create an OAuth client in Google Cloud
    Console, set its authorized redirect URI to
@@ -107,7 +109,8 @@ Prerequisites: Node.js 20+ (verified on 24) and npm.
    | `EXPLABS_AUTO_SWITCH`, `EXPLABS_FREE_CHAT_MODELS` | No | Set auto-switch to `true` and provide a comma-separated list of verified-free chat model IDs |
    | `EXPLABS_MAX_KEY_SPEND_USD` | No | `0` for free-only chat, or a positive USD ceiling for the cap on the gateway key |
    | `EMBEDDING_DIMENSIONS` | No | Must be `1536` for the stored vector column |
-   | `CHAT_IP_SALT` | Production | Salt for hashed rate-limit IP buckets |
+   | `CHAT_CLIENT_IP_HEADER` | Trusted proxy only | Use a header the proxy overwrites. Unverified clients share a limit per employee. |
+   | `CHAT_IP_SALT` | Production with trusted IP header | Unique random secret of at least 32 characters for rate-limit digests |
    | `LOG_LEVEL` | No | `debug`, `info` (default), `warn`, `error` |
 
 5. **Run**
@@ -149,7 +152,8 @@ you to retry.
 
 ### Workspace
 
-- Email/password sign-up, sign-in, confirmation callback, Google sign-in and sign-out.
+- Email/password sign-up, sign-in, confirmation callback, password recovery, Google sign-in and sign-out.
+  If remote revocation fails, sign-out clears local session cookies and reports the limitation.
 - First-workspace onboarding; multiple memberships with an organization switcher.
 - Dashboard with employee, knowledge, conversation, handoff and audit summaries.
 - Team directory read from a membership-scoped RPC.
@@ -159,7 +163,8 @@ you to retry.
 
 - Create and edit name, role, persona, tone, languages, goals, greeting and escalation message.
 - Lifecycle `draft → active → paused/archived`, with only active employees serving customers.
-- Knowledge access mode: all documents, selected documents, or none.
+- Archive employees to retain their conversations. Only archived employees without conversations can be permanently removed.
+- Saving an employee and its knowledge scope is atomic. Choose all documents, selected documents, or none.
 - Tool allowlist from a reviewed registry (currently one internal tool: human handoff).
 - Public widget settings: enablement, allowed origins, and a stable public id.
 - Internal playground that exercises the same Brain, without customer exposure.
@@ -170,8 +175,7 @@ you to retry.
 - Text extraction, normalization, overlapping chunking and per-document duplicate detection.
 - Embeddings stored in pgvector; retrieval is hybrid vector + keyword, tenant-scoped and limited to
   the documents the employee may use.
-- Document status is `processing → ready | failed`; failures store a safe message rather than
-  leaving a half-indexed document.
+- A new document moves from processing to ready or failed. Resubmit the same content to retry a failed or expired job. A model refresh keeps the previous index readable until its replacement is complete.
 - Original uploads are **not** retained; only extracted text and chunks.
 
 ### The Brain
@@ -196,8 +200,7 @@ you to retry.
 - Sessions use an opaque token; only a SHA-256 hash is stored, with expiry and status. The hosted
   page uses an `httpOnly` cookie; embedded chat also receives the token and sends it as
   `x-chat-session`, because browsers may block cookies in a third-party iframe.
-- Per-session, per-IP and per-session-message limits are enforced in the database, so parallel
-  serverless instances cannot bypass them.
+- Public chat and confirmation requests accept up to 16 KiB of JSON. Each distinct chat turn reserves capacity before inference. Provider failures retain that reservation. Confirmations count when claimed.
 - The embed surface is restricted by a per-employee CSP `frame-ancestors` allowlist, enforced by
   middleware before the page is served. Unknown, disabled or archived employees are not frameable.
 - Public chat can be viewed by organization members but never written directly from the browser.
@@ -243,13 +246,13 @@ you to retry.
 
 ## Verification
 
-Executed in this workspace:
+Follow the [release checklist](docs/launch-readiness.md) from a clean checkout. Review [recorded verification](docs/mvp-verification.md) for test scope and outstanding checks.
 
 ```bash
-npm run typecheck   # passes
-npm run lint        # passes
-npm test            # 107 checks across 12 files
-npm run build       # passes (Next.js production build)
+npm ci
+npx playwright install --with-deps chromium
+npm run check:release
+npm run check:journey  # Linux with Docker, after the production build
 ```
 
 Coverage highlights:

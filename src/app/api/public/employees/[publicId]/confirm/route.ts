@@ -9,7 +9,6 @@ import { AppError } from "@/lib/errors";
 import {
   loadEmployeeSession,
   readChatSessionValue,
-  touchEmployeeSession,
 } from "@/lib/public-chat/session";
 import { isOriginAllowed } from "@/lib/security/origin";
 import {
@@ -112,8 +111,6 @@ export async function POST(
       token: parsed.data.token,
       actor: { type: "customer", id: session.id },
     });
-
-    await touchEmployeeSession(service, session);
 
     return NextResponse.json({ reply });
   } catch (error) {

@@ -10,7 +10,7 @@ export default function AuthLayout({
       <aside className="auth-aside aside">
         <Logo />
 
-        <div className="max-w-[390px]">
+        <div className="my-auto max-w-[390px]">
           <p className="eyebrow">Governed by default</p>
           <p className="mt-4 text-[27px] font-medium leading-[1.15] tracking-[-0.03em]">
             One brain. Every channel.{" "}
@@ -38,10 +38,6 @@ export default function AuthLayout({
             ))}
           </div>
         </div>
-
-        <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-faint">
-          Foundation build · Phase 1 of 14
-        </p>
       </aside>
 
       <main className="auth-main">{children}</main>

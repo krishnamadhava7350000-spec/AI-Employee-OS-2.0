@@ -359,6 +359,29 @@ export async function confirmAndClaimAction(
   return row ? mapAction(row) : null;
 }
 
+export type VerifiedActionReceipt = {
+  summary: string;
+  reference?: string;
+  timelineRecorded?: boolean;
+};
+
+export async function getVerifiedActionReceipt(
+  service: SupabaseClient, action: ActionRecord,
+): Promise<VerifiedActionReceipt | null> {
+  const { data, error } = await service.from("brain_actions").select("execution_result")
+    .eq("id", action.id).eq("organization_id", action.organizationId)
+    .eq("employee_id", action.employeeId).eq("conversation_id", action.conversationId)
+    .eq("idempotency_key", action.idempotencyKey).eq("status", "executed").maybeSingle();
+  if (error) throw dbError("Failed to read the verified receipt", error);
+  const receipt = data?.execution_result;
+  if (receipt?.verified !== true || typeof receipt.summary !== "string") return null;
+  return {
+    summary: receipt.summary,
+    reference: typeof receipt.reference === "string" ? receipt.reference : undefined,
+    timelineRecorded: receipt.timelineRecorded === true,
+  };
+}
+
 export async function completeAction(
   service: SupabaseClient,
   input: {

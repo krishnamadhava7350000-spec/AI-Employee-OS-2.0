@@ -1,9 +1,8 @@
 "use server";
 
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { resendErrorCode, signUpErrorCode } from "@/lib/auth/errors";
-import { ACTIVE_ORG_COOKIE, getSessionContext } from "@/lib/auth/session";
 import { getSiteUrl, getSupabaseEnvStatus } from "@/lib/env";
 import { logger } from "@/lib/logging/logger";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -147,18 +146,4 @@ export async function resendConfirmationAction(
 
   logger.info("auth.confirmation_resent");
   redirect("/login?notice=confirmation_resent");
-}
-
-export async function signOutAction(): Promise<void> {
-  if (getSupabaseEnvStatus().configured) {
-    const session = await getSessionContext();
-    if (session) {
-      const { error } = await session.supabase.auth.signOut();
-      if (error) logger.warn("auth.sign_out_failed", { code: error.code });
-    }
-  }
-
-  const cookieStore = await cookies();
-  cookieStore.delete(ACTIVE_ORG_COOKIE);
-  redirect("/login?notice=signed_out");
 }

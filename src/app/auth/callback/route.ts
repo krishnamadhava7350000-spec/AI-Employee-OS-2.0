@@ -41,7 +41,7 @@ async function landingPath(
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const origin = resolveAuthOrigin(request.url);
+  const origin = resolveAuthOrigin(request.url, request.headers.get("host"));
   const code = searchParams.get("code");
   const next = safeInternalPath(searchParams.get("next"), "/dashboard");
   const oauthError = searchParams.get("error");
@@ -67,7 +67,8 @@ export async function GET(request: NextRequest) {
 
   if (code) {
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code,
+      searchParams.has("sb_flow_id") ? { flowId: searchParams.get("sb_flow_id")! } : undefined);
     if (!error && data.user) {
       return NextResponse.redirect(
         new URL(await landingPath(supabase, data.user.id, next), origin),

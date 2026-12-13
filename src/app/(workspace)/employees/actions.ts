@@ -2,14 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { OrganizationContext } from "@/lib/auth/session";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import { canManageOrganization } from "@/lib/auth/roles";
 import {
-  createEmployee,
+  saveEmployeeConfiguration,
   deleteEmployee,
   setEmployeeStatus,
-  updateEmployee,
 } from "@/lib/data/employees";
 import { isAppError } from "@/lib/errors";
 import { logger } from "@/lib/logging/logger";
@@ -57,57 +55,13 @@ function firstIssue(
   return issues[0]?.message || fallback;
 }
 
-async function syncKnowledgeScopes(
-  context: OrganizationContext,
-  employeeId: string,
-  mode: "all" | "selected" | "none",
-  documentIds: string[],
-): Promise<void> {
-  const organizationId = context.activeOrganization.id;
-
-  const { error: deleteError } = await context.supabase
-    .from("employee_knowledge_scopes")
-    .delete()
-    .eq("employee_id", employeeId)
-    .eq("organization_id", organizationId);
-
-  if (deleteError) {
-    throw new Error(`Failed to clear knowledge scopes: ${deleteError.message}`);
+function selectedDocuments(formData: FormData, mode: string, path: string): string[] {
+  if (mode !== "selected") return [];
+  const ids = formData.getAll("documentIds").map(String);
+  if (ids.some((id) => !employeeIdSchema.safeParse(id).success)) {
+    fail(path, "Review the selected documents and try again.");
   }
-
-  if (mode !== "selected") return;
-
-  const validIds = [
-    ...new Set(documentIds.filter((id) => employeeIdSchema.safeParse(id).success)),
-  ];
-  if (validIds.length === 0) return;
-
-  const { data, error } = await context.supabase
-    .from("knowledge_documents")
-    .select("id")
-    .eq("organization_id", organizationId)
-    .in("id", validIds);
-
-  if (error) {
-    throw new Error(`Failed to validate knowledge documents: ${error.message}`);
-  }
-
-  const allowed = (data ?? []).map((row) => String(row.id));
-  if (allowed.length === 0) return;
-
-  const { error: insertError } = await context.supabase
-    .from("employee_knowledge_scopes")
-    .insert(
-      allowed.map((documentId) => ({
-        employee_id: employeeId,
-        document_id: documentId,
-        organization_id: organizationId,
-      })),
-    );
-
-  if (insertError) {
-    throw new Error(`Failed to save knowledge scopes: ${insertError.message}`);
-  }
+  return ids;
 }
 
 export async function createEmployeeAction(formData: FormData): Promise<void> {
@@ -124,12 +78,14 @@ export async function createEmployeeAction(formData: FormData): Promise<void> {
     fail("/employees/new", firstIssue(parsed.error.issues, "Check the form."));
   }
 
+  const documents = selectedDocuments(formData, parsed.data.knowledgeAccess, "/employees/new");
   let employeeId: string;
   try {
-    employeeId = await createEmployee(
+    employeeId = await saveEmployeeConfiguration(
       context.supabase,
       context.activeOrganization.id,
       parsed.data,
+      documents,
     );
   } catch (error) {
     logger.error("employee.create_failed", {
@@ -142,26 +98,6 @@ export async function createEmployeeAction(formData: FormData): Promise<void> {
       isAppError(error)
         ? error.publicMessage
         : "The employee could not be created.",
-    );
-  }
-
-  try {
-    await syncKnowledgeScopes(
-      context,
-      employeeId,
-      parsed.data.knowledgeAccess,
-      formData.getAll("documentIds").map(String),
-    );
-  } catch (error) {
-    logger.error("employee.scope_failed", {
-      userId: context.user.id,
-      organizationId: context.activeOrganization.id,
-      employeeId,
-      error,
-    });
-    fail(
-      `/employees/${employeeId}`,
-      "The employee was created, but the selected knowledge could not be saved. Edit the employee to try again.",
     );
   }
 
@@ -193,23 +129,15 @@ export async function updateEmployeeAction(formData: FormData): Promise<void> {
     fail(path, firstIssue(parsed.error.issues, "Check the form."));
   }
 
-  const statusRaw = field(formData, "status");
-  const statusParsed = employeeStatusSchema.safeParse(statusRaw);
+  const updatedAt = field(formData, "updatedAt");
+  if (!updatedAt || !Number.isFinite(Date.parse(updatedAt))) {
+    fail(path, "Reload the employee before saving changes.");
+  }
+  const documents = selectedDocuments(formData, parsed.data.knowledgeAccess, path);
 
   try {
-    await updateEmployee(
-      context.supabase,
-      context.activeOrganization.id,
-      employeeId,
-      parsed.data,
-      statusParsed.success ? statusParsed.data : undefined,
-    );
-
-    await syncKnowledgeScopes(
-      context,
-      employeeId,
-      parsed.data.knowledgeAccess,
-      formData.getAll("documentIds").map(String),
+    await saveEmployeeConfiguration(
+      context.supabase, context.activeOrganization.id, parsed.data, documents, { employeeId, updatedAt },
     );
   } catch (error) {
     logger.error("employee.update_failed", {
@@ -222,7 +150,7 @@ export async function updateEmployeeAction(formData: FormData): Promise<void> {
       path,
       isAppError(error)
         ? error.publicMessage
-        : "The employee was saved, but some settings could not be updated.",
+        : "The employee settings could not be saved.",
     );
   }
 

@@ -133,64 +133,18 @@ export async function getEmployeeByPublicId(
   return data ? mapEmployee(data as unknown as EmployeeRow) : null;
 }
 
-export async function createEmployee(
+export async function saveEmployeeConfiguration(
   supabase: SupabaseClient,
   organizationId: string,
   input: EmployeeFormInput,
+  documentIds: string[],
+  edit?: { employeeId: string; updatedAt: string },
 ): Promise<string> {
-  const { data, error } = await supabase
-    .from("ai_employees")
-    .insert({
-      organization_id: organizationId,
-      name: input.name,
-      role_title: input.roleTitle,
-      persona: input.persona,
-      tone: input.tone,
-      languages: input.languages,
-      goals: input.goals,
-      status: "draft",
-      knowledge_access: input.knowledgeAccess,
-      allowed_tools: input.allowedTools,
-      greeting: input.greeting || "Hi — how can I help today?",
-      escalation_message: input.escalationMessage,
-      widget_enabled: input.widgetEnabled,
-      allowed_origins: input.allowedOrigins,
-    })
-    .select("id")
-    .single();
-
-  if (error) {
-    if (error.code === "42501") {
-      throw dbError("Not allowed to create employee", error, "forbidden");
-    }
-    throw dbError("Failed to create employee", error);
-  }
-
-  return String(data.id);
-}
-
-export async function updateEmployee(
-  supabase: SupabaseClient,
-  organizationId: string,
-  employeeId: string,
-  input: EmployeeFormInput,
-  status?: EmployeeStatus,
-): Promise<void> {
-  if (status) {
-    const current = await getEmployee(supabase, organizationId, employeeId);
-    if (!current) throw new AppError("not_found", "Employee not found");
-    if (!canTransitionEmployee(current.status, status)) {
-      throw new AppError(
-        "validation",
-        `Invalid employee status transition ${current.status} -> ${status}`,
-        { publicMessage: "That lifecycle change is not allowed." },
-      );
-    }
-  }
-
-  const { data, error } = await supabase
-    .from("ai_employees")
-    .update({
+  const { data, error } = await supabase.rpc("save_employee_configuration", {
+    p_organization: organizationId,
+    p_employee: edit?.employeeId ?? null,
+    p_updated_at: edit?.updatedAt ?? null,
+    p_fields: {
       name: input.name,
       role_title: input.roleTitle,
       persona: input.persona,
@@ -203,28 +157,20 @@ export async function updateEmployee(
       escalation_message: input.escalationMessage,
       widget_enabled: input.widgetEnabled,
       allowed_origins: input.allowedOrigins,
-      ...(status ? { status } : {}),
-    })
-    .eq("organization_id", organizationId)
-    .eq("id", employeeId)
-    .select("id")
-    .maybeSingle();
-
-  if (error) {
-    if (error.code === "42501") {
-      throw dbError("Not allowed to update employee", error, "forbidden");
-    }
-    if (error.code === "23514") {
-      throw dbError("Employee failed a database constraint", error, "validation");
-    }
-    throw dbError("Failed to update employee", error);
+    },
+    p_documents: documentIds,
+  });
+  if (error?.code === "40001") {
+    throw new AppError("conflict", "Employee edit is stale", {
+      publicMessage: "This employee changed while you were editing. Review the latest settings and try again.",
+    });
   }
-  if (!data?.id) {
-    throw new AppError(
-      "forbidden",
-      "Update affected no rows (RLS denied or employee missing)",
-    );
+  if (error?.code === "23503") {
+    throw dbError("Selected knowledge is unavailable", error, "validation",
+      "A selected document is no longer available. Review the selection and try again.");
   }
+  if (error || typeof data !== "string") throw dbError("Failed to save employee configuration", error);
+  return data;
 }
 
 export async function setEmployeeStatus(
@@ -266,11 +212,17 @@ export async function deleteEmployee(
   const { data, error } = await supabase
     .from("ai_employees")
     .delete()
+    .eq("status", "archived")
     .eq("organization_id", organizationId)
     .eq("id", employeeId)
     .select("id")
     .maybeSingle();
 
+  if (error?.code === "23503") {
+    throw new AppError("conflict", "Employee has retained records", {
+      publicMessage: "This employee has retained activity and must stay archived.",
+    });
+  }
   if (error) throw dbError("Failed to delete employee", error);
   if (!data?.id) {
     throw new AppError("not_found", "Employee not found or not permitted");

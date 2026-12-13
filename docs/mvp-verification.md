@@ -1,5 +1,49 @@
 # MVP verification through Phase 14
 
+## Local recovery review, 13 December 2026
+
+The recovery candidate builds on `23c1a08`. The results below cover local
+work on 25 core findings from the 41-finding assessment. They do not establish
+production readiness. The 72-item blueprint has separate acceptance criteria.
+Its last audited result remains 5 of 72 (6.94%). No requirement was removed or
+rescored for the fixes below.
+
+| Package and audit references | Evidence and limits |
+| --- | --- |
+| W01 · A01, A11 | Clean Linux install with Node 24.22.3 and npm 11.19.1. Both production and full npm audits found zero known vulnerabilities. The installed development dependencies include cross-spawn 7.1.2 and typescript-estree's minimatch 11.0.12. Windows is configured in CI and awaits a run. |
+| W02 · A02, A13–A15, A23, A29 | SDK tests simulate an identity outage, OAuth return, recovery replay and a rejected cross-origin logout. Separate connections to disposable PostgreSQL submitted six copies of one turn, which reserved one slot. Twelve further distinct requests reserved seven and hit the limit five times, leaving exactly eight reservations. Tests cover the 16 KiB UTF-8 boundary, invalid proxy settings and digest separation. |
+| W03 · A05, A16, A17, A26 | Schema and integrity tests exercise retained transcripts, permanent removal of an empty archive, failed and conflicting scope edits, and disabled triggers. Omitting the phone completion migration returned true from the old probe and false from the current one. All 27 migrations restored readiness. |
+| W04 · A06, A08, A12, A20–A22 | Tests cover indexing retries, stale workers, embedding changes, continuous Unicode text, unrelated vectors and citation evidence. A database fixture found a rare fact in 500 items totaling 30,000 characters with a longest item of 1,000. The app permits larger content. Exact blueprint caps and real model relevance remain open. |
+| W05 · A07, A19 | Database tests read the persisted receipt and single timeline entry after a handoff or booking without a subsequent application completion call. Handoff copy confirms a recorded request. External notification or calendar delivery still needs provider evidence. |
+| W06 · A24, A25, A27, A39 | Component review in Chromium found 6.09∶1 guidance contrast, zero axe failures on four login and signup checks and 12 workspace switches across six widths. The three-run simulated mobile median LCP changed from 2,692 ms to 1,588 ms. These are lab measurements from the interface review. Field measurements and physical devices remain open. |
+| W07 · A36 | Linux release checks passed typecheck, lint, 312 application tests in 43 files, SQL bundle consistency, both dependency audits, the production build and two Chromium widget launcher tests. |
+
+Both additional Chromium journeys passed against the production build with
+disposable Supabase Auth, local email, PostgreSQL and synthetic inference. The
+owner created a workspace, indexed small, 1,736,274-byte and 5 MiB PDFs,
+rejected a 5 MiB plus one byte file, and activated an employee. A separate
+origin displayed the cited answer. A confirmed handoff appeared once in the
+inbox and the transcript persisted. Chromium blocked the unlisted host.
+Sign-out cleared access. Recovery through the local mailbox required a fresh
+login and kept the same browser origin. The cloud host proxied the Auth
+container probe, so this run used the CLI health workaround. Application
+health, actual logins and database queries were still required and passed.
+
+The phone bridge ran eight passing fixture tests. Two speech engine checks
+were skipped because the English and Telugu engines were unavailable.
+
+### Recovery rehearsal
+
+A local PGlite snapshot with 26 migrations lacked the new health function.
+After migration 27, readiness passed. Restoring the current snapshot and
+restoring then upgrading the older snapshot both preserved the synthetic
+workspace ID. The managed database, live rollback and backup policies remain
+outside this rehearsal.
+
+See the [launch checklist](launch-readiness.md) for required external evidence.
+Keep voice, outbound campaigns, billing and vendor integrations outside this
+release decision until their own acceptance checks pass.
+
 ## Text chat and widget release check, 8 December 2026
 
 The application change in `4bbec86` passed 285 application tests across 40

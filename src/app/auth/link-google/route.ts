@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  * setting for this call.
  */
 export async function GET(request: NextRequest) {
-  const origin = resolveAuthOrigin(request.url);
+  const origin = resolveAuthOrigin(request.url, request.headers.get("host"));
 
   if (!getSupabaseEnvStatus().configured) {
     return NextResponse.redirect(new URL("/setup", origin));

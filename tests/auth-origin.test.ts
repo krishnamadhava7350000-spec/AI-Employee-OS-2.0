@@ -19,6 +19,13 @@ describe("resolveAuthOrigin", () => {
     );
   });
 
+  it("restores only the matching browser loopback authority after Next normalizes it", () => {
+    const normalized = "http://localhost:4173/auth/recovery";
+    expect(resolveAuthOrigin(normalized, "127.0.0.1:4173")).toBe("http://127.0.0.1:4173");
+    expect(resolveAuthOrigin(normalized, "127.0.0.1:9000")).toBe("http://localhost:4173");
+    expect(resolveAuthOrigin(normalized, "other.example:4173")).toBe("http://localhost:4173");
+  });
+
   it("replaces a wildcard bind host with the configured site URL", () => {
     process.env.NEXT_PUBLIC_SITE_URL = "https://app.example.com/";
     expect(resolveAuthOrigin("http://0.0.0.0:3000/auth/google")).toBe(

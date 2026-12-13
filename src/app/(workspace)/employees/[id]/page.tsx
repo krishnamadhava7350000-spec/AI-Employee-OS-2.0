@@ -38,16 +38,22 @@ export default async function EmployeeDetailPage({
   );
   if (!employee) notFound();
 
-  const [documents, scopes, query] = await Promise.all([
+  const [documents, scopes, retained, query] = await Promise.all([
     listKnowledgeDocuments(context.supabase, context.activeOrganization.id),
     context.supabase
       .from("employee_knowledge_scopes")
       .select("document_id")
       .eq("organization_id", context.activeOrganization.id)
       .eq("employee_id", id),
+    employee.status === "archived"
+      ? context.supabase.from("conversations").select("id")
+          .eq("organization_id", context.activeOrganization.id).eq("employee_id", id).limit(1)
+      : Promise.resolve({ data: [], error: null }),
     searchParams,
   ]);
 
+  if (scopes.error || retained.error) throw new Error("Unable to load employee settings and retention status");
+  const hasHistory = (retained.data?.length ?? 0) > 0;
   const selectedDocumentIds = (scopes.data ?? []).map((row) =>
     String(row.document_id),
   );
@@ -128,10 +134,11 @@ export default async function EmployeeDetailPage({
               </h2>
               <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
                 Archived employees cannot be edited, reactivated or used by
-                customers. Deleting removes the employee and its knowledge
-                scopes; conversations remain for retention.
+                customers. {hasHistory
+                  ? "This workspace keeps the employee and its conversation history."
+                  : "Permanent removal deletes the employee and its knowledge selections. Retained activity can prevent removal."}
               </p>
-              {canManage && (
+              {canManage && !hasHistory && (
                 <form action={deleteEmployeeAction} className="mt-5">
                   <input type="hidden" name="employeeId" value={employee.id} />
                   <ConfirmSubmitButton
@@ -147,6 +154,7 @@ export default async function EmployeeDetailPage({
             <EmployeeForm
               action={updateEmployeeAction}
               employeeId={employee.id}
+              updatedAt={employee.updatedAt}
               defaults={{
                 name: employee.name,
                 roleTitle: employee.roleTitle,

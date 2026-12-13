@@ -33,8 +33,17 @@ export function clientIp(request: Request): string {
   return trustedHeaders.map((candidate) => readIp(request, candidate)).find(Boolean) ?? "unknown";
 }
 
+export function trustedIpSaltReady(): boolean {
+  if (process.env.NODE_ENV !== "production" || !process.env.CHAT_CLIENT_IP_HEADER?.trim()) return true;
+  const header = process.env.CHAT_CLIENT_IP_HEADER.trim().toLowerCase();
+  return trustedHeaders.some((name) => name === header) && (process.env.CHAT_IP_SALT?.trim().length ?? 0) >= 32;
+}
+
 /** Store a salted digest, never the raw address. */
 export function hashIp(ip: string): string {
+  if (!trustedIpSaltReady()) {
+    throw new AppError("configuration", "Public chat trusted IP configuration is incomplete");
+  }
   const salt = process.env.CHAT_IP_SALT?.trim() || "aeo-local-ip";
   return createHash("sha256").update(`${salt}:${ip}`).digest("hex");
 }

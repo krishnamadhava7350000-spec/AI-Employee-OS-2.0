@@ -37,6 +37,9 @@ coverage/
 npm-debug.log*
 .vercel/
 
+# Supabase CLI local project metadata
+supabase/.temp/
+
 # Local Python speech bridge
 __pycache__/
 .venv/

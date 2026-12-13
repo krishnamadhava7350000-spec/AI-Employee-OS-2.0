@@ -96,6 +96,27 @@ export function WorkloomDemo({ children }: { children: ReactNode }) {
   const [exploded, setExploded] = useState(false);
   const [angle, setAngle] = useState(0);
   const film = useRef<HTMLVideoElement>(null);
+  const poster = useRef<HTMLImageElement>(null);
+  const [loadScene, setLoadScene] = useState(false);
+
+  useEffect(() => {
+    const image = poster.current;
+    if (!image) return;
+    let mounted = true;
+    let frame = 0;
+    function afterPoster() {
+      if (!mounted) return;
+      // Give the static hero a paint before allocating the WebGL scene.
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => setLoadScene(true));
+      });
+    }
+    image.decode().then(afterPoster, afterPoster);
+    return () => {
+      mounted = false;
+      cancelAnimationFrame(frame);
+    };
+  }, []);
   const moving = !motionPaused && !reducedMotion;
   const sceneReady = useCallback((ready: boolean) => setMode(ready ? "live" : "film"), []);
 
@@ -199,18 +220,19 @@ export function WorkloomDemo({ children }: { children: ReactNode }) {
         <figure className="workloom" id="demo" aria-labelledby="workloom-caption">
           <div className="workloom-stage" data-spatial={mode === "live"}>
             <div id="workloom-inspection" className="workloom-render" role="group" aria-label="Workloom instrument" tabIndex={-1}>
-              <div className="workloom-poster" aria-hidden="true" />
+              <Image ref={poster} className="workloom-poster" src="/art/workloom-preview.webp" alt=""
+                width={800} height={500} priority unoptimized />
               {mode === "film" && !reducedMotion && (
                 <video ref={film} className="workloom-film" src="/art/workloom-orbit.mp4"
                   poster="/art/workloom-preview.webp" muted loop playsInline aria-hidden="true"
                   onError={() => setMode("poster")} />
               )}
-              <WorkloomSpatial
+              {loadScene && <WorkloomSpatial
                 activeThread={scenario.thread} progress={progress}
                 outcome={completed ? scenario.receipt.status : null}
                 angle={angle} exploded={exploded} moving={moving}
                 onAngle={setAngle} onReady={sceneReady}
-              />
+              />}
             </div>
             {children}
             <div className="workloom-view">

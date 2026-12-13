@@ -3,6 +3,8 @@ import Link from "next/link";
 import { resendConfirmationAction, signInAction } from "@/app/(auth)/actions";
 import { SubmitButton } from "@/components/submit-button";
 
+import { safeInternalPath } from "@/lib/validation/org";
+
 export const metadata: Metadata = { title: "Sign in" };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -38,6 +40,8 @@ const NOTICE_MESSAGES: Record<string, string> = {
     "Check your inbox for the confirmation link. If this address already has an account, no new email is sent. Sign in instead, or resend the confirmation below.",
   confirmation_resent:
     "If that address has an unconfirmed account, a new confirmation link is on its way.",
+  signed_out_locally: "You signed out of this browser. The identity service could not confirm sign-out on other devices.",
+  password_updated: "Your password was updated. Sign in with your new password.",
   signed_out: "You have been signed out.",
 };
 
@@ -49,7 +53,7 @@ export default async function LoginPage({
   const params = await searchParams;
   const error = typeof params.error === "string" ? params.error : undefined;
   const notice = typeof params.notice === "string" ? params.notice : undefined;
-  const next = typeof params.next === "string" ? params.next : "/dashboard";
+  const next = safeInternalPath(typeof params.next === "string" ? params.next : null, "/dashboard");
 
   const errorMessage = error
     ? (ERROR_MESSAGES[error] ?? "Sign-in could not be completed.")
@@ -79,7 +83,7 @@ export default async function LoginPage({
         </div>
       )}
 
-      <a href="/auth/google" className="btn btn-ghost mt-7 w-full">
+      <a href={`/auth/google?next=${encodeURIComponent(next)}`} className="btn btn-ghost mt-7 w-full">
         Continue with Google
       </a>
 
@@ -124,6 +128,8 @@ export default async function LoginPage({
         </div>
         <SubmitButton pendingLabel="Signing in…">Sign in</SubmitButton>
       </form>
+
+      <Link href="/forgot-password" className="mt-4 inline-block text-[12px] underline">Forgot your password?</Link>
 
       <div className="mt-6 flex items-center justify-between text-[12px] text-muted">
         <span>New to AI Employee OS?</span>

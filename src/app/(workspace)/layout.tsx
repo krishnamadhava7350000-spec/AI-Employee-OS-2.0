@@ -1,5 +1,4 @@
 import { cookies } from "next/headers";
-import { signOutAction } from "@/app/(auth)/actions";
 import { switchOrganizationAction } from "@/app/(workspace)/actions";
 import { Logo } from "@/components/logo";
 import { MobileNav, SidebarNav } from "@/components/workspace/nav";
@@ -18,6 +17,24 @@ export default async function WorkspaceLayout({
   const { user, role, memberships, activeOrganization } = context;
   const canManage = canManageOrganization(role);
   const theme = cookieStore.get("aios-workspace-theme")?.value === "light" ? "light" : "dark";
+
+  const organizationSwitcher = memberships.length > 1 && (
+    <form action={switchOrganizationAction} className="mt-2 flex gap-1.5" key={activeOrganization.id}>
+      <label className="min-w-0 flex-1">
+        <span className="sr-only">Active organization</span>
+        <select
+          name="organizationId"
+          defaultValue={activeOrganization.id}
+          className="input w-full py-1.5 text-sm"
+        >
+          {memberships.map(({ organization }) => (
+            <option key={organization.id} value={organization.id}>{organization.name}</option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" className="btn btn-ghost btn-sm px-2.5">Switch</button>
+    </form>
+  );
 
   return (
     <div className="workspace" data-theme={theme}>
@@ -38,31 +55,7 @@ export default async function WorkspaceLayout({
             </span>
           </div>
 
-          {memberships.length > 1 && (
-            <form action={switchOrganizationAction} className="mt-3 flex gap-1.5">
-              <label className="sr-only" htmlFor="organizationId">
-                Active organization
-              </label>
-              <select
-                id="organizationId"
-                name="organizationId"
-                defaultValue={activeOrganization.id}
-                className="input min-w-0 flex-1 py-1.5 text-[11.5px]"
-              >
-                {memberships.map((membership) => (
-                  <option
-                    key={membership.organization.id}
-                    value={membership.organization.id}
-                  >
-                    {membership.organization.name}
-                  </option>
-                ))}
-              </select>
-              <button type="submit" className="btn btn-ghost btn-sm px-2.5">
-                Go
-              </button>
-            </form>
-          )}
+          {organizationSwitcher}
         </div>
 
         <div className="mt-6">
@@ -75,7 +68,7 @@ export default async function WorkspaceLayout({
           <p className="truncate px-2 pb-2 text-[11px] text-faint">
             {user.email}
           </p>
-          <form action={signOutAction}>
+          <form method="post" action="/auth/sign-out">
             <button type="submit" className="nav-link w-full text-left">
               Sign out
             </button>
@@ -88,7 +81,7 @@ export default async function WorkspaceLayout({
           <Logo />
           <div className="flex items-center gap-2">
             <ThemeSwitch theme={theme} />
-            <form action={signOutAction}>
+            <form method="post" action="/auth/sign-out">
               <button
                 type="submit"
                 className="rounded-lg px-2 py-1.5 text-[11px] text-muted hover:text-ink"
@@ -98,6 +91,7 @@ export default async function WorkspaceLayout({
             </form>
           </div>
           <div className="col-span-2 min-w-0">
+            {organizationSwitcher && <div className="mb-2">{organizationSwitcher}</div>}
             <MobileNav canManage={canManage} />
           </div>
         </header>

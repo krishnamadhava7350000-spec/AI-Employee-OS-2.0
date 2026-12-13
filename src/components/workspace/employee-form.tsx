@@ -27,6 +27,7 @@ export function EmployeeForm({
   defaults,
   documents,
   employeeId,
+  updatedAt,
   organizationId,
   profileKey,
   canManage,
@@ -37,6 +38,7 @@ export function EmployeeForm({
   defaults: EmployeeFormDefaults;
   documents: { id: string; title: string; status: string }[];
   employeeId?: string;
+  updatedAt?: string;
   organizationId?: string;
   profileKey?: string;
   canManage: boolean;
@@ -50,6 +52,7 @@ export function EmployeeForm({
       {employeeId && (
         <input type="hidden" name="employeeId" value={employeeId} />
       )}
+      {updatedAt && <input type="hidden" name="updatedAt" value={updatedAt} />}
       {organizationId && <input type="hidden" name="organizationId" value={organizationId} />}
 
       {readOnlyReason && (

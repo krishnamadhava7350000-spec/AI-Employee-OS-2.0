@@ -1,8 +1,9 @@
-export type OutputCitation = { documentId?: string; title: string };
+export type OutputCitation = { documentId?: string; chunkId?: string; title: string };
 
 export type GuardContext = {
   verifiedAction: boolean;
-  retrievedTitles: string[];
+  excerpts?: (OutputCitation & { content: string })[];
+  knowledgeGap?: boolean;
 };
 
 export type GuardResult = {
@@ -33,7 +34,18 @@ export function guardAssistantOutput(
   context: GuardContext,
 ): GuardResult {
   const flagged: string[] = [];
-  let guarded = text.trim();
+  const excerpts = context.excerpts ?? [];
+  const supported = new Set<number>();
+  const normalize = (value: string) => value.toLocaleLowerCase().replace(/\s+/gu, " ").trim();
+  // Provider annotations refer only to the numbered passages in this prompt.
+  let guarded = text.replace(/\[\[K(\d+)\|([^\]\n]*)\]\]/gu, (_marker, number: string, quote: string) => {
+    const index = Number(number) - 1;
+    const evidence = normalize(quote);
+    if (evidence.length >= 8 && excerpts[index] && normalize(excerpts[index].content).includes(evidence)) {
+      supported.add(index);
+    }
+    return "";
+  }).replace(/ +([.,!?])/gu, "$1").trim();
 
   if (PROMPT_LEAK.test(guarded)) {
     flagged.push("prompt_leak");
@@ -45,11 +57,19 @@ export function guardAssistantOutput(
     guarded = SAFE_UNVERIFIED_REPLY;
   }
 
-  const allowedTitles = new Set(context.retrievedTitles);
-  const citations = context.retrievedTitles
-    .slice(0, 4)
-    .map((title) => ({ title }))
-    .filter((citation) => allowedTitles.has(citation.title));
+  const citations: OutputCitation[] = [];
+  if (guarded && !context.knowledgeGap && !flagged.length) {
+    // Extractive providers can return the passage itself without annotations.
+    const answer = normalize(guarded).replace(/[.!?]+$/u, "");
+    for (const [index, excerpt] of excerpts.entries()) {
+      if (answer.length >= 12 && normalize(excerpt.content).includes(answer)) supported.add(index);
+    }
+    for (const index of supported) {
+      const { title, documentId, chunkId } = excerpts[index]!;
+      citations.push({ title, documentId, chunkId });
+      if (citations.length === 4) break;
+    }
+  }
 
   return {
     text: guarded || "I'm not sure how to help with that. Could you rephrase?",

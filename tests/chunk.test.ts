@@ -40,6 +40,14 @@ describe("chunking", () => {
     expect(chunks.every((chunk) => chunk.content.length <= 400)).toBe(true);
   });
 
+  it("keeps uninterrupted Unicode and identifiers intact, including a short trailing fragment", () => {
+    for (const text of ["営業時刻".repeat(4001), "𩸽".repeat(6223), "sku".repeat(4101)]) {
+      const chunks = chunkText(text, { maxChars: 301, overlapChars: 0 });
+      expect(chunks.every(({ content }) => content.length <= 301 && content.isWellFormed())).toBe(true);
+      expect(chunks.map(({ content }) => content).join("")).toBe(text);
+    }
+  });
+
   it("preserves context with overlap between adjacent chunks", () => {
     const text = [
       "Our studio is open Monday to Friday from nine in the morning until five in the afternoon.",

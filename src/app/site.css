@@ -171,8 +171,7 @@
   background: radial-gradient(ellipse at center, #070f11b8, transparent 66%);
 }
 .workloom-poster, .workloom-film, .workloom-webgl { position: absolute; inset: 0; width: 100%; height: 100%; }
-.workloom-poster { background: url("/art/workloom-preview.webp") center / contain no-repeat; }
-.workloom-film { object-fit: contain; }
+.workloom-poster, .workloom-film { object-fit: contain; }
 .workloom-webgl { visibility: hidden; }
 .workloom-stage[data-spatial="true"] .workloom-webgl {
   visibility: visible;

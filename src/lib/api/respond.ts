@@ -1,3 +1,4 @@
+import { readBoundedJson } from "@/lib/api/json-body";
 import { NextResponse } from "next/server";
 import { isAppError } from "@/lib/errors";
 import { logger } from "@/lib/logging/logger";
@@ -21,15 +22,9 @@ export function apiError(error: unknown, event: string): NextResponse {
 export async function readJson(
   request: Request,
 ): Promise<{ ok: true; value: unknown } | { ok: false; response: NextResponse }> {
-  try {
-    return { ok: true, value: await request.json() };
-  } catch {
-    return {
-      ok: false,
-      response: NextResponse.json(
-        { error: "Send a JSON body." },
-        { status: 400 },
-      ),
-    };
-  }
+  const body = await readBoundedJson(request);
+  if ("payload" in body) return { ok: true, value: body.payload };
+  const message = body.status === 413 ? "This request is too large."
+    : body.status === 415 ? "Use the application/json content type." : "Send a JSON body.";
+  return { ok: false, response: NextResponse.json({ error: message }, { status: body.status }) };
 }

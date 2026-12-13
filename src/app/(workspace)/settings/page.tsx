@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { signOutAction } from "@/app/(auth)/actions";
 import { updateOrganizationAction } from "@/app/(workspace)/actions";
 import { PageHeader } from "@/components/workspace/page-header";
 import { SubmitButton } from "@/components/submit-button";
@@ -212,7 +211,7 @@ export default async function SettingsPage({
                 {context.user.id}
               </p>
             </div>
-            <form action={signOutAction}>
+            <form method="post" action="/auth/sign-out">
               <button type="submit" className="btn btn-ghost btn-sm">
                 Sign out
               </button>

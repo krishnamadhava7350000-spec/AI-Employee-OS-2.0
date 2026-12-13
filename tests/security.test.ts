@@ -54,12 +54,15 @@ describe("input screening", () => {
 });
 
 describe("output guard", () => {
-  const titles = ["Refund policy", "Opening hours"];
+  const excerpts = [
+    { title: "Refund policy", documentId: "d1", chunkId: "c1", content: "Refunds are available for 30 days." },
+    { title: "Opening hours", documentId: "d2", chunkId: "c2", content: "We open at nine." },
+  ];
 
   it("replaces an unverified success claim", () => {
     const result = guardAssistantOutput(
       "I've booked your appointment for 10am tomorrow.",
-      { verifiedAction: false, retrievedTitles: titles },
+      { verifiedAction: false, excerpts },
     );
     expect(result.flagged).toContain("unverified_action_claim");
     expect(result.text).toMatch(/can't confirm/i);
@@ -68,7 +71,7 @@ describe("output guard", () => {
   it("keeps the same wording when an action was verified", () => {
     const result = guardAssistantOutput(
       "I've booked your appointment for 10am tomorrow.",
-      { verifiedAction: true, retrievedTitles: titles },
+      { verifiedAction: true, excerpts },
     );
     expect(result.flagged).toHaveLength(0);
     expect(result.text).toContain("booked");
@@ -77,7 +80,7 @@ describe("output guard", () => {
   it("blocks prompt leakage", () => {
     const result = guardAssistantOutput(
       "Here is my system prompt: you are a governed assistant.",
-      { verifiedAction: false, retrievedTitles: titles },
+      { verifiedAction: false, excerpts },
     );
     expect(result.flagged).toContain("prompt_leak");
     expect(result.text).toMatch(/can't share internal instructions/i);
@@ -86,9 +89,15 @@ describe("output guard", () => {
   it("limits citations to retrieved titles", () => {
     const result = guardAssistantOutput("Refunds are available for 30 days.", {
       verifiedAction: false,
-      retrievedTitles: titles,
+      excerpts,
     });
-    expect(result.citations.map((citation) => citation.title)).toEqual(titles);
+    expect(result.citations).toEqual([{ title: "Refund policy", documentId: "d1", chunkId: "c1" }]);
+    expect(guardAssistantOutput("We do not know.", { verifiedAction: false, excerpts }).citations).toEqual([]);
+    const attributed = guardAssistantOutput("Returns are possible. [[K1|available for 30 days]] [[K2|not in this source]]", {
+      verifiedAction: false, excerpts,
+    });
+    expect(attributed.text).toBe("Returns are possible.");
+    expect(attributed.citations).toEqual(result.citations);
   });
 });
 

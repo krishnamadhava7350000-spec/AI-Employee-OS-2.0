@@ -22,10 +22,12 @@ import { KNOWLEDGE_FOLLOW_UP_OFFER, type ChatCompletionResult, type ChatMessage 
 import { guardAssistantOutput } from "@/lib/security/output";
 import { SAFE_INJECTION_REPLY, screenInput } from "@/lib/security/screen";
 import { googleCalendarSettings } from "@/lib/calendar/google";
-import { buildConversationMessages, buildSystemPrompt } from "./prompt";
+import { buildConversationMessages, buildSystemPrompt, promptExcerpts } from "./prompt";
 import {
   claimAction,
   completeAction,
+  getVerifiedActionReceipt,
+  type VerifiedActionReceipt,
   confirmAndClaimAction,
   failAction,
   getActionForConversation,
@@ -41,6 +43,7 @@ import {
   getToolDefinition,
   listToolsForEmployee,
   type ToolDefinition,
+  type ToolExecution,
 } from "./tools";
 import type {
   BrainActionView,
@@ -74,9 +77,6 @@ function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function uniqueTitles(matches: KnowledgeMatch[]): string[] {
-  return [...new Set(matches.map((match) => match.documentTitle))].slice(0, 4);
-}
 
 function actionView(
   id: string,
@@ -285,11 +285,12 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     });
   }
 
-  const knowledge = matches.slice(0, 6).map((match) => ({
+  const knowledge = promptExcerpts(matches.filter((match) => Number.isFinite(match.similarity) && match.similarity > 0).slice(0, 6).map((match) => ({
+    documentId: match.documentId,
+    chunkId: match.chunkId,
     title: match.documentTitle,
     content: match.content,
-  }));
-  const retrievedTitles = uniqueTitles(matches);
+  })));
 
   const openingFallback = "Good to hear from you. I don’t have a product overview here yet. Is there something specific you’re looking for?";
   if (isOpeningGreeting && knowledge.length === 0) {
@@ -433,7 +434,8 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     }
     const guarded = guardAssistantOutput(replyText, {
       verifiedAction: false,
-      retrievedTitles,
+      excerpts: knowledge,
+      knowledgeGap: completion.knowledgeGap === true || knowledgeMarker.test(completion.text),
     });
     const knowledgeGap = (channel === "phone" || !callDirection) && !isOpeningGreeting && Boolean(replyText) && guarded.flagged.length === 0 &&
       (completion.knowledgeGap === true || knowledgeMarker.test(completion.text));
@@ -452,7 +454,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     });
     return {
       text,
-      citations: guarded.citations,
+      citations: guarded.citations.map(({ title }) => ({ title })),
       flagged: guarded.flagged,
     };
   }
@@ -610,133 +612,82 @@ async function executeClaimedAction(input: {
     );
   };
 
-  try {
-    const execution = await definition.execute(
-      {
-        service,
-        organizationId: employee.organizationId,
-        employeeId: employee.id,
-        conversationId: conversation.id,
-        idempotencyKey: action.idempotencyKey,
-        sessionId: conversation.sessionId ?? undefined,
-      },
-      args,
-    );
+  const lease = { actionId: action.id, leaseOwner, fencingToken: action.fencingToken };
+  const logWrite = (error: unknown) => logger.error("brain.receipt_persist_failed", { actionId: action.id, error });
+  const readReceipt = () => getVerifiedActionReceipt(service, action).catch((error) => {
+    logWrite(error);
+    return null;
+  });
 
-    if (!execution.verified) {
-      throw new ToolOutcomeUnknownError("Tool returned an unverified result");
+  async function verified(receipt: VerifiedActionReceipt): Promise<BrainReply> {
+    const text = receipt.summary + (receipt.reference ? ` Reference ${receipt.reference}.` : "");
+    const guarded = guardAssistantOutput(text, { verifiedAction: true, excerpts: [] });
+    if (!receipt.timelineRecorded) {
+      await persist(guarded.text, { verified: true, reference: receipt.reference ?? null },
+        definition.name === "request_human_handoff" ? "handoff" : undefined).catch(logWrite);
     }
-
-    const completed = await completeAction(service, {
-      actionId: action.id,
-      leaseOwner,
-      fencingToken: action.fencingToken,
-      result: {
-        verified: true,
-        summary: execution.summary,
-        reference: execution.reference ?? null,
-      },
-    });
-
-    if (!completed) {
-      // The lease was lost between execution and persistence. The underlying
-      // effect may have happened, so the honest state is uncertain.
-      await markActionUncertain(service, {
-        actionId: action.id,
-        leaseOwner,
-        fencingToken: action.fencingToken,
-        reason: "lease lost before result persisted",
-      }).catch((error) =>
-        logger.error("brain.uncertain_persist_failed", {
-          actionId: action.id,
-          error,
-        }),
-      );
-      await persist(SAFE_UNCERTAIN, { verified: false, uncertain: true });
-      await audit("action.uncertain", { reason: "lease_lost" });
-      return {
-        text: SAFE_UNCERTAIN,
-        citations: [],
-        action: actionView(action.id, "uncertain", "Result could not be verified"),
-      };
-    }
-
-    const text = `${execution.summary}${
-      execution.reference ? ` Reference ${execution.reference}.` : ""
-    }`;
-    const guarded = guardAssistantOutput(text, {
-      verifiedAction: true,
-      retrievedTitles: [],
-    });
-
-    await persist(
-      guarded.text,
-      { verified: true, reference: execution.reference ?? null },
-      definition.name === "request_human_handoff" ? "handoff" : undefined,
-    );
-    await audit("action.executed", {
-      reference: execution.reference ?? null,
-    });
-
+    await audit("action.executed", { reference: receipt.reference ?? null }).catch(logWrite);
     return {
-      text: guarded.text,
-      citations: [],
-      action: actionView(action.id, "executed", execution.summary, {
-        reference: execution.reference,
-      }),
+      text: guarded.text, citations: [],
+      action: actionView(action.id, "executed", receipt.summary, { reference: receipt.reference }),
     };
-  } catch (error) {
-    if (error instanceof ToolOutcomeUnknownError) {
-      await markActionUncertain(service, {
-        actionId: action.id,
-        leaseOwner,
-        fencingToken: action.fencingToken,
-        reason: "tool outcome unknown",
-      }).catch((persistError) =>
-        logger.error("brain.uncertain_persist_failed", {
-          actionId: action.id,
-          error: persistError,
-        }),
-      );
-      await persist(SAFE_UNCERTAIN, { verified: false, uncertain: true });
-      await audit("action.uncertain", { reason: "tool_timeout" });
-      return {
-        text: SAFE_UNCERTAIN,
-        citations: [],
-        action: actionView(
-          action.id,
-          "uncertain",
-          "The outcome could not be confirmed",
-        ),
-      };
-    }
+  }
 
-    const safeReason = isAppError(error)
-      ? error.publicMessage
-      : "Tool execution failed";
-
-    await failAction(service, {
-      actionId: action.id,
-      leaseOwner,
-      fencingToken: action.fencingToken,
-      error: safeReason,
-    }).catch((persistError) =>
-      logger.error("brain.failure_persist_failed", {
-        actionId: action.id,
-        error: persistError,
-      }),
-    );
-
-    const text = isAppError(error) ? error.publicMessage : SAFE_TOOL_FAILURE;
-    await persist(text, { verified: false, failed: true });
-    await audit("action.failed", { reason: "tool_error" });
-
+  async function uncertain(reason: string): Promise<BrainReply> {
+    await markActionUncertain(service, { ...lease, reason }).catch(logWrite);
+    // A commit may have succeeded even when the preceding response was lost.
+    const recorded = await readReceipt();
+    if (recorded) return verified(recorded);
+    await persist(SAFE_UNCERTAIN, { verified: false, uncertain: true }).catch(logWrite);
+    await audit("action.uncertain", { reason }).catch(logWrite);
     return {
-      text,
-      citations: [],
+      text: SAFE_UNCERTAIN, citations: [],
+      action: actionView(action.id, "uncertain", "The outcome could not be confirmed"),
+    };
+  }
+
+  let execution: ToolExecution;
+  try {
+    execution = await definition.execute({
+      service, organizationId: employee.organizationId, employeeId: employee.id,
+      conversationId: conversation.id, idempotencyKey: action.idempotencyKey,
+      sessionId: conversation.sessionId ?? undefined,
+    }, args);
+  } catch (error) {
+    const recorded = await readReceipt();
+    if (recorded) return verified(recorded);
+    if (error instanceof ToolOutcomeUnknownError) return uncertain("tool_outcome_unknown");
+    const reason = isAppError(error) ? error.publicMessage : "Tool execution failed";
+    await failAction(service, { ...lease, error: reason }).catch(logWrite);
+    const text = isAppError(error) ? error.publicMessage : SAFE_TOOL_FAILURE;
+    await persist(text, { verified: false, failed: true }).catch(logWrite);
+    await audit("action.failed", { reason: "tool_error" }).catch(logWrite);
+    return {
+      text, citations: [],
       action: actionView(action.id, "failed", "The request did not complete"),
     };
   }
+
+  if (!execution.verified) return uncertain("tool_outcome_unknown");
+
+  // Side-effecting tools commit their receipt and timeline with the effect.
+  // Receipt-only retries below never invoke the tool or consume an approval.
+  if (definition.requiresConfirmation) {
+    const recorded = await readReceipt();
+    if (recorded) return verified(recorded);
+  }
+  const result = { verified: true, summary: execution.summary, reference: execution.reference ?? null };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      if (await completeAction(service, { ...lease, result })) return verified(execution);
+      break; // A false result means the fence cannot authorize this write.
+    } catch (error) {
+      logWrite(error);
+      const recorded = await readReceipt();
+      if (recorded) return verified(recorded);
+    }
+  }
+  return uncertain("receipt_unconfirmed");
 }
 
 export async function confirmBrainAction(

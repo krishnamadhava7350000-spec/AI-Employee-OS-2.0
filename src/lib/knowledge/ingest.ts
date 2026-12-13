@@ -76,8 +76,10 @@ export async function ingestKnowledge(
   const checksum = checksumText(text);
 
   const duplicate = await findDuplicate(supabase, organizationId, checksum);
-  if (duplicate?.status === "ready") return duplicate.result;
-  if (duplicate?.status === "processing") throw indexingConflict();
+  const provider = getAiProvider();
+  const model = provider.embeddingModel;
+  if (!model) throw new AppError("configuration", "Embedding model is not configured");
+  if (duplicate?.status === "ready" && duplicate.result.embeddingModel === model) return duplicate.result;
 
   const chunks = chunkText(text);
   if (chunks.length === 0) {
@@ -91,45 +93,22 @@ export async function ingestKnowledge(
     });
   }
 
-  await getAiProvider().verifyEmbeddingSpend?.();
+  await provider.verifyEmbeddingSpend?.();
 
-  const documents = supabase.from("knowledge_documents");
-  const claim = duplicate
-    ? documents.update({ status: "processing", error_message: null })
-      .eq("id", duplicate.result.documentId).eq("organization_id", organizationId).eq("status", "failed")
-    : documents.insert({
-      organization_id: organizationId,
-      title,
-      source_type: sourceType,
-      file_name: fileMeta?.fileName ?? null,
-      mime_type: fileMeta?.mimeType ?? null,
-      size_bytes: fileMeta?.sizeBytes ?? null,
-      checksum,
-      content: text,
-      status: "processing",
-    });
-  const { data: document, error: documentError } = await claim.select("id").maybeSingle();
-
-  if (documentError && documentError.code !== "23505") {
-    throw new AppError("internal", "Failed to create knowledge document", {
-      cause: documentError,
-    });
-  }
-  if (!document) {
-    const race = await findDuplicate(supabase, organizationId, checksum);
-    if (race?.status === "ready") return race.result;
-    throw indexingConflict();
-  }
-
-  const documentId = String(document.id);
   const requestId = randomUUID();
+  const { data: claim, error: claimError } = await supabase.rpc("claim_knowledge_index", {
+    p_org: organizationId, p_title: title, p_source: sourceType, p_file: fileMeta ?? {},
+    p_checksum: checksum, p_content: text, p_model: model, p_run: requestId,
+  });
+  if (claimError || !claim) throw new AppError("internal", "Failed to claim indexing", { cause: claimError });
+  if (claim.state === "duplicate") {
+    return { documentId: claim.id, duplicate: true, chunkCount: claim.count, embeddingModel: claim.model };
+  }
+  if (claim.state !== "claimed") throw indexingConflict();
 
+  const documentId = String(claim.id);
+  const fence = { p_org: organizationId, p_doc: documentId, p_run: requestId };
   try {
-    if (duplicate) {
-      const { error } = await supabase.from("knowledge_chunks").delete()
-        .eq("document_id", documentId).eq("organization_id", organizationId);
-      if (error) throw new AppError("internal", "Failed to clear incomplete knowledge chunks", { cause: error });
-    }
     const embedding = await embedTexts(
       chunks.map((chunk) => chunk.content),
       requestId,
@@ -139,43 +118,21 @@ export async function ingestKnowledge(
 
     for (let offset = 0; offset < chunks.length; offset += 40) {
       const batch = chunks.slice(offset, offset + 40);
-      const { error } = await supabase.from("knowledge_chunks").insert(
-        batch.map((chunk) => ({
-          organization_id: organizationId,
-          document_id: documentId,
-          chunk_index: chunk.index,
-          content: chunk.content,
-          token_count: chunk.tokenCount,
+      const { data, error } = await supabase.rpc("stage_knowledge_batch", {
+        ...fence, p_first: offset,
+        p_items: batch.map((chunk) => ({
+          content: chunk.content, token_count: chunk.tokenCount,
           embedding: JSON.stringify(embedding.vectors[chunk.index]),
-          embedding_model: embedding.model,
         })),
-      );
-
-      if (error) {
-        throw new AppError("internal", "Failed to store knowledge chunks", {
-          cause: error,
-        });
-      }
-    }
-
-    const { data: updated, error: updateError } = await supabase
-      .from("knowledge_documents")
-      .update({
-        status: "ready",
-        chunk_count: chunks.length,
-        embedding_model: embedding.model,
-        error_message: null,
-      })
-      .eq("id", documentId)
-      .eq("organization_id", organizationId)
-      .select("id")
-      .maybeSingle();
-
-    if (updateError || !updated) {
-      throw new AppError("internal", "Failed to finalize knowledge document", {
-        cause: updateError ?? new Error("No row updated"),
       });
+      if (error) throw new AppError("internal", "Failed to stage knowledge chunks", { cause: error });
+      if (!data) throw indexingConflict();
     }
+    const { data: published, error } = await supabase.rpc("finish_knowledge_index", {
+      ...fence, p_count: chunks.length, p_model: embedding.model,
+    });
+    if (error) throw new AppError("internal", "Failed to publish knowledge chunks", { cause: error });
+    if (!published) throw indexingConflict();
 
     logger.info("knowledge.ingested", {
       organizationId,
@@ -191,21 +148,8 @@ export async function ingestKnowledge(
       embeddingModel: embedding.model,
     };
   } catch (error) {
-    await supabase
-      .from("knowledge_chunks")
-      .delete()
-      .eq("document_id", documentId)
-      .eq("organization_id", organizationId);
-
-    const safeMessage = isAppError(error)
-      ? error.publicMessage
-      : "Knowledge ingestion failed.";
-
-    await supabase
-      .from("knowledge_documents")
-      .update({ status: "failed", error_message: safeMessage })
-      .eq("id", documentId)
-      .eq("organization_id", organizationId);
+    const safeMessage = isAppError(error) ? error.publicMessage : "Knowledge ingestion failed.";
+    await supabase.rpc("abort_knowledge_index", { ...fence, p_message: safeMessage });
 
     logger.error("knowledge.ingest_failed", {
       organizationId,

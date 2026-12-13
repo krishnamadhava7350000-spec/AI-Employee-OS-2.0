@@ -64,6 +64,8 @@ export function safeInternalPath(
     !value ||
     !value.startsWith("/") ||
     value.startsWith("//") ||
+    value.trim() !== value ||
+    Array.from(value).some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127) ||
     value.includes("\\")
   ) {
     return fallback;

@@ -215,9 +215,10 @@ export function EmployeeChat({
     sendInFlight.current = true;
     setError(undefined);
     setPending(true);
+    const turnId = crypto.randomUUID();
     setMessages((current) => [
       ...current,
-      { id: crypto.randomUUID(), role: "user", text: content },
+      { id: turnId, role: "user", text: content },
     ]);
 
     try {
@@ -236,6 +237,7 @@ export function EmployeeChat({
         },
         body: JSON.stringify({
           message: content,
+          ...(mode === "public" && { turnId }),
           ...(conversationId ? { conversationId } : {}),
           ...(callDirection ? { callDirection } : {}),
           ...(requestedCallback && { requestedCallback }),

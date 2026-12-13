@@ -12,7 +12,7 @@ import { AppError } from "@/lib/errors";
 import {
   loadEmployeeSession,
   readChatSessionValue,
-  touchEmployeeSession,
+  reserveChatTurn,
 } from "@/lib/public-chat/session";
 import { isOriginAllowed } from "@/lib/security/origin";
 import {
@@ -79,14 +79,6 @@ export async function POST(
       });
     }
 
-    if (session.messageCount >= RATE_LIMITS.messagesPerSession) {
-      throw new AppError("internal", "Session message limit reached", {
-        status: 429,
-        publicMessage:
-          "This chat has reached its message limit. Start a new chat to continue.",
-      });
-    }
-
     const body = await readJson(request);
     if (!body.ok) return body.response;
 
@@ -116,6 +108,8 @@ export async function POST(
       employee.organizationId,
     );
 
+    await reserveChatTurn(service, session, parsed.data.turnId ?? crypto.randomUUID(), RATE_LIMITS.messagesPerSession);
+
     const reply = await runBrain({
       service,
       employee,
@@ -125,8 +119,6 @@ export async function POST(
       channel: "web",
       actor: { type: "customer", id: session.id },
     });
-
-    await touchEmployeeSession(service, session);
 
     return NextResponse.json({ reply });
   } catch (error) {
