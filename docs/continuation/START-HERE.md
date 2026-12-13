@@ -1,10 +1,16 @@
 # Continue AI Employee OS 2.0
 
-This is the local continuation checkpoint. Preserve the existing Next.js, Supabase and phone implementation. The candidate is on a local branch. A fresh GitHub checkout can omit all of this work.
+Use the GitHub branch `dev/project-login-verification` for this checkpoint. It includes the recovery and application changes through `1511af8`. Preserve the existing Next.js, Supabase and phone implementation.
+
+- [Antigravity prompt for this checkout](ANTIGRAVITY-PROMPT.txt)
+- [Printable roadmap](AIOS-roadmap.pdf) and [filterable requirement tracker](AIOS-tracker.xlsx)
+- [Original audit](audit-report.pdf) and [recovery assessment](recovery-plan.pdf)
+
+These reports are dated snapshots. The roadmap was generated before the GitHub push. Its bundle instructions apply to the offline handoff. A checkout containing this revision already includes the application changes.
 
 ## Before editing
 
-1. Confirm the source with `git status --short --branch` and `git rev-parse HEAD`. Compare HEAD to the handoff manifest. If the workspace has new commits or edits, inspect them and keep them. Never reset, force push or replace another developer's work.
+1. Confirm the source with `git status --short --branch` and `git rev-parse HEAD`. Run `git merge-base --is-ancestor 1511af8 HEAD` to verify that the application checkpoint is included in a full checkout. If the workspace has new commits or edits, inspect them and keep them. Never reset, force push or replace another developer's work.
 2. Read `AGENTS.md`, `README.md`, `docs/mvp-verification.md` and `docs/launch-readiness.md`. Run `node scripts/check-roadmap.mjs`. The register retains 48 original and 24 extension tests. Its fingerprint protects the original test wording. A passing register check only verifies internal consistency.
 3. Review `docs/continuation/requirements.json` and `work-packages.json` for the next unverified item. `findings.json` uses historical source lines from 23c1a08. Recheck current code before relying on those lines. `frontend.json` tracks 26 separate design controls. Keep those and the 41 findings outside the 72-item denominator.
 4. Read uploaded references as design material. Original functionality and visual assets take priority. Avoid copying vendor copy, branding, layouts or proprietary assets.
@@ -46,4 +52,4 @@ The release command includes both advisory audits, type checking, lint, the appl
 
 ## Current checkpoint · 13 December 2026
 
-Base 23c1a08, local recovery ebb66d4 and the continuation commit identified by the handoff manifest. See the current verification log for results. The next independent development task is W11 OP-001. Start with a fixture for a bilingual appointment receptionist and an assertion that editing the draft cannot enable a new provider, contact a customer or change an active revision.
+The application checkpoint includes base `23c1a08`, recovery `ebb66d4` and continuation `1511af8`. See the current verification log for results. The next independent development task is W11 OP-001. Start with a fixture for a bilingual appointment receptionist and an assertion that editing the draft cannot enable a new provider, contact a customer or change an active revision.
