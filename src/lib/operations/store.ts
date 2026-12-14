@@ -3,13 +3,14 @@ import { redirect } from "next/navigation";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { createTrial, TrialError, type Trial } from "./trial";
-import { expireRecording, type Vault } from "./audio";
+import { expireRecording, type Vault, type TrialNotice } from "./audio";
 import { newContract, type Contract } from "./connectors";
 import type { BookingDesk, Route, Thread } from "./routing";
 
 export type Studio = Trial & {
   desk: BookingDesk;
   vault?: Vault;
+  notice?: TrialNotice;
   store: Contract;
   route?: Route;
   report?: string;

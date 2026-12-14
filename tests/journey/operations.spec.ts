@@ -95,11 +95,25 @@ test("owner provisions mock channels, changes voice, plays a consented announcem
   }
 });
 test("records private fixture with consent, audits WAV and expires it", async ({ page }) => {
-  test.setTimeout(60000);
+  test.setTimeout(120000);
   await owner(page);
   await page.goto("/calls/studio?tab=recording");
   const { click } = controls(page);
-  await page.getByLabel("Recording notice delivered").check();
+  const disclose = async () => {
+    await page.getByLabel("Recording notice delivered").check();
+    await click("Save notice delivery");
+  };
+  await expect(page.getByRole("button", { name: "Create test recording" })).toHaveCount(0);
+  await disclose();
+  await click("Decline recording");
+  await expect(page.getByRole("button", { name: "Download WAV" })).toHaveCount(0);
+  await disclose();
+  await page.getByLabel("Consent received for this fixture").check();
+  await click("Create test recording");
+  await click("Withdraw permission and remove audio");
+  await expect(page.getByRole("button", { name: "Download WAV" })).toHaveCount(0);
+  await expect(page.getByText(/· withdrawn$/)).toBeVisible();
+  await disclose();
   await page.getByLabel("Consent received for this fixture").check();
   await click("Create test recording");
   const download = page.waitForEvent("download");

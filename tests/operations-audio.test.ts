@@ -1,6 +1,8 @@
 import { it, expect } from "vitest";
 import {
   createRecording,
+  issueNotice,
+  withdrawRecording,
   download,
   exampleRecording,
   expireRecording,
@@ -11,12 +13,15 @@ import {
 const auth = { tenant: "team", actor: "one", owner: true },
   secret = "a".repeat(32);
 it("requires disclosure and consent, authenticates encrypted audio and audits downloads until expiry", () => {
-  for (const flags of [
-    [false, true],
-    [true, false],
-  ])
-    expect(() => createRecording(auth, flags[0]!, flags[1]!, 0, secret)).toThrow();
-  const v = createRecording(auth, true, true, 0, secret);
+  const notice = issueNotice(auth, 0);
+  expect(() => createRecording(auth, false, notice, 0, secret)).toThrow();
+  expect(() => createRecording(auth, true, undefined, 0, secret)).toThrow();
+  expect(() => createRecording(auth, true, { ...notice, tenant: "other" }, 0, secret)).toThrow();
+  expect(() => createRecording(auth, true, { ...notice, actor: "different" }, 0, secret)).toThrow();
+  expect(() => createRecording(auth, true, { ...notice, version: "retired" }, 0, secret)).toThrow();
+  expect(() => createRecording(auth, true, notice, -1, secret)).toThrow();
+  expect(() => createRecording(auth, true, notice, 600000, secret)).toThrow();
+  const v = createRecording(auth, true, notice, 0, secret);
   expect(Buffer.from(v.sealed!, "base64").includes(Buffer.from("RIFF"))).toBe(false);
   expect(() => download(v, { ...auth, tenant: "other" }, 1, secret)).toThrow();
   expect(() => download(v, { ...auth, owner: false }, 1, secret)).toThrow();
@@ -111,4 +116,22 @@ it("retains literal caller evidence and never turns a proposal into a confirmed 
     expect(result.topic).toBeNull();
     expect(result.callback).not.toBe(true);
   }
+});
+
+it("requires a separate disclosure, binds purpose and withdraws recording access", () => {
+  const v = createRecording(auth, true, issueNotice(auth, 100), 110, secret);
+  expect(v.consent).toMatchObject({
+    basis: "explicit permission",
+    purpose: "trial playback",
+    at: 110,
+    disclosedAt: 100,
+    notice: "synthetic-recording-v2",
+  });
+  expect(() => withdrawRecording(v, { ...auth, owner: false }, 115)).toThrow();
+  expect(() => withdrawRecording(v, { ...auth, tenant: "other" }, 115)).toThrow();
+  expect(v.sealed).not.toBeNull();
+  withdrawRecording(v, auth, 120);
+  expect(v.sealed).toBeNull();
+  expect(v.audit.at(-1)).toEqual({ actor: auth.actor, at: 120, event: "withdrawn" });
+  expect(() => download(v, auth, 121, secret)).toThrow();
 });

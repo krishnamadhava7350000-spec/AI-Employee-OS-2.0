@@ -65,26 +65,66 @@ export function measure(wav: Buffer) {
   };
 }
 type Authorization = { tenant: string; actor: string; owner: boolean };
-type Access = { actor: string; at: number; event: "created" | "downloaded" | "expired" };
+type Access = { actor: string; at: number; event: "created" | "downloaded" | "expired" | "withdrawn" };
 export type Vault = {
   tenant: string;
   expires: number;
   sealed: string | null;
-  consent: { at: number; actor: string; notice: string };
+  consent: {
+    at: number;
+    actor: string;
+    notice: string;
+    disclosedAt?: number;
+    basis?: string;
+    purpose?: string;
+  };
   audit: Access[];
 };
 function derive(secret: string, tenant: string) {
   if (secret.length < 32) throw Error("Missing recording key");
   return Buffer.from(hkdfSync("sha256", secret, tenant, "aios/synthetic-stereo/v1", 32));
 }
+export type TrialNotice = { actor: string; tenant: string; version: string; at: number };
+const noticeVersion = "synthetic-recording-v2";
+export function issueNotice(auth: Authorization, now: number): TrialNotice {
+  if (!auth.owner || !auth.actor || !auth.tenant || !Number.isSafeInteger(now)) throw Error("Owner required");
+  return { actor: auth.actor, tenant: auth.tenant, at: now, version: noticeVersion };
+}
+export function withdrawRecording(v: Vault, auth: Authorization, now: number) {
+  if (
+    !auth.owner ||
+    !auth.actor ||
+    !auth.tenant ||
+    auth.tenant !== v.tenant ||
+    !v.sealed ||
+    !Number.isSafeInteger(now) ||
+    now < v.consent.at
+  )
+    throw Error("Recording unavailable");
+  v.sealed = null;
+  v.audit.push({ actor: auth.actor, at: now, event: "withdrawn" });
+}
 export function createRecording(
   auth: Authorization,
   permission: boolean,
-  disclosed: boolean,
+  notice: TrialNotice | undefined,
   now: number,
   key: string,
 ): Vault {
-  if (!auth.owner || !auth.actor || !auth.tenant || !permission || !disclosed)
+  if (
+    !auth.owner ||
+    !auth.actor ||
+    !auth.tenant ||
+    permission !== true ||
+    !notice ||
+    notice.actor !== auth.actor ||
+    notice.tenant !== auth.tenant ||
+    notice.version !== noticeVersion ||
+    !Number.isSafeInteger(notice.at) ||
+    !Number.isSafeInteger(now) ||
+    now < notice.at ||
+    now - notice.at >= 600000
+  )
     throw Error("Recording consent and disclosure required");
   const nonce = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", derive(key, auth.tenant), nonce);
@@ -95,7 +135,14 @@ export function createRecording(
     tenant: auth.tenant,
     expires,
     sealed: Buffer.concat([nonce, cipher.getAuthTag(), encrypted]).toString("base64"),
-    consent: { actor: auth.actor, at: now, notice: "synthetic-recording-v1" },
+    consent: {
+      actor: auth.actor,
+      at: now,
+      notice: notice.version,
+      disclosedAt: notice.at,
+      basis: "explicit permission",
+      purpose: "trial playback",
+    },
     audit: [{ actor: auth.actor, at: now, event: "created" }],
   };
 }

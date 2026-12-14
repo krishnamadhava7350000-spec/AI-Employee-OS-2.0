@@ -554,12 +554,31 @@ export default async function StudioPage({
                     <p className="text-xs">
                       Refresh the studio after downloading to see the updated access history.
                     </p>
+                    <Action op="withdraw" label="Withdraw permission and remove audio">
+                      <p>Downloaded copies remain on the device.</p>
+                    </Action>
+                  </>
+                ) : s.notice?.actor === auth.actor && s.now - s.notice.at < 600000 ? (
+                  <>
+                    <p>Notice delivered at {ist(s.notice.at)} IST. Decide within ten trial minutes.</p>
+                    <Action op="record" label="Create test recording">
+                      <Check name="permission">Consent received for this fixture</Check>
+                    </Action>
+                    <Action op="refuse" label="Decline recording" />
                   </>
                 ) : (
-                  <Action op="record" label="Create test recording">
+                  <Action op="disclose" label="Save notice delivery">
+                    <p>
+                      Trial notice v2 · This AI assistant can save test audio for playback by workspace owners
+                      for up to 90 trial days. You can decline or withdraw permission at any time.
+                    </p>
                     <Check name="disclosed">Recording notice delivered</Check>
-                    <Check name="permission">Consent received for this fixture</Check>
                   </Action>
+                )}
+                {s.vault?.consent.basis && (
+                  <p>
+                    Basis · {s.vault.consent.basis} for {s.vault.consent.purpose}
+                  </p>
                 )}
                 {s.vault?.audit.slice(-6).map((entry, i) => (
                   <p key={i}>
@@ -578,7 +597,10 @@ export default async function StudioPage({
               </Box>
               <Box title="Media and call notes">
                 <MediaPreview />
-                <p>Use short English statements as in the sample. Unrecognized details stay empty. These notes never change consent or place a call.</p>
+                <p>
+                  Use short English statements as in the sample. Unrecognized details stay empty. These notes
+                  never change consent or place a call.
+                </p>
                 <Action op="extract" label="Extract call notes">
                   <label className="field-label">
                     Fictional caller statement

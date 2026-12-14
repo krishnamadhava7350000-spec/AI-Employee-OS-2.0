@@ -26,6 +26,8 @@ import {
 import {
   mailboxTone,
   syntheticMailbox,
+  issueNotice,
+  withdrawRecording,
   createRecording,
   expireRecording,
   callNotes,
@@ -51,7 +53,7 @@ export async function operate(form: FormData) {
     switch (op) {
       case "reset":
         if (field("confirm") !== "yes") throw new TrialError("Confirm the reset first.");
-        for (const k of ["vault", "report", "route"] as const) delete s[k];
+        for (const k of ["notice", "vault", "report", "route"] as const) delete s[k];
         Object.assign(s, initial(auth.tenant));
         break;
       case "checkout":
@@ -311,22 +313,38 @@ export async function operate(form: FormData) {
           "Store write · " + (await writeStore(s.store, "case-1", async () => field("timeout") !== "yes")),
         );
         break;
+      case "disclose":
+        if (s.vault?.sealed || field("disclosed") !== "yes")
+          throw new TrialError("Confirm delivery of the test notice.");
+        s.notice = issueNotice(auth, s.now);
+        trace(s, "Trial recording notice delivered");
+        break;
+      case "refuse":
+        if (!s.notice || s.notice.actor !== auth.actor) throw new TrialError("Review the test notice first.");
+        delete s.notice;
+        trace(s, "Recording refused · no audio created");
+        break;
+      case "withdraw":
+        if (!s.vault) throw new TrialError("No recording is available.");
+        withdrawRecording(s.vault, auth, s.now);
+        delete s.notice;
+        trace(s, "Recording consent withdrawn · stored audio removed");
+        break;
       case "record": {
         if (s.vault?.sealed) throw new TrialError("A recording is already retained.");
         s.vault = createRecording(
           auth,
           field("permission") === "yes",
-          field("disclosed") === "yes",
+          s.notice,
           s.now,
           process.env.SUPABASE_SERVICE_ROLE_KEY!,
         );
+        delete s.notice;
         trace(s, "Generated a private stereo fixture");
         break;
       }
       case "extract": {
-        s.report = JSON.stringify(
-          callNotes([{ speaker: "caller", text: field("line").slice(0, 300) }]),
-        );
+        s.report = JSON.stringify(callNotes([{ speaker: "caller", text: field("line").slice(0, 300) }]));
         trace(s, "Structured outcome updated");
         break;
       }
