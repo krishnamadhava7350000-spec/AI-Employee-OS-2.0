@@ -74,3 +74,15 @@ export function stripUnrequestedSignOff(text: string): string {
   }
   return remaining;
 }
+
+export function leadOpening(employee: string, organization: string, lead: { name: string; course: string }) {
+  const name = lead.name.trim(), course = lead.course.trim();
+  if (name.length > 80 || course.length > 100 ||
+      (name && !/^[\p{L}\p{M} .’'-]+$/u.test(name)) ||
+      (course && !/^[\p{L}\p{M}\p{N} .+#&()’'-]+$/u.test(course))) {
+    throw Error("Check the name and course. Use a short, fictional example.");
+  }
+  const hello = name ? "Hello " + name : "Hello";
+  const subject = course ? "about the " + course + " course" : "to tell you about our courses";
+  return `${hello}, I’m ${employee}, the AI assistant from ${organization}. I’m calling ${subject}. Is now a good time for a quick introduction?`;
+}

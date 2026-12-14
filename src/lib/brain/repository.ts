@@ -1,10 +1,12 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { revisionSchema, type ProfileRevision } from "@/lib/data/revisions";
 import { AppError } from "@/lib/errors";
 import type { EmployeeRecord } from "@/lib/data/employees";
 
 export type ConversationRecord = {
+  revision?: ProfileRevision;
   id: string;
   organizationId: string;
   employeeId: string;
@@ -44,6 +46,7 @@ export type ActionRecord = {
 };
 
 type ConversationRow = {
+  version: unknown;
   id: string;
   organization_id: string;
   employee_id: string;
@@ -84,6 +87,7 @@ function mapConversation(row: ConversationRow): ConversationRecord {
     organizationId: row.organization_id,
     employeeId: row.employee_id,
     sessionId: row.session_id,
+    revision: revisionSchema.parse(row.version),
     channel: row.channel as "web" | "internal" | "phone",
     status: row.status as ConversationRecord["status"],
   };
@@ -107,10 +111,13 @@ function mapAction(row: ActionRow): ActionRecord {
   };
 }
 
+const conversationColumns =
+  "id,organization_id,employee_id,session_id,channel,status,version:employee_revisions!conversation_revision_fk(revision,trial,profile)";
+
 export async function createConversation(
   service: SupabaseClient,
   employee: EmployeeRecord,
-  options: { channel: "web" | "internal"; sessionId?: string },
+  options: { channel: "web" | "internal"; sessionId?: string; revision?: number },
 ): Promise<ConversationRecord> {
   const { data, error } = await service
     .from("conversations")
@@ -119,9 +126,10 @@ export async function createConversation(
       employee_id: employee.id,
       session_id: options.sessionId ?? null,
       channel: options.channel,
+      ...(options.revision && { profile_revision: options.revision }),
     })
     .select(
-      "id, organization_id, employee_id, session_id, channel, status",
+      conversationColumns,
     )
     .single();
 
@@ -136,7 +144,7 @@ export async function getConversationById(
 ): Promise<ConversationRecord | null> {
   const { data, error } = await service
     .from("conversations")
-    .select("id, organization_id, employee_id, session_id, channel, status")
+    .select(conversationColumns)
     .eq("id", conversationId)
     .eq("organization_id", organizationId)
     .maybeSingle();
@@ -155,7 +163,7 @@ export async function getConversationBySession(
 ): Promise<ConversationRecord | null> {
   const { data, error } = await service
     .from("conversations")
-    .select("id, organization_id, employee_id, session_id, channel, status")
+    .select(conversationColumns)
     .eq("session_id", input.sessionId)
     .eq("employee_id", input.employeeId)
     .eq("organization_id", input.organizationId)

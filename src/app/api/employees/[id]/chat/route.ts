@@ -1,3 +1,4 @@
+import { canManageOrganization } from "@/lib/auth/roles";
 import { NextResponse } from "next/server";
 import { apiError, readJson } from "@/lib/api/respond";
 import { getOrganizationContext } from "@/lib/auth/session";
@@ -70,6 +71,9 @@ export async function POST(
       });
     }
 
+    if (parsed.data.revision && !canManageOrganization(session.role)) {
+      throw new AppError("forbidden", "Only managers can preview a revision");
+    }
     let conversation;
     if (parsed.data.conversationId) {
       const existing = await getConversationById(
@@ -80,7 +84,9 @@ export async function POST(
       if (
         !existing ||
         existing.employeeId !== employee.id ||
-        existing.channel !== "internal"
+        existing.channel !== "internal" ||
+        (existing.revision?.trial && !canManageOrganization(session.role)) ||
+        (parsed.data.revision && existing.revision?.revision !== parsed.data.revision)
       ) {
         throw new AppError("not_found", "Playground conversation not found", {
           publicMessage: "That conversation could not be found.",
@@ -89,7 +95,7 @@ export async function POST(
       conversation = existing;
     } else {
       conversation = await createConversation(service, employee, {
-        channel: "internal",
+        channel: "internal", revision: parsed.data.revision,
       });
     }
 

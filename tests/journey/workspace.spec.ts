@@ -1,28 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { expect, test, type Page } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
-
-async function owner(page: Page) {
-  const url = "http://127.0.0.1:56321";
-  expect(process.env.TEST_CUSTOMER_JOURNEY).toBe("1");
-  expect(process.env.NEXT_PUBLIC_SUPABASE_URL).toBe(url);
-  const auth = { persistSession: false, autoRefreshToken: false };
-  const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth });
-  const client = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth });
-  const email = randomUUID() + "@example.test", password = randomUUID();
-  const user = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-  expect(user.error).toBeNull();
-  expect((await client.auth.signInWithPassword({ email, password })).error).toBeNull();
-  const org = await client.rpc("create_organization", { p_name: "Test team", p_slug: "test-" + randomUUID() });
-  expect(org.error).toBeNull();
-  await page.goto("/login");
-  await page.locator("#email").fill(email);
-  await page.locator("#password").fill(password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL("/dashboard", { timeout: 15000 });
-  return { admin, client, organization_id: org.data as string, created_by: user.data.user!.id };
-}
+import { expect, test } from "@playwright/test";
+import { owner } from "./owner";
 
 test("a manager edits a graph, simulates an outage and branches without replacing the original", async ({ page }) => {
   test.setTimeout(60_000);
@@ -219,4 +198,87 @@ test("a manager previews, edits and saves a bilingual receptionist without chang
   await page.goto("/employees/" + data.id + "/playground");
   await page.getByRole("button", { name: "Read greeting aloud" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-voice", "1.09/1.10/Hello from Asha.");
+});
+
+test("server-to-server CRM retries create one manual review without consent, and status requires that employee's key", async ({page,request})=>{
+  test.setTimeout(90_000);
+  const {admin,client,organization_id,created_by}=await owner(page);
+  const row=await admin.from("ai_employees").insert({organization_id,created_by,name:"Advisor",role_title:"Sales",persona:"Answer about courses."}).select("id").single();
+  expect(row.error).toBeNull();
+  const endpoint="/api/intake/"+row.data!.id;
+  await page.goto("/leads");
+  await page.getByRole("link",{name:"Lead intake"}).click();
+  page.once("dialog",dialog=>dialog.accept());
+  await page.getByRole("button",{name:"Generate new key"}).click();
+  const key=await page.getByLabel("One-time intake key").inputValue();
+  const headers={authorization:"Bearer "+key};
+  await page.getByRole("button",{name:"Hide permanently"}).click();
+  const data={source:"crm",eventId:"seed_1",contact:{fullName:"Test Lead",mobile:"9999999999",interest:"Design"}};
+  expect((await request.post(endpoint,{data})).status()).toBe(401);
+  expect((await request.post(endpoint,{headers:{authorization:"Bearer "+"x".repeat(43)},data})).status()).toBe(401);
+  expect((await request.post(endpoint,{headers,data:{...data,consent:true}})).status()).toBe(400);
+  const results=await Promise.all(Array.from({length:8},()=>request.post(endpoint,{headers,data})));
+  expect(results.map(r=>r.status()).sort()).toEqual([200,200,200,200,200,200,200,201]);
+  const bodies=await Promise.all(results.map(r=>r.json()));
+  const reference=bodies[0].reference;
+  expect(new Set(bodies.map(b=>b.reference)).size).toBe(1);
+  const url=endpoint+"?reference="+reference;
+  expect(await (await request.get(url,{headers})).json()).toEqual({kind:"status",reference,status:"pending"});
+  const rows=await client.from("intake_tasks").select("id,course,source,status").eq("organization_id",organization_id);
+  expect(rows.data).toEqual([{id:reference,course:"Design",source:"crm",status:"pending"}]);
+  expect((await client.from("campaign_leads").select("name,phone,consent_at").eq("organization_id",organization_id)).data)
+    .toEqual([{name:"Test Lead",phone:"+919999999999",consent_at:null}]);
+  const form={source:"form",eventId:"form_1",phone:"9888888888",name:"Second Lead",course:"History"};
+  const second=await request.post(endpoint,{headers,data:form});
+  expect(second.status()).toBe(201);
+  const formTask=await client.from("intake_tasks").select("course,source").eq("id",(await second.json()).reference).single();
+  expect(formTask.data).toEqual({source:"form",course:"History"});
+  await page.reload();
+  await page.locator("form").filter({hasText:"Test Lead"}).getByRole("button",{name:"Mark reviewed"}).click();
+  await expect(page.getByText(/Review complete/)).toBeVisible();
+  expect((await (await request.get(url,{headers})).json()).status).toBe("reviewed");
+  page.once("dialog",dialog=>dialog.accept());
+  await page.getByRole("button",{name:"Disable key"}).click();
+  await expect(page.getByText("Key disabled.")).toBeVisible();
+  expect((await request.get(url,{headers})).status()).toBe(401);
+});
+
+test("an unverified booking stays unresolved in conversation review and analytics", async ({ page }) => {
+  const { admin, organization_id, created_by } = await owner(page);
+  const employee = await admin.from("ai_employees").insert({
+    organization_id, created_by, name: "Mira", role_title: "Bookings", persona: "Help with bookings.",
+  }).select("id").single();
+  expect(employee.error).toBeNull();
+  const employee_id = employee.data!.id;
+  const session = await admin.from("conversations").insert({
+    organization_id, employee_id, channel: "phone",
+  }).select("id").single();
+  expect(session.error).toBeNull();
+  const conversation_id = session.data!.id;
+  const action = await admin.from("brain_actions").insert({
+    employee_id, organization_id, conversation_id, tool_name: "book_calendar_slot",
+    status: "executed", arguments: {}, execution_result: { verified: true },
+  });
+  expect(action.error).toBeNull();
+  await page.goto("/conversations/" + conversation_id);
+  const review = page.getByRole("region", { name: "Outcome review" });
+  await expect(review.getByText("Outcome · Unresolved")).toBeVisible();
+  await review.getByText("Diagnose latest unverified booking").click();
+  await expect(review.getByText(/No calendar slot matches/)).toBeVisible();
+  const exported = page.waitForEvent("download");
+  await review.getByRole("link", { name: "Download regression case" }).click();
+  const download = await exported;
+  expect(await readFile(await download.path(), "utf8")).toBe(
+    "select public.booking_check('executed',true,null) = 'missing_slot' as reproduced;\n",
+  );
+  await review.getByLabel("Sentiment").selectOption("positive");
+  await review.getByRole("button", { name: "Save review" }).click();
+  await expect(review.getByText(/positive sentiment · Unresolved/)).toBeVisible();
+  await page.reload();
+  await expect(review.getByText(/positive sentiment · Unresolved/)).toBeVisible();
+  await page.goto("/analytics?days=7");
+  const stats = page.getByRole("region", { name: "Conversation outcomes" });
+  await expect(stats.getByText("Outcomes across 1 customer conversation", { exact: true })).toBeVisible();
+  await expect(stats.locator("div").filter({hasText:"Verified booking"}).locator("dd")).toHaveText("0");
+  await expect(stats.locator("div").filter({hasText:"Unresolved"}).locator("dd")).toHaveText("1");
 });

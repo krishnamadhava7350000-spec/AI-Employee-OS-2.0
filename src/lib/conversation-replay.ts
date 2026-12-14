@@ -10,7 +10,7 @@ const states: Readonly<Record<string, { label: string; className: string }>> = {
   proposed: { label: "Awaiting approval", className: "badge badge-warn" },
   confirmed: { label: "Approved", className: "badge" },
   executing: { label: "Running", className: "badge" },
-  executed: { label: "Verified", className: "badge badge-accent" },
+  executed: { label: "Executed", className: "badge badge-accent" },
   failed: { label: "Failed", className: "badge badge-warn" },
   uncertain: { label: "Outcome uncertain", className: "badge badge-warn" },
   cancelled: { label: "Cancelled", className: "badge" },

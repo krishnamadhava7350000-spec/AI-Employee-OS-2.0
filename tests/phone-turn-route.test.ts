@@ -5,6 +5,9 @@ const { rpc, runBrain, getEmployee } = vi.hoisted(() => ({
   rpc: vi.fn(), runBrain: vi.fn(), getEmployee: vi.fn(),
 }));
 vi.mock("@/lib/supabase/service", () => ({ createSupabaseServiceClient: () => ({ rpc }) }));
+vi.mock("@/lib/brain/repository", () => ({ getConversationById: async () => ({
+  id: conversation, organizationId: organization, employeeId: employee, channel: "phone", status: "open",
+}) }));
 vi.mock("@/lib/brain", () => ({ runBrain }));
 vi.mock("@/lib/data/employees", () => ({ getEmployee }));
 vi.mock("@/lib/data/orgs", () => ({ getOrganizationName: async () => "Acme" }));

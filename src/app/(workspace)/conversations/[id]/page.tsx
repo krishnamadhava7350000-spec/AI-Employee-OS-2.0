@@ -1,3 +1,4 @@
+import { OutcomeReview } from "@/components/workspace/outcomes";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -85,6 +86,7 @@ export default async function ConversationDetailPage({
         }
       />
 
+      <OutcomeReview context={context} id={id} notice={search.review} />
       <ConversationReplay
         key={`${id}-${transcriptPage}`}
         page={transcriptPage}

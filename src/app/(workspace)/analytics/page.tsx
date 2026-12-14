@@ -1,3 +1,4 @@
+import { OutcomeTotals } from "@/components/workspace/outcomes";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/workspace/page-header";
@@ -143,7 +144,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader title="Analytics" description="Track customer activity, verified bookings and handoffs, and recorded call time by employee."
+      <PageHeader title="Analytics" description="Track customer activity, tool results, and recorded call time by employee."
         actions={<div className="flex flex-wrap gap-2"><nav className="flex flex-wrap gap-1" aria-label="Reporting period">
           {ANALYTICS_PERIODS.map((days) => (
             <Link key={days} href={`/analytics?days=${days}`} prefetch={false}
@@ -155,6 +156,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         </nav>{canManageBilling(context.role) && <Link href="/billing" className="btn btn-sm btn-ghost">Billing review</Link>}</div>} />
       {report && totals ? (
         <div className="grid gap-5">
+          <OutcomeTotals context={context} days={period} />
           <p className="text-sm text-muted">
             <time dateTime={report.start_date}>{formatDay(report.start_date)}</time>–<time dateTime={report.end_date}>{formatDay(report.end_date)}</time> · India Standard Time
           </p>
@@ -164,7 +166,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
               <dd className="mt-2 text-3xl font-semibold tabular-nums">{number.format(totals.customers)}</dd>
             </div>
             <div className="panel p-4">
-              <dt className="text-sm text-muted">Verified bookings and handoffs</dt>
+              <dt className="text-sm text-muted">Bookings and handoffs marked verified by tools</dt>
               <dd className="mt-2 text-3xl font-semibold tabular-nums">{number.format(totals.actions)}</dd>
             </div>
             <div className="panel p-4">

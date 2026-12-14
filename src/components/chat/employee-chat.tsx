@@ -35,6 +35,7 @@ export function EmployeeChat({
   mode,
   publicId,
   employeeId,
+  revision,
   voiceProfile,
   employeeName,
   greeting,
@@ -45,6 +46,7 @@ export function EmployeeChat({
   mode: "public" | "internal";
   publicId?: string;
   employeeId?: string;
+  revision?: number;
   voiceProfile?: VoiceProfile;
   employeeName: string;
   greeting: string;
@@ -241,6 +243,7 @@ export function EmployeeChat({
         },
         body: JSON.stringify({
           message: content,
+          ...(mode === "internal" && revision && { revision }),
           ...(mode === "public" && { turnId }),
           ...(conversationId ? { conversationId } : {}),
           ...(callDirection ? { callDirection } : {}),

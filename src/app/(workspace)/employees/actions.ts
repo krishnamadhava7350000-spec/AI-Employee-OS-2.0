@@ -135,6 +135,21 @@ export async function updateEmployeeAction(formData: FormData): Promise<void> {
   if (!updatedAt || !Number.isFinite(Date.parse(updatedAt))) {
     fail(path, "Reload the employee before saving changes.");
   }
+  if (field(formData, "intent") === "trial") {
+    const draft = parsed.data;
+    const result = await context.supabase.rpc("stage_employee_profile", {
+      p_org: context.activeOrganization.id, p_employee: employeeId, p_stamp: updatedAt,
+      p_profile: {
+        name: draft.name, role_title: draft.roleTitle, greeting: draft.greeting,
+        persona: draft.persona, languages: draft.languages, goals: draft.goals, tone: draft.tone,
+        escalation_message: draft.escalationMessage, voice_profile: draft.voiceProfile, capture_fields: draft.captureFields,
+      },
+    });
+    if (result.error || typeof result.data !== "number") fail(path, "Could not stage this profile. Reload the latest settings and check your fields.");
+    revalidatePath(path);
+    redirect(path + "/playground?revision=" + result.data);
+  }
+
   const documents = selectedDocuments(formData, parsed.data.knowledgeAccess, path);
 
   try {
@@ -248,4 +263,25 @@ export async function deleteEmployeeAction(formData: FormData): Promise<void> {
   revalidatePath("/employees");
   revalidatePath("/dashboard");
   redirect("/employees");
+}
+
+export async function releaseEmployeeProfile(form: FormData) {
+  const context = await requireOrganizationContext();
+  const id = field(form, "employeeId");
+  const revision = Number(field(form, "revision"));
+  if (!canManageOrganization(context.role) || !employeeIdSchema.safeParse(id).success ||
+      !Number.isSafeInteger(revision) || revision < 1 || field(form, "organizationId") !== context.activeOrganization.id) {
+    fail("/employees", "Check your workspace and manager permissions.");
+  }
+  const path = "/employees/" + id;
+  const { error } = await context.supabase.rpc("release_employee_profile", {
+    p_org: context.activeOrganization.id, p_employee: id,
+    p_revision: revision, p_stamp: field(form, "updatedAt"),
+  });
+  if (error) fail(path, error.code === "23514" ? "Test the staged version in the Playground and review a successful reply first." :
+    "The profile changed or is unavailable. Reload the latest settings before trying again.");
+  revalidatePath(path);
+  revalidatePath("/employees");
+  revalidatePath("/dashboard");
+  redirect(path + "?saved=1");
 }

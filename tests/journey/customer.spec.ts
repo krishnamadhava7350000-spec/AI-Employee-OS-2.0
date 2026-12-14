@@ -1,3 +1,4 @@
+import { owner } from "./owner";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
@@ -35,12 +36,18 @@ function inference() {
     }
 
     const wantsHandoff = body.messages.at(-1).content === handoff;
+    const prompt = body.messages[0].content as string;
+    const query = body.messages.at(-1).content as string;
+    const responseText = query === "Which profile?"
+      ? (prompt.includes("You are VersionB,") ? "Profile B" : "Profile A")
+      : query.includes("Larkspur") ? (prompt.includes(rare) ? rare : prompt.includes("obsolete basement") ? "obsolete basement" : "No verified fact.")
+      : raw.includes(answer) ? answer : "I need approved hours.";
     const message = wantsHandoff
       ? { role: "assistant", content: "", tool_calls: [{
           id: "follow-up", type: "function",
           function: { name: "request_human_handoff", arguments: JSON.stringify({ reason }) },
         }] }
-      : { role: "assistant", content: raw.includes(answer) ? answer : "I need approved hours." };
+      : { role: "assistant", content: responseText };
     const choice = { finish_reason: wantsHandoff ? "tool_calls" : "stop", message };
     response.end(JSON.stringify({ model: body.model, choices: [choice] }));
   });
@@ -211,4 +218,100 @@ test("a same-browser recovery link changes the password and requires a new login
   await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL("/onboarding");
+});
+
+const rare = "The Larkspur locker is on floor seven.";
+test("manager stages, compares, promotes and rolls back profiles while ongoing sessions keep their greetings",async ({page,baseURL})=>{
+  test.setTimeout(120_000);
+  const provider=inference();
+  try {
+    await listen(provider,4191);
+    const { admin, organization_id }=await owner(page);
+    await page.goto("/employees/new");
+    await page.locator("#name").fill("VersionA");
+    await page.getByRole("button",{name:"Create employee",exact:true}).click();
+    await expect(page.getByText("Employee created in draft.",{exact:false})).toBeVisible();
+    const {data}=await admin.from("ai_employees").select("id").eq("organization_id",organization_id).single();
+    const path="/employees/"+data!.id;
+    const turn=async (expected:string, conversationId?:string, revision?:number)=>{
+      const response=await page.request.post("/api"+path+"/chat",{headers:{origin:baseURL!}, data:{message:"Which profile?",conversationId,revision}});
+      expect(response.status()).toBe(200);
+      const result=await response.json();
+      expect(result.reply.text).toBe(expected);
+      return result.conversationId as string;
+    };
+    const first=await turn("Profile A");
+    await page.locator("#name").fill("VersionB");
+    await page.locator("#greeting").fill("Testing the second version.");
+    await page.getByRole("button",{name:"Stage profile for testing"}).click();
+    await expect(page).toHaveURL(path+"/playground?revision=2");
+    await expect(page.getByText(/Private preview of version 2/)).toBeVisible();
+    await turn("Profile A");
+    await turn("Profile B",undefined,2);
+    await page.goto(path);
+    const change=async (version:number,verb:string,expected:string) => {
+      await page.locator("summary").filter({hasText:"v"+version+" ·"}).click();
+      page.once("dialog",dialog=>dialog.accept());
+      await page.getByRole("button",{name:verb+" v"+version,exact:true}).click();
+      await expect(page.locator("#name")).toHaveValue(expected);
+    };
+    await change(2,"Promote","VersionB");
+    const second=await turn("Profile B");
+    await turn("Profile A",first);
+    await change(1,"Restore","VersionA");
+    await turn("Profile A");
+    await turn("Profile B",second);
+    await turn("Profile A",first);
+    await page.goto(path+"/playground?practice=outbound");
+    await page.getByLabel("Lead name").fill("Sita");
+    await page.getByLabel("Course",{exact:true}).fill("Design");
+    await page.getByRole("button",{name:"Test introduction"}).click();
+    await expect(page.getByText(/Hello Sita,.*about the Design course/)).toBeVisible({timeout:12000});
+    await page.getByLabel("Lead name").fill("");
+    await page.getByLabel("Course",{exact:true}).fill("");
+    await page.getByRole("button",{name:"Test introduction"}).click();
+    await expect(page.getByText(/Hello,.*about our courses/)).toBeVisible({timeout:12000});
+  } finally { provider.closeAllConnections();provider.close(); }
+});
+
+test("an approved fact answers from 500 items and a rejected or withdrawn fact never reaches the model",async ({page,baseURL})=>{
+  test.setTimeout(90_000);
+  const provider=inference();
+  try {
+    await listen(provider,4191);
+    const {admin,client,organization_id,created_by}=await owner(page);
+    const save=await admin.from("ai_employees").insert({organization_id,created_by,name:"Library",role_title:"Assistant",persona:"Answer from the library."}).select("id").single();
+    expect(save.error).toBeNull();
+    const ask=async (expected:string)=>{
+      const response=await page.request.post("/api/employees/"+save.data!.id+"/chat",{headers:{origin:baseURL!},data:{message:"Where is the Larkspur locker?"}});
+      expect(response.status()).toBe(200);
+      const {reply}=await response.json();
+      expect(reply.text).toBe(expected);
+      expect(reply.citations).toEqual(expected===rare?[{title:"Approved fact"}]:[]);
+    };
+    await page.goto("/knowledge");
+    await page.getByRole("link",{name:"Review facts"}).click();
+    await page.locator("#facts").fill(rare+"\nThe Larkspur locker is in the obsolete basement.");
+    await page.getByRole("button",{name:"Submit for review"}).click();
+    await expect(page.getByText("2 pending")).toBeVisible();
+    await ask("No verified fact.");
+    await page.getByRole("article").filter({hasText:"obsolete basement"}).getByText("Reject",{exact:true}).click();
+    await expect(page.getByText("1 pending")).toBeVisible();
+    await page.getByRole("button",{name:"Approve",exact:true}).click();
+    await expect(page.getByText("0 pending")).toBeVisible();
+    const batch=await client.rpc("propose_facts",{p_org:organization_id,p_items:Array.from({length:499},(_,i)=>"Service manual "+i)});
+    expect(batch.error).toBeNull();
+    // Seeding the remaining approvals uses a disposable DB manager through the same RPC.
+    const ids=batch.data as string[];
+    for(let i=0;i<ids.length;i+=12) {
+      const replies=await Promise.all(ids.slice(i,i+12).map(p_id=>client.rpc("review_fact",{p_org:organization_id,p_id,p_approve:true})));
+      expect(replies.every(x=>!x.error)).toBe(true);
+    }
+    const count=await client.from("reviewed_facts").select("id",{count:"exact",head:true}).eq("organization_id",organization_id).eq("status","approved");
+    expect(count.count).toBe(500);
+    await ask(rare);
+    await page.getByRole("button",{name:"Withdraw",exact:true}).click();
+    await expect(page.getByText(/Fact excluded/)).toBeVisible();
+    await ask("No verified fact.");
+  } finally { provider.closeAllConnections();provider.close(); }
 });

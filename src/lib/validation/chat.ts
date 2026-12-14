@@ -27,6 +27,7 @@ export const publicChatRequestSchema = z.object({
 
 export const internalChatRequestSchema = z.object({
   message: internalMessageSchema,
+  revision: z.number().int().positive().max(2147483647).optional(),
   conversationId: uuidSchema.optional(),
   callDirection: z.enum(CALL_DIRECTIONS).optional(),
   requestedCallback: z.literal(true).optional(),

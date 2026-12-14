@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PageLinks } from "@/components/workspace/page-links";
 import { pageNumber } from "@/lib/data/pages";
 import type { Metadata } from "next";
@@ -63,6 +64,7 @@ export default async function KnowledgePage({
         }
       />
 
+      {canManage && <Link href="/knowledge/facts" className="btn btn-primary btn-sm mb-4">Review facts</Link>}
       {saved === "duplicate" && (
         <div className="notice notice-success mb-4" role="status">
           That document is already indexed. The existing copy was kept.

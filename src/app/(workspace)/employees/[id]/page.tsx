@@ -1,3 +1,4 @@
+import { ProfileHistory } from "@/components/workspace/profile-history";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -151,7 +152,7 @@ export default async function EmployeeDetailPage({
               )}
             </section>
           ) : (
-            <EmployeeForm
+            <EmployeeForm key={employee.updatedAt}
               action={updateEmployeeAction}
               employeeId={employee.id}
               updatedAt={employee.updatedAt}
@@ -188,7 +189,10 @@ export default async function EmployeeDetailPage({
           )}
         </div>
 
-        <aside className="space-y-3">
+        <aside className="min-w-0 space-y-3">
+          {canManage && employee.status !== "archived" && (
+            <ProfileHistory employee={employee} client={context.supabase} />
+          )}
           <section className="panel">
             <div className="panel-head">
               <h2 className="text-[13.5px] font-medium">Public surface</h2>

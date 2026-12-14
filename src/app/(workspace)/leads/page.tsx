@@ -88,7 +88,7 @@ export default async function LeadsPage({ searchParams }: {
   return (
     <>
       <PageHeader title="Leads" description="Record Indian contacts, track progress, and manage permission for campaign calls."
-        actions={<Link href="/campaigns" className="btn btn-ghost">View campaigns</Link>} />
+        actions={<div className="flex flex-wrap gap-2"><Link href="/leads/intake" className="btn btn-primary">Lead intake</Link><Link href="/campaigns" className="btn btn-ghost">View campaigns</Link></div>} />
       {message && <p role="alert" className="notice notice-error mb-4">{message}</p>}
       {(params.saved === "created" || params.saved === "updated") && (
         <p role="status" className="notice mb-4">{params.saved === "created" ? "Lead added." : "Lead updated."}</p>

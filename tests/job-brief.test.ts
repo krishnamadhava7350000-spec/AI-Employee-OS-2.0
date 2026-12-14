@@ -42,3 +42,14 @@ it("uses only supported fields, asks permission for contact information and resp
   expect(employeeFormSchema.shape.captureFields.safeParse(["email", "email"]).success).toBe(false);
   expect(employeeFormSchema.shape.voiceProfile.safeParse("provider-key").success).toBe(false);
 });
+
+it("personalizes a synthetic lead without sending a request or printing missing fields", async () => {
+  const { leadOpening } = await import("@/lib/brain/call-rehearsal");
+  const render = (name:string,course:string) => leadOpening("Mira","School",{name,course});
+  expect(render("Sita","Design")).toContain("Hello Sita, I’m Mira, the AI assistant from School. I’m calling about the Design course.");
+  expect(render("","")).toContain("Hello, I’m Mira");
+  expect(render("రాణి","")).toContain("about our courses");
+  expect(render("","C++")).toContain("the C++ course");
+  expect(() => render("<script>","course")).toThrow();
+  expect(() => render("A","a".repeat(101))).toThrow();
+});

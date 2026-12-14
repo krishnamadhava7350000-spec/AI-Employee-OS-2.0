@@ -8,6 +8,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError, isAppError, ToolOutcomeUnknownError } from "@/lib/errors";
 import { embedQuery } from "@/lib/knowledge/embed";
+import { applyProfileRevision } from "@/lib/data/revisions";
 import { recordAuditEvent } from "@/lib/data/audit";
 import { recordProviderUsage } from "@/lib/data/provider-usage";
 import {
@@ -90,12 +91,12 @@ function actionView(
 export async function runBrain(input: BrainInput): Promise<BrainReply> {
   const {
     service,
-    employee,
     organizationName,
     conversation,
     channel,
     actor,
   } = input;
+  const employee = applyProfileRevision(input.employee, conversation.revision);
 
   const callDirection = channel === "phone" ? (input.callDirection ?? "inbound") : channel === "internal" ? input.callDirection : undefined;
   const requestedCallback = callDirection === "outbound" && (channel === "phone" || input.requestedCallback === true);
@@ -120,7 +121,7 @@ export async function runBrain(input: BrainInput): Promise<BrainReply> {
     conversationId: conversation.id,
     role: "user",
     content: userText,
-    metadata: { channel, risk: screen.risk, ...(callDirection && { callDirection }), ...(requestedCallback && { requestedCallback }) },
+    metadata: { channel, risk: screen.risk, profileRevision: conversation.revision?.revision, ...(callDirection && { callDirection }), ...(requestedCallback && { requestedCallback }) },
   });
 
   const audit = async (
@@ -695,12 +696,12 @@ export async function confirmBrainAction(
 ): Promise<BrainReply> {
   const {
     service,
-    employee,
     conversation,
     actionId,
     token,
     actor,
   } = input;
+  const employee = applyProfileRevision(input.employee, conversation.revision);
 
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
     throw new AppError("validation", "Invalid confirmation token", {

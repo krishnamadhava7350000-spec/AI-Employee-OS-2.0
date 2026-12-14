@@ -3481,4 +3481,562 @@ $$;
 revoke all on function public.launch_readiness_employee_brief() from public,anon,authenticated;
 grant execute on function public.launch_readiness_employee_brief() to service_role;
 
+-- ============================================================
+-- 20261213164500_employee_revisions.sql
+-- ============================================================
+
+-- Keep conversation behaviour stable. Access rules, tools and lifecycle always come
+-- from the current employee. Reverting an earlier profile cannot restore revoked access.
+create table public.employee_revisions (
+  employee_id uuid not null,
+  organization_id uuid not null,
+  revision integer not null check (revision>0),
+  profile jsonb not null,
+  trial boolean not null default false,
+  created_at timestamptz not null default now(),
+  created_by uuid default auth.uid(),
+  primary key (employee_id,organization_id,revision),
+  foreign key (employee_id,organization_id) references public.ai_employees(id,organization_id) on delete cascade
+);
+alter table public.employee_revisions enable row level security;
+revoke all on public.employee_revisions from public,anon,authenticated,service_role;
+grant select on public.employee_revisions to authenticated,service_role;
+create policy revision_managers on public.employee_revisions for select to authenticated
+using (public.is_org_admin(organization_id));
+
+create function public.employee_profile(e public.ai_employees) returns jsonb
+language sql immutable set search_path='' as $$
+  select jsonb_build_object('name',e.name,'role_title',e.role_title,'persona',e.persona,'tone',e.tone,
+    'languages',e.languages,'goals',e.goals,'greeting',e.greeting,'escalation_message',e.escalation_message,
+    'voice_profile',e.voice_profile,'capture_fields',e.capture_fields);
+$$;
+revoke all on function public.employee_profile(public.ai_employees) from public,anon,authenticated;
+create function public.capture_employee_revision() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+  if tg_op='UPDATE' and public.employee_profile(new)=public.employee_profile(old) then return new; end if;
+  insert into public.employee_revisions(employee_id,organization_id,revision,profile)
+    values(new.id,new.organization_id,coalesce((select max(revision) from public.employee_revisions
+      where employee_id=new.id and organization_id=new.organization_id),0)+1,public.employee_profile(new));
+  return new;
+end;
+$$;
+revoke all on function public.capture_employee_revision() from public,anon,authenticated;
+create trigger employee_revision_capture after insert or update on public.ai_employees
+for each row execute function public.capture_employee_revision();
+
+insert into public.employee_revisions(employee_id,organization_id,revision,profile,created_by)
+  select e.id,e.organization_id,1,public.employee_profile(e),null from public.ai_employees e on conflict do nothing;
+
+-- Pre-upgrade conversations start at the migration baseline. New conversations
+-- take the latest released profile unless a manager explicitly opens a private trial.
+alter table public.conversations add column profile_revision integer not null default 1;
+alter table public.conversations alter column profile_revision drop default;
+alter table public.conversations add constraint conversation_revision_fk
+  foreign key (employee_id,organization_id,profile_revision)
+  references public.employee_revisions(employee_id,organization_id,revision);
+create index conversation_revision_idx on public.conversations(employee_id,organization_id,profile_revision);
+create function public.pin_employee_revision() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+  if tg_op='UPDATE' then
+    if (old.profile_revision,old.organization_id,old.employee_id) is distinct from
+       (new.profile_revision,new.organization_id,new.employee_id) then
+      raise exception 'Conversation profile is immutable' using errcode='23514';
+    end if;
+    return new;
+  end if;
+  if new.profile_revision is not null and new.channel <> 'internal' then
+    raise exception 'Only internal sessions can choose a profile' using errcode='23514';
+  end if;
+  if new.profile_revision is null then
+    select max(revision) into new.profile_revision from public.employee_revisions
+      where employee_id=new.employee_id and organization_id=new.organization_id and not trial;
+    if new.profile_revision is null then raise exception 'Employee unavailable' using errcode='23503'; end if;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.pin_employee_revision() from public,anon,authenticated;
+create trigger conversation_pin before insert or update of profile_revision,organization_id,employee_id on public.conversations
+for each row execute function public.pin_employee_revision();
+
+create function public.stage_employee_profile(p_org uuid,p_employee uuid,p_stamp timestamptz,p_profile jsonb)
+returns integer language plpgsql security definer set search_path='' as $$
+declare
+  e public.ai_employees%rowtype;
+  v integer;
+begin
+  if public.is_org_admin(p_org) is not true then raise exception 'Manager required' using errcode='42501'; end if;
+  select * into e from public.ai_employees where id=p_employee and organization_id=p_org
+    and status <> 'archived' and updated_at=p_stamp for update;
+  if not found then raise exception 'Stale profile' using errcode='40001'; end if;
+  select * into e from jsonb_populate_record(e,p_profile);
+  if (length(trim(e.name)) between 2 and 80 and length(trim(e.role_title)) between 2 and 80
+    and length(trim(e.persona)) between 10 and 8000 and length(trim(e.tone)) between 2 and 80
+    and length(e.greeting) <=400 and length(trim(e.escalation_message)) between 2 and 400
+    and cardinality(e.languages) between 1 and 8 and cardinality(e.goals)<=10
+    and array_ndims(e.languages)=1 and coalesce(array_ndims(e.goals),1)=1
+    and not exists (select 1 from unnest(e.languages || e.goals) x where x is null or btrim(x)='')
+    and e.voice_profile in ('default','bright','warm','calm') and public.valid_employee_fields(e.capture_fields)
+    and pg_column_size(p_profile)<65536) is not true then
+    raise exception 'Invalid trial settings' using errcode='23514';
+  end if;
+  select coalesce(max(revision),0)+1 into v from public.employee_revisions
+    where employee_id=p_employee and organization_id=p_org;
+  insert into public.employee_revisions(employee_id,organization_id,revision,profile,trial)
+    values(p_employee,p_org,v,public.employee_profile(e),true);
+  return v;
+end;
+$$;
+
+create function public.release_employee_profile(p_org uuid,p_employee uuid,p_revision integer,p_stamp timestamptz)
+returns void language plpgsql security definer set search_path='' as $$
+declare
+  r public.employee_revisions%rowtype;
+  e public.ai_employees%rowtype;
+begin
+  if public.is_org_admin(p_org) is not true then raise exception 'Manager required' using errcode='42501'; end if;
+  perform 1 from public.ai_employees where organization_id=p_org and id=p_employee and updated_at=p_stamp
+    and status <> 'archived' for update;
+  if not found then raise exception 'Stale profile' using errcode='40001'; end if;
+  select * into strict r from public.employee_revisions
+    where employee_id=p_employee and organization_id=p_org and revision=p_revision;
+  if r.trial and not exists (
+    select 1 from public.conversations c join public.messages m
+      on c.organization_id=m.organization_id and c.id=m.conversation_id
+    where c.organization_id=p_org and c.employee_id=p_employee and c.profile_revision=p_revision
+      and c.channel='internal' and m.role='assistant' and m.metadata->>'blocked' is distinct from 'true'
+      and m.metadata->>'providerFailed' is distinct from 'true'
+  ) then raise exception 'Test this version in the Playground first' using errcode='23514'; end if;
+  select * into e from jsonb_populate_record(null::public.ai_employees,r.profile);
+  update public.ai_employees set name=e.name,role_title=e.role_title,persona=e.persona,
+    tone=e.tone,languages=e.languages,goals=e.goals,greeting=e.greeting,escalation_message=e.escalation_message,
+    voice_profile=e.voice_profile,capture_fields=e.capture_fields
+    where id=p_employee and organization_id=p_org;
+end;
+$$;
+revoke all on function public.stage_employee_profile(uuid,uuid,timestamptz,jsonb),
+  public.release_employee_profile(uuid,uuid,integer,timestamptz) from public,anon;
+grant execute on function public.stage_employee_profile(uuid,uuid,timestamptz,jsonb),
+  public.release_employee_profile(uuid,uuid,integer,timestamptz) to authenticated;
+
+-- ============================================================
+-- 20261213165000_reviewed_facts.sql
+-- ============================================================
+
+-- A separate manager-reviewed library. Existing documents retain their own limits.
+create table public.reviewed_facts (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  content text not null check (length(btrim(content)) between 1 and 1000 and length(content)<=1000),
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  created_at timestamptz not null default now(),
+  created_by uuid not null default auth.uid(),
+  reviewed_at timestamptz,
+  reviewed_by uuid,
+  search_vector tsvector generated always as (to_tsvector('simple',content)) stored,
+  check ((status='pending') = (reviewed_at is null and reviewed_by is null))
+);
+create index reviewed_facts_scope_idx on public.reviewed_facts(organization_id,status,created_at desc);
+alter table public.reviewed_facts enable row level security;
+revoke all on public.reviewed_facts from public,anon,authenticated,service_role;
+grant select on public.reviewed_facts to authenticated,service_role;
+create policy fact_managers on public.reviewed_facts for select to authenticated
+using (public.is_org_admin(organization_id));
+
+create function public.propose_facts(p_org uuid,p_items text[]) returns setof uuid
+language plpgsql security definer set search_path='' as $$
+declare
+  n integer;
+  chars integer;
+begin
+  if public.is_org_admin(p_org) is not true then raise exception 'Manager required' using errcode='42501'; end if;
+  if (cardinality(p_items) between 1 and 500 and array_ndims(p_items)=1) is not true or
+      exists(select 1 from unnest(p_items) x where x is null or x !~ '[^[:space:]]' or length(x)>1000) then
+    raise exception 'Each fact must have 1 to 1000 characters' using errcode='23514';
+  end if;
+  -- Serialize concurrent importers in this workspace. Pending facts reserve capacity.
+  perform pg_advisory_xact_lock(hashtextextended(p_org::text, 4017));
+  select count(*),coalesce(sum(length(content)),0) into n,chars
+    from public.reviewed_facts where organization_id=p_org and status<>'rejected';
+  if n+cardinality(p_items)>500 or chars+(select sum(length(x)) from unnest(p_items) x)>30000 then
+    raise exception 'Library limit reached' using errcode='23514';
+  end if;
+  return query insert into public.reviewed_facts(organization_id,content)
+    select p_org,item from unnest(p_items) item returning id;
+end;
+$$;
+
+create function public.review_fact(p_org uuid,p_id uuid,p_approve boolean) returns void
+language plpgsql security definer set search_path='' as $$
+begin
+  if public.is_org_admin(p_org) is not true then raise exception 'Manager required' using errcode='42501'; end if;
+  update public.reviewed_facts set status=case when p_approve then 'approved' else 'rejected' end,
+    reviewed_by=auth.uid(),reviewed_at=now()
+  where id=p_id and organization_id=p_org and p_approve is not null
+    and (status='pending' or (not p_approve and status='approved'));
+  if not found then raise exception 'Fact unavailable' using errcode='40001'; end if;
+end;
+$$;
+revoke all on function public.propose_facts(uuid,text[]),public.review_fact(uuid,uuid,boolean) from public,anon;
+grant execute on function public.propose_facts(uuid,text[]),public.review_fact(uuid,uuid,boolean) to authenticated;
+
+create or replace function public.rank_employee_knowledge(
+  employee public.ai_employees, p_embedding vector(1536), p_embedding_model text, p_query text, p_limit integer
+) returns table(chunk_id uuid,document_id uuid,document_title text,content text,similarity real)
+language sql stable set search_path = public, extensions as $$
+  with asked as (
+    select string_agg(distinct word, ' | ') as query from unnest(
+      tsvector_to_array(to_tsvector('simple', coalesce(p_query, '')))
+    ) as word
+    -- Filler words such as "the" would otherwise match every document.
+    where to_tsvector('english', word) <> ''::tsvector
+  ),
+  candidate as (
+    select c.id,c.document_id,d.title,c.content,c.chunk_index,
+      case when c.embedding_model = p_embedding_model and p_embedding is not null and c.embedding is not null
+        then 1 - (c.embedding <=> p_embedding) end as cosine,
+      case when (select query from asked) is not null then
+        ts_rank_cd(to_tsvector('simple', d.title) || c.search_vector,
+          to_tsquery('simple', (select query from asked)))
+        else 0 end as lexical
+    from public.knowledge_chunks c
+    join public.knowledge_documents d on d.id=c.document_id and d.organization_id=c.organization_id
+    where d.organization_id=(employee).organization_id and d.status='ready'
+      and ((employee).knowledge_access='all' or ((employee).knowledge_access='selected' and exists(
+        select 1 from public.employee_knowledge_scopes s where s.employee_id=(employee).id and s.document_id=d.id)))
+  )
+  select ranked.id,ranked.doc_id,ranked.title,ranked.content,ranked.score
+  from (
+    select c.id,c.document_id as doc_id,c.title,c.content,
+    (c.lexical + case when c.cosine between 0.55 and 1.00001 then c.cosine else 0 end)::real as score,c.chunk_index
+  from candidate c where c.lexical > 0 or c.cosine between 0.55 and 1.00001
+    union all
+    select f.id,f.id,'Approved fact'::text,f.content,
+      (1.0 + ts_rank_cd(f.search_vector,to_tsquery('simple',asked.query)))::real,0
+    from public.reviewed_facts f cross join asked
+    where f.organization_id=(employee).organization_id and (employee).knowledge_access='all'
+      and f.status='approved' and asked.query is not null and f.search_vector @@ to_tsquery('simple',asked.query)
+  ) ranked
+  order by ranked.score desc,ranked.chunk_index,ranked.id limit least(greatest(coalesce(p_limit,6),1),20);
+$$;
+revoke all on function public.rank_employee_knowledge(public.ai_employees,vector,text,text,integer)
+  from public, anon, authenticated, service_role;
+
+create function public.launch_readiness_profiles_facts() returns boolean
+language sql stable set search_path='' as $$
+  select public.launch_readiness_employee_brief()
+    and (select count(*)=2 from pg_catalog.pg_class where relnamespace='public'::regnamespace
+         and relname in ('employee_revisions','reviewed_facts') and relrowsecurity)
+    and (select count(*)=2 from pg_catalog.pg_trigger where tgenabled in ('O','A') and
+        ((tgrelid='public.ai_employees'::regclass and tgname='employee_revision_capture') or
+         (tgrelid='public.conversations'::regclass and tgname='conversation_pin')))
+    and exists(select 1 from pg_catalog.pg_proc where pronamespace='public'::regnamespace
+        and proname='rank_employee_knowledge' and prosrc like '%public.reviewed_facts%')
+    and to_regprocedure('public.release_employee_profile(uuid,uuid,integer,timestamptz)') is not null
+    and to_regprocedure('public.stage_employee_profile(uuid,uuid,timestamptz,jsonb)') is not null
+    and to_regprocedure('public.review_fact(uuid,uuid,boolean)') is not null
+    and to_regprocedure('public.propose_facts(uuid,text[])') is not null;
+$$;
+revoke all on function public.launch_readiness_profiles_facts() from public,anon,authenticated;
+grant execute on function public.launch_readiness_profiles_facts() to service_role;
+
+-- ============================================================
+-- 20261213165500_lead_intake.sql
+-- ============================================================
+
+-- A key authenticates intake and status for one employee only. Incoming events
+-- create a human review task. They never grant consent, book a slot or dial.
+create table public.intake_keys (
+  employee_id uuid primary key,
+  organization_id uuid not null,
+  key_hash text not null unique check (key_hash ~ '^[a-f0-9]{64}$'),
+  changed_by uuid not null default auth.uid(),
+  changed_at timestamptz not null default now(),
+  foreign key(employee_id,organization_id) references public.ai_employees(id,organization_id) on delete cascade
+);
+create table public.intake_requests (
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  requested_at timestamptz not null default clock_timestamp()
+);
+create index intake_requests_time on public.intake_requests(organization_id,requested_at);
+
+create table public.intake_tasks (
+  id uuid primary key default gen_random_uuid(),
+  employee_id uuid not null,
+  organization_id uuid not null,
+  lead_id uuid not null,
+  source text not null check (source in ('form','crm')),
+  course text check (length(course) between 1 and 100),
+  status text not null default 'pending' check (status in ('pending','reviewed','cancelled')),
+  created_at timestamptz not null default clock_timestamp(),
+  finished_at timestamptz,
+  finished_by uuid,
+  unique (employee_id,organization_id,id),
+  foreign key (employee_id,organization_id) references public.ai_employees(id,organization_id),
+  foreign key (lead_id,organization_id) references public.campaign_leads(id,organization_id)
+);
+create index intake_daily on public.intake_tasks(employee_id,created_at);
+create index intake_queue on public.intake_tasks(organization_id,status,created_at desc);
+create index intake_dedupe on public.intake_tasks(lead_id,employee_id,created_at desc);
+create table public.intake_events (
+  employee_id uuid not null,
+  organization_id uuid not null,
+  source text not null check(source in ('form','crm')),
+  event_id text not null check (event_id ~ '^[A-Za-z0-9_-]{1,100}$'),
+  payload_hash text not null check (length(payload_hash)=64),
+  task_id uuid not null,
+  primary key(employee_id,source,event_id),
+  foreign key (employee_id,organization_id,task_id) references public.intake_tasks(employee_id,organization_id,id)
+);
+alter table public.intake_keys enable row level security;
+alter table public.intake_requests enable row level security;
+alter table public.intake_tasks enable row level security;
+alter table public.intake_events enable row level security;
+revoke all on public.intake_keys,public.intake_requests,public.intake_tasks,public.intake_events
+  from public,anon,authenticated,service_role;
+grant select on public.intake_tasks to authenticated;
+create policy review_queue_managers on public.intake_tasks for select to authenticated
+  using (public.is_org_admin(organization_id));
+
+create function public.set_intake_key(p_org uuid,p_employee uuid,p_hash text)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+  if public.is_org_admin(p_org) is not true or not exists(select 1 from public.ai_employees
+    where id=p_employee and organization_id=p_org and status<>'archived') then
+    raise exception 'Manager required' using errcode='42501';
+  end if;
+  if p_hash is null then
+    delete from public.intake_keys where employee_id=p_employee and organization_id=p_org;
+  else
+    insert into public.intake_keys(employee_id,organization_id,key_hash)
+      values(p_employee,p_org,p_hash) on conflict (employee_id) do update
+      set key_hash=excluded.key_hash,changed_at=now(),changed_by=auth.uid();
+  end if;
+end;
+$$;
+
+create function public.finish_intake_task(p_org uuid,p_task uuid)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+  if public.is_org_admin(p_org) is not true then raise exception 'Manager required' using errcode='42501'; end if;
+  update public.intake_tasks set status='reviewed',finished_at=clock_timestamp(),finished_by=auth.uid()
+    where id=p_task and organization_id=p_org and status='pending';
+  if not found then raise exception 'Task unavailable' using errcode='40001'; end if;
+end;
+$$;
+revoke all on function public.set_intake_key(uuid,uuid,text),public.finish_intake_task(uuid,uuid) from public,anon;
+grant execute on function public.set_intake_key(uuid,uuid,text),public.finish_intake_task(uuid,uuid) to authenticated;
+
+create function public.cancel_opted_out_reviews() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  update public.intake_tasks set status='cancelled',finished_at=clock_timestamp(),finished_by=auth.uid()
+    where lead_id=new.id and organization_id=new.organization_id and status='pending';
+  return new;
+end;
+$$;
+revoke all on function public.cancel_opted_out_reviews() from public,anon,authenticated;
+create trigger cancel_opted_out_reviews after update of opted_out_at on public.campaign_leads
+for each row when (new.opted_out_at is not null) execute function public.cancel_opted_out_reviews();
+
+create function public.intake_request(p_employee uuid,p_hash text,p_event jsonb,p_reference uuid)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  org uuid;
+  stamp timestamptz;
+  lead public.campaign_leads%rowtype;
+  task public.intake_tasks%rowtype;
+  previous public.intake_events%rowtype;
+  fingerprint text;
+  result_kind text := 'duplicate';
+begin
+  select k.organization_id into org from public.intake_keys k
+    join public.ai_employees e on e.organization_id=k.organization_id and e.id=k.employee_id
+    where k.employee_id=p_employee and k.key_hash=p_hash and e.status in ('draft','active') for share of k,e;
+  if org is null then return '{"kind":"denied"}'; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(org::text, 5894));
+  stamp:=clock_timestamp();
+  delete from public.intake_requests where organization_id=org and requested_at<=stamp-interval '1 minute';
+  if (select count(*) from public.intake_requests where organization_id=org)>=120 then return '{"kind":"rate"}'; end if;
+  insert into public.intake_requests values(org,stamp);
+
+  if p_reference is not null then
+    select * into task from public.intake_tasks where organization_id=org and employee_id=p_employee and id=p_reference;
+    if not found then return '{"kind":"missing"}'; end if;
+    return jsonb_build_object('kind','status','reference',task.id,'status',task.status);
+  end if;
+  if (p_event->>'source' in ('form','crm') and p_event->>'event_id' ~ '^[A-Za-z0-9_-]{1,100}$'
+    and p_event->>'phone' ~ '^\+91[6-9][0-9]{9}$' and length(btrim(p_event->>'name')) between 2 and 80
+    and (p_event->>'course' is null or length(p_event->>'course') between 1 and 100)) is not true then
+    return '{"kind":"invalid"}';
+  end if;
+  fingerprint:=encode(sha256(convert_to(p_event::text,'UTF8')),'hex');
+  select * into previous from public.intake_events where organization_id=org and employee_id=p_employee
+    and source=p_event->>'source' and event_id=p_event->>'event_id';
+  if found then
+    if previous.payload_hash<>fingerprint then return '{"kind":"conflict"}'; end if;
+    select * into strict task from public.intake_tasks where id=previous.task_id and organization_id=org and employee_id=p_employee;
+    return jsonb_build_object('kind','duplicate','reference',task.id,'status',task.status);
+  end if;
+  select * into lead from public.campaign_leads where organization_id=org and phone=p_event->>'phone' for update;
+  if lead.opted_out_at is not null then return '{"kind":"suppressed"}'; end if;
+  select * into task from public.intake_tasks where organization_id=org and employee_id=p_employee
+    and lead_id=lead.id and created_at>stamp-interval '5 minutes' order by created_at desc limit 1;
+  if not found then
+    if (select count(*) from public.intake_tasks where organization_id=org and employee_id=p_employee
+        and created_at>=date_trunc('day',stamp,'Asia/Kolkata'))>=1000 then return '{"kind":"daily"}'; end if;
+    if lead.id is null then
+      insert into public.campaign_leads(organization_id,name,phone)
+        values(org,btrim(p_event->>'name'),p_event->>'phone') on conflict(organization_id,phone) do nothing;
+      select * into strict lead from public.campaign_leads where organization_id=org and phone=p_event->>'phone' for update;
+      if lead.opted_out_at is not null then return '{"kind":"suppressed"}'; end if;
+    end if;
+    insert into public.intake_tasks(organization_id,employee_id,lead_id,source,course,created_at)
+      values(org,p_employee,lead.id,p_event->>'source',p_event->>'course',stamp) returning * into task;
+    result_kind:='accepted';
+  end if;
+  insert into public.intake_events(organization_id,employee_id,source,event_id,payload_hash,task_id)
+    values(org,p_employee,p_event->>'source',p_event->>'event_id',fingerprint,task.id);
+  return jsonb_build_object('kind',result_kind,'reference',task.id,'status',task.status);
+end;
+$$;
+revoke all on function public.intake_request(uuid,text,jsonb,uuid) from public,anon,authenticated;
+grant execute on function public.intake_request(uuid,text,jsonb,uuid) to service_role;
+
+-- ============================================================
+-- 20261213170000_outcome_reviews.sql
+-- ============================================================
+
+-- Immutable assessment snapshots. A manager records sentiment separately from evidence.
+create table public.conversation_reviews (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null,
+  conversation_id uuid not null,
+  reviewed_by uuid not null default auth.uid(),
+  reviewed_at timestamptz not null default now(),
+  sentiment text not null check (sentiment in ('positive','neutral','negative','unknown')),
+  verdict text not null check (verdict in ('resolved','escalated','unresolved','abandoned','unknown')),
+  reason text not null,
+  foreign key (conversation_id,organization_id) references public.conversations(id,organization_id) on delete cascade
+);
+create index conversation_review_time on public.conversation_reviews(organization_id,conversation_id,reviewed_at desc);
+alter table public.conversation_reviews enable row level security;
+revoke all on public.conversation_reviews from public,anon,authenticated,service_role;
+grant select on public.conversation_reviews to authenticated;
+create policy review_managers on public.conversation_reviews for select to authenticated
+  using (public.is_org_admin(organization_id));
+
+-- A deterministic check with no table access. The exported regression uses
+-- only enum values and a boolean, never a live booking ID or customer payload.
+create function public.booking_check(p_status text,p_verified boolean,p_slot text)
+returns text language sql immutable set search_path='' as $$
+  select case
+    when p_status='uncertain' then 'unknown_result'
+    when p_status='failed' then 'action_failed'
+    when p_status is distinct from 'executed' then 'not_executed'
+    when p_verified is not true then 'missing_verification'
+    when p_slot is null then 'missing_slot'
+    when p_slot<>'booked' then 'slot_unconfirmed'
+    else 'verified' end;
+$$;
+revoke all on function public.booking_check(text,boolean,text) from public,anon;
+grant execute on function public.booking_check(text,boolean,text) to authenticated;
+
+-- Use one rule for aggregate counts and individual reviews. A specific ID can
+-- include an internal trial or an older conversation outside the report window.
+create function public.workspace_outcomes(p_org uuid,p_days integer,p_conversation uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare
+  as_of_time timestamptz := statement_timestamp();
+  since_time timestamptz;
+  result jsonb;
+begin
+  if public.is_org_admin(p_org) is not true then raise exception 'Manager required' using errcode='42501'; end if;
+  if p_days is null or p_days not in (7,30,90) then raise exception 'Invalid period' using errcode='22023'; end if;
+  since_time := ((as_of_time at time zone 'Asia/Kolkata')::date - (p_days-1))::timestamp at time zone 'Asia/Kolkata';
+  with sessions as materialized (
+    select id,status from public.conversations where organization_id=p_org and
+      ((p_conversation is null and channel in ('web','phone') and started_at between since_time and as_of_time)
+        or id=p_conversation)
+  ), receipts as (
+    select a.conversation_id,a.id,a.updated_at,a.status::text as status,
+      (a.execution_result @> '{"verified":true}'::jsonb) is true as verified,b.state as slot,
+      case when a.tool_name='book_calendar_slot' then public.booking_check(
+        a.status::text, (a.execution_result @> '{"verified":true}'::jsonb) is true, b.state) end as diagnosis
+    from sessions s join public.brain_actions a on a.conversation_id=s.id and a.organization_id=p_org
+      left join public.calendar_bookings b on b.action_key=a.idempotency_key and b.organization_id=p_org
+  ), actions as (
+    select conversation_id,
+      bool_or(diagnosis is not null) attempted,
+      bool_or(diagnosis<>'verified') unverified,
+      bool_or(status<>'executed' or not verified) incomplete,
+      (jsonb_agg(jsonb_build_object('status',status,'verified',verified,'slot',slot,'expected',diagnosis)
+         order by updated_at desc,id) filter (where p_conversation is not null and diagnosis<>'verified'))->0 as fixture
+    from receipts group by conversation_id
+  ), evidence as (
+    select s.id,a.fixture, case
+      when a.unverified then 'booking_unverified'
+      when exists(select 1 from public.handoffs h where h.conversation_id=s.id and h.organization_id=p_org) then 'handoff'
+      when a.incomplete then 'action_incomplete'
+      when a.attempted then 'booking_verified'
+      when s.status='closed' and not exists(select 1 from public.messages m
+        where m.conversation_id=s.id and m.organization_id=p_org and m.role='user') then 'no_customer_message'
+      else 'no_receipt' end reason
+    from sessions s left join actions a on a.conversation_id=s.id
+  ), scored as (
+    select reason,fixture, case reason
+      when 'booking_verified' then 'resolved'
+      when 'handoff' then 'escalated'
+      when 'no_customer_message' then 'abandoned'
+      when 'no_receipt' then 'unknown'
+      else 'unresolved' end verdict
+    from evidence
+  )
+  select case when p_conversation is null then jsonb_build_object(
+    'total',count(*),'resolved',count(*) filter(where verdict='resolved'),
+    'escalated',count(*) filter(where verdict='escalated'),
+    'unresolved',count(*) filter(where verdict='unresolved'),
+    'abandoned',count(*) filter(where verdict='abandoned'),
+    'unknown',count(*) filter(where verdict='unknown'))
+    else (select to_jsonb(x) from scored x) end into result from scored;
+  return result;
+end;
+$$;
+
+create function public.review_outcome(p_org uuid,p_id uuid,p_sentiment text)
+returns void language plpgsql security definer set search_path='' as $$
+declare assessment jsonb;
+begin
+  if p_id is null then raise exception 'Conversation required' using errcode='22023'; end if;
+  assessment := public.workspace_outcomes(p_org,7,p_id);
+  if assessment is null then raise exception 'Conversation unavailable' using errcode='42501'; end if;
+  insert into public.conversation_reviews(organization_id,conversation_id,sentiment,verdict,reason)
+    values(p_org,p_id,p_sentiment,assessment->>'verdict',assessment->>'reason');
+end;
+$$;
+revoke all on function public.workspace_outcomes(uuid,integer,uuid),public.review_outcome(uuid,uuid,text)
+  from public,anon;
+grant execute on function public.workspace_outcomes(uuid,integer,uuid),public.review_outcome(uuid,uuid,text)
+  to authenticated;
+
+create function public.launch_readiness_workflows() returns boolean language sql stable set search_path='' as $$
+  select public.launch_readiness_profiles_facts()
+    and (select count(*)=5 from pg_catalog.pg_class where relnamespace='public'::regnamespace
+         and relname in ('intake_keys','intake_requests','intake_tasks','intake_events','conversation_reviews') and relrowsecurity)
+    and exists(select 1 from pg_catalog.pg_trigger where tgenabled in ('O','A')
+        and tgrelid='public.campaign_leads'::regclass and tgname='cancel_opted_out_reviews')
+    and to_regprocedure('public.set_intake_key(uuid,uuid,text)') is not null
+    and to_regprocedure('public.finish_intake_task(uuid,uuid)') is not null
+    and to_regprocedure('public.intake_request(uuid,text,jsonb,uuid)') is not null
+    and to_regprocedure('public.booking_check(text,boolean,text)') is not null
+    and to_regprocedure('public.workspace_outcomes(uuid,integer,uuid)') is not null
+    and to_regprocedure('public.review_outcome(uuid,uuid,text)') is not null
+    and not has_function_privilege('authenticated','public.intake_request(uuid,text,jsonb,uuid)','EXECUTE')
+    and not has_table_privilege('authenticated','public.intake_keys','SELECT');
+$$;
+revoke all on function public.launch_readiness_workflows() from public,anon,authenticated;
+grant execute on function public.launch_readiness_workflows() to service_role;
+
 commit;

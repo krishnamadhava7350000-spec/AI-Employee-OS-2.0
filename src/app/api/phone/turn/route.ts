@@ -1,3 +1,4 @@
+import { getConversationById } from "@/lib/brain/repository";
 import { legIdSchema } from "@/lib/phone/events";
 import { hangupRequestedCallback, outboundCarrierSettings } from "@/lib/phone/outbound";
 import { createHash } from "node:crypto";
@@ -75,13 +76,14 @@ export async function POST(request: Request) {
     const response = (reply: string, endCall?: boolean) => Response.json({ turn, text: reply, ...(endCall && { endCall }) }, { headers: { "Cache-Control": "no-store" } });
     if (state.kind === "reply") return response(state.text, state.endCall);
 
+    const conversation = await getConversationById(service, state.conversationId, employee.organizationId);
+    if (!conversation || conversation.channel !== "phone" || conversation.employeeId !== employee.id) {
+      return new Response(null, { status: 503 });
+    }
     const reply = await runBrain({
       service, employee, organizationName, userText: text, channel: "phone", callDirection: direction,
       actor: { type: "customer", id: state.conversationId },
-      conversation: {
-        id: state.conversationId, employeeId: employee.id, organizationId: employee.organizationId,
-        sessionId: null, channel: "phone", status: "open",
-      },
+      conversation,
     }).catch(() => {
       const ending = callerWantsToEnd(text, isOutbound);
       return {
