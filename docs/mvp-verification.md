@@ -1,5 +1,14 @@
 # MVP verification through Phase 14
 
+## Local speech and editable Telugu briefs · 14 December 2026
+
+`342b095` on `dev/project-login-verification` adds an opt-in manager recorder. Compare `git diff --name-only 4950257 342b095`. [GitHub checks](https://github.com/krishnamadhava7350000-spec/AI-Employee-OS-2.0/actions/runs/49306002310) cover the default configuration. See the [local test procedure and limitations](local-speech-checks.md) and [screenshots](continuation/AIOS-Telugu.pdf).
+
+- Linux release checks passed type checks, lint, 407 tests in 58 files, policy control, SQL bundle validation, both dependency audits, Next.js production build and three Chromium tests. Both audits reported zero known vulnerabilities.
+- The disposable Supabase run passed 15 browser journeys with the local recognizer enabled. Another 15 passed with the recognizer disabled, including the disabled route check. An actual MediaRecorder and a virtual microphone captured a synthetic Telugu request. The test checked local discard, separate submission, recognition, transcript correction and applied date versus time fields.
+- All 18 phone tests passed with English and Telugu engines enabled. In 20 timed local turns, both languages produced 10 replies each. The local test assistant had a fixed response. No microphone, real carrier or physical speaker was available.
+- Fourteen separate synthetic prompts produced a pooled 87.25% word error rate. This run demonstrated significant failures outside the fixed test phrases. **61 of 72 requirements remain credited.** OP-002 needs speaker confirmation, OP-011 needs calibrated physical measurement and OP-009, OP-010, EX-09 and EX-24 need native evaluation. OP-014, OP-016, OP-020, OP-042 and OP-043 still require independent evidence. No hosted database change, real outreach, paid service or deployment was used.
+
 ## Isolated recovery and recording controls · 14 December 2026
 
 The [register](continuation/requirements.json) records **61/72 (84.72%)**, up one from 60/72 at `61caa58`. OP-048 passed the original test on project-controlled temporary HTTPS staging. Of the 11 still open, five are partial, one is implemented but unverified and five depend on external evidence. This includes earlier scoped tests and simulations. **Release remains on hold.** See [outstanding evidence and release checks](external-verification.md).

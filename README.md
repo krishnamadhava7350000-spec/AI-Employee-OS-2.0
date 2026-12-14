@@ -2,6 +2,8 @@
 
 The implementation includes a multi-tenant workspace, AI employees, knowledge retrieval, chat and optional channel pilots. The phase table describes implementation scope. The [continuation register](docs/continuation/START-HERE.md) tracks separate acceptance tests and open work.
 
+For optional Telugu job brief recording under **Employees → New employee**, see [local setup and test results](docs/local-speech-checks.md) and [signed-in screenshots](docs/continuation/AIOS-Telugu.pdf). The server setting `BRIEF_TELUGU_ASR_PORT` is disabled by default.
+
 You can create a workspace, build a grounded AI employee from your own documents, test it in a
 playground, publish it as a public chat page or embedded widget, and review the conversations and
 human handoffs it produces.

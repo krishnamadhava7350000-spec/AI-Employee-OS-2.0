@@ -1,6 +1,6 @@
 # Continue AI Employee OS 2.0
 
-Use the GitHub branch `dev/project-login-verification` for this checkpoint. It includes the recovery and application changes through `a62ddae`. Preserve the existing Next.js, Supabase and phone implementation.
+Use the GitHub branch `dev/project-login-verification` for this checkpoint. It includes the recovery and application changes through `342b095`. Preserve the existing Next.js, Supabase and phone implementation.
 
 - [Antigravity prompt for this checkout](ANTIGRAVITY-PROMPT.txt)
 - [Printable roadmap](AIOS-roadmap.pdf) and [filterable requirement tracker](AIOS-tracker.xlsx)
@@ -8,17 +8,21 @@ Use the GitHub branch `dev/project-login-verification` for this checkpoint. It i
 
 The roadmap and tracker reflect the application checkpoint. The original audit and recovery assessment are historical snapshots. Follow the JSON registers for the latest evidence.
 
+## Latest local speech results
+
+See the [screenshots and results](AIOS-Telugu.pdf) and [setup and verification guide](../local-speech-checks.md). Revision `342b095` adds manager-only Telugu recording with explicit review, local speech recognition and streamed reply timing. The synthetic recording passed the browser workflow. A consenting speaker still needs to confirm it on a physical device. Fourteen broader synthetic probes produced 89 word edits over 102 reference words. Do not advertise multilingual readiness. The score is unchanged from `4950257`.
+
 ## Before editing
 
-1. Confirm the source with `git status --short --branch` and `git rev-parse HEAD`. Run `git merge-base --is-ancestor a62ddae HEAD` to verify that the application checkpoint is included in a full checkout. If the workspace has new commits or edits, inspect them and keep them. Never reset, force push or replace another developer's work.
+1. Confirm the source with `git status --short --branch` and `git rev-parse HEAD`. Run `git merge-base --is-ancestor 342b095 HEAD` to verify that the application checkpoint is included in a full checkout. If the workspace has new commits or edits, inspect them and keep them. Never reset, force push or replace another developer's work.
 2. Read `AGENTS.md`, `README.md`, `docs/mvp-verification.md` and `docs/launch-readiness.md`. Run `node scripts/check-roadmap.mjs`. The register retains 48 original and 24 extension tests. Its fingerprint protects the original test wording. A passing register check only verifies internal consistency.
 3. Review `docs/continuation/requirements.json` and `work-packages.json` for the next unverified item. `findings.json` uses historical source lines from 23c1a08. Recheck current code before relying on those lines. `frontend.json` tracks 26 separate design controls. Keep those and the 41 findings outside the 72-item denominator.
 4. Read uploaded references as design material. Original functionality and visual assets take priority. Avoid copying vendor copy, branding, layouts or proprietary assets.
 5. Continue locally. Keep the production database, credentials, linked projects and paid services untouched. Use invented identities and isolated test services. Ask for explicit approval before publishing, uploading, pushing, migrating a hosted project, sending external messages or using paid or live provider accounts.
 
-## Current checkpoint · 14 December 2026 · a62ddae
+## Current checkpoint · 14 December 2026 · 342b095
 
-The frozen register has **61 of 72 tests with scoped evidence (84.72%)** and **11 open**. At `61caa58`, 60 passed. Only OP-048 gained a point since then. Project-controlled temporary HTTPS staging passed restart, durable state, TLS and network policy checks. The table compares against the earlier 23-pass checkpoint. See [verification](../mvp-verification.md), [Operations studio](../operations-studio.md) and `git diff --name-only ef41cd0 a62ddae`. All 38 hosted migration markers were present after the approved upgrade. Never replay the fresh-install bundle on an existing project. Production remains on hold.
+The frozen register has **61 of 72 tests with scoped evidence (84.72%)** and **11 open**. At `61caa58`, 60 passed. Only OP-048 gained a point since then. Project-controlled temporary HTTPS staging passed restart, durable state, TLS and network policy checks. The table compares against the earlier 23-pass checkpoint. See [verification](../mvp-verification.md), [Operations studio](../operations-studio.md) and `git diff --name-only ef41cd0 342b095`. All 38 hosted migration markers were present after the approved upgrade. Never replay the fresh-install bundle on an existing project. Production remains on hold.
 
 | Previous status | Count | Newly passed | Still open |
 | --- | ---: | ---: | --- |
@@ -57,7 +61,7 @@ The release command includes both advisory audits, type checking, lint, the appl
 
 ## Handoff for the next session
 
-Run `git diff --name-only 61caa58 a62ddae` for the tested changes. The staging and consent code is in `9ed3802`, the timing tool in `7cada52` and the [offline worksheet](../voice-review.html) in `a62ddae`. The next field test is OP-002. With a consenting Telugu speaker, dictate an invented brief, correct a word, generate the employee and confirm that the corrected text survives. Record failures and device details privately. Without reviewer access, continue the independent release checks above.
+Run `git diff --name-only 61caa58 342b095` for the tested changes. The staging and consent code is in `9ed3802`, the timing tool in `7cada52` and the [offline worksheet](../voice-review.html) in `a62ddae`. The optional Telugu recording path and speech timing tool are in `342b095`. The next field test is OP-002. With a consenting Telugu speaker, dictate an invented brief, correct a word, generate the employee and confirm that the corrected text survives. Record failures and device details privately. Without reviewer access, continue the independent release checks above.
 
 ## End each work session
 

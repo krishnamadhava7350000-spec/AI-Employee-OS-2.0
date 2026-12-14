@@ -4,6 +4,8 @@ Use the [frozen acceptance register](continuation/requirements.json) as the scor
 
 ## Speech and human review
 
+[Latest local speech results](local-speech-checks.md) cover synthetic recording and stream timing. Keep native evaluation, physical devices and carrier reviews separate.
+
 Use consenting adults, invented business details, a test workspace, a fixed microphone and speaker, and an approved speech service. Record the engine, voice, locale, hardware, volume, noise conditions and network profile. No account credentials belong in the review workbook.
 
 | ID | Procedure | Required evidence |

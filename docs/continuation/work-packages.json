@@ -123,7 +123,7 @@
     "exit_test": "Loopback fixtures for recovery, transfer, limits and failure; then authorized carrier sandbox, consented speech corpus, real engines, representative devices and native ratings for each advertised language.",
     "findings": "A03 A04 A37",
     "original_requirements": "OP-003 OP-009 OP-010 OP-011 OP-012 OP-013 OP-016 OP-017 OP-019 OP-020 OP-028 OP-039 OP-040 OP-042 OP-047 EX-06 EX-09 EX-15 EX-24",
-    "remaining_and_evidence": "Loopback conversion, stereo fixtures, offline review export and trial notice controls passed. Obtain calibrated captures, native ratings, lawful notice review and carrier evidence."
+    "remaining_and_evidence": "18 phone tests passed with both local engines. 14 synthetic language probes exposed recognition errors. Obtain native reviews, calibrated device output, lawful notices and carrier evidence."
   },
   {
     "package": "W10",

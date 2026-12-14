@@ -1,0 +1,163 @@
+{
+  "revision": "342b095f34789cd73c2e5bf3ee5ffcde3e73fff9",
+  "date_utc": "2026-12-14",
+  "scope": "Generated audio only. No human quality ratings, calibrated speaker measurements, real calls or live model reasoning.",
+  "method": "docs/local-speech-checks.md",
+  "telephony_sample_rate_hz": 8000,
+  "stream_timing": [
+    {
+      "language": "te",
+      "runs": 10,
+      "measured": 10,
+      "failures": {},
+      "keyword_hits": 10,
+      "stream_response_ms": {
+        "mean": 1699.91,
+        "p50": 1264.9,
+        "p95": 2654.2
+      }
+    },
+    {
+      "language": "en",
+      "runs": 10,
+      "measured": 10,
+      "failures": {},
+      "keyword_hits": 10,
+      "stream_response_ms": {
+        "mean": 1688.8,
+        "p50": 1442.0,
+        "p95": 2908.5
+      }
+    }
+  ],
+  "language_probes": [
+    {
+      "locale": "te-IN",
+      "synthesis": "Piper",
+      "recognizer": "IndicConformer",
+      "reference_words": 6,
+      "word_edits": 2,
+      "literal_10_matched": false
+    },
+    {
+      "locale": "hi-IN",
+      "synthesis": "espeak-ng",
+      "recognizer": "IndicConformer",
+      "reference_words": 9,
+      "word_edits": 8,
+      "literal_10_matched": false
+    },
+    {
+      "locale": "ta-IN",
+      "synthesis": "espeak-ng",
+      "recognizer": "IndicConformer",
+      "reference_words": 6,
+      "word_edits": 6,
+      "literal_10_matched": false
+    },
+    {
+      "locale": "mr-IN",
+      "synthesis": "espeak-ng",
+      "recognizer": "IndicConformer",
+      "reference_words": 7,
+      "word_edits": 7,
+      "literal_10_matched": false
+    },
+    {
+      "locale": "kn-IN",
+      "synthesis": "espeak-ng",
+      "recognizer": "IndicConformer",
+      "reference_words": 6,
+      "word_edits": 6,
+      "literal_10_matched": false
+    },
+    {
+      "locale": "ml-IN",
+      "synthesis": "espeak-ng",
+      "recognizer": "IndicConformer",
+      "reference_words": 6,
+      "word_edits": 6,
+      "literal_10_matched": false
+    },
+    {
+      "locale": "en-IN",
+      "synthesis": "espeak-ng",
+      "recognizer": "Whisper",
+      "reference_words": 11,
+      "word_edits": 2,
+      "literal_10_matched": true
+    },
+    {
+      "locale": "te-en",
+      "synthesis": "espeak-ng",
+      "recognizer": "IndicConformer",
+      "reference_words": 7,
+      "word_edits": 7,
+      "literal_10_matched": false
+    },
+    {
+      "locale": "hi-en",
+      "synthesis": "espeak-ng",
+      "recognizer": "IndicConformer",
+      "reference_words": 8,
+      "word_edits": 7,
+      "literal_10_matched": false
+    },
+    {
+      "locale": "bn-IN",
+      "synthesis": "espeak-ng",
+      "recognizer": "IndicConformer",
+      "reference_words": 8,
+      "word_edits": 7,
+      "literal_10_matched": false
+    },
+    {
+      "locale": "gu-IN",
+      "synthesis": "espeak-ng",
+      "recognizer": "IndicConformer",
+      "reference_words": 6,
+      "word_edits": 6,
+      "literal_10_matched": false
+    },
+    {
+      "locale": "pa-IN",
+      "synthesis": "espeak-ng",
+      "recognizer": "IndicConformer",
+      "reference_words": 9,
+      "word_edits": 8,
+      "literal_10_matched": false
+    },
+    {
+      "locale": "or-IN",
+      "synthesis": "espeak-ng",
+      "recognizer": "Omnilingual",
+      "reference_words": 7,
+      "word_edits": 7,
+      "literal_10_matched": false
+    },
+    {
+      "locale": "as-IN",
+      "synthesis": "espeak-ng",
+      "recognizer": "Omnilingual",
+      "reference_words": 6,
+      "word_edits": 10,
+      "literal_10_matched": false
+    }
+  ],
+  "pooled_wer": 0.8725490196078431,
+  "model_or_archive_sha256": {
+    "indic-bn": "14735b8930a4fe728cafd0dfa94507ea463b5d742acbbb79c960e4a623ac9867",
+    "indic-gu": "90f17eaaa296ab46b71e896e7be69350204165b06a2efc2ec7f0bf2a5d98be85",
+    "indic-hi": "00da0b531b40ca5e85047d228be4737d3d2b2a7c3b02cb47b43c74a512a7db3e",
+    "indic-kn": "d6640eb0fa12964de6ce3cea01660eef57684e39b6c7bfa074ec42e8ce699542",
+    "indic-ml": "4b1972f6fcf187cd0366c6c44150e1bf44679887ca1794fa541923560faa8f25",
+    "indic-mr": "1e6578a40bcb626a7f730771024f315772634cd2618c200584302f28a143dfd2",
+    "indic-pa": "6fe3f6d170f13c34e4ec4e18279e030aeef6f07a2dc36f9586437d0e595df907",
+    "indic-ta": "e50759af4ef7ccec24bf484aad0305c38c8834efd3903ee4dbb44762c17d3cef",
+    "indic-te": "fa4094fb05121afec8f3a227097f6fc7bd13fd442bdad4c998804e986d2e433b",
+    "te_IN-padmavathi-medium.onnx": "414aa5960d91ceb6e45bbdf8c27fdc71af09f205130d7be4e99470f3c2cfa57d",
+    "sherpa-onnx-whisper-base.en.tar.bz2": "475bc7052ce299c007f6d5d5407ba8601f819a2867f6eecee510ed17df581542",
+    "vits-piper-en_US-lessac-low.tar.bz2": "8fb427b8637334072ee5723d72fa418c45bfdd4b7deebeacdf2938662618c1cb",
+    "sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-v2-int8-2026-02-05.tar.bz2": "951b32409aade32bd525310bb39e9666773ba3fc611a39e817f620936d76c631"
+  }
+}
