@@ -1,6 +1,6 @@
 # Continue AI Employee OS 2.0
 
-Use the GitHub branch `dev/project-login-verification` for this checkpoint. It includes the recovery and application changes through `0366c22`. Preserve the existing Next.js, Supabase and phone implementation.
+Use the GitHub branch `dev/project-login-verification` for this checkpoint. It includes the recovery and application changes through `9266b11`. Preserve the existing Next.js, Supabase and phone implementation.
 
 - [Antigravity prompt for this checkout](ANTIGRAVITY-PROMPT.txt)
 - [Printable roadmap](AIOS-roadmap.pdf) and [filterable requirement tracker](AIOS-tracker.xlsx)
@@ -10,20 +10,31 @@ The roadmap and tracker reflect the application checkpoint. The original audit a
 
 ## Before editing
 
-1. Confirm the source with `git status --short --branch` and `git rev-parse HEAD`. Run `git merge-base --is-ancestor 0366c22 HEAD` to verify that the application checkpoint is included in a full checkout. If the workspace has new commits or edits, inspect them and keep them. Never reset, force push or replace another developer's work.
+1. Confirm the source with `git status --short --branch` and `git rev-parse HEAD`. Run `git merge-base --is-ancestor 9266b11 HEAD` to verify that the application checkpoint is included in a full checkout. If the workspace has new commits or edits, inspect them and keep them. Never reset, force push or replace another developer's work.
 2. Read `AGENTS.md`, `README.md`, `docs/mvp-verification.md` and `docs/launch-readiness.md`. Run `node scripts/check-roadmap.mjs`. The register retains 48 original and 24 extension tests. Its fingerprint protects the original test wording. A passing register check only verifies internal consistency.
 3. Review `docs/continuation/requirements.json` and `work-packages.json` for the next unverified item. `findings.json` uses historical source lines from 23c1a08. Recheck current code before relying on those lines. `frontend.json` tracks 26 separate design controls. Keep those and the 41 findings outside the 72-item denominator.
 4. Read uploaded references as design material. Original functionality and visual assets take priority. Avoid copying vendor copy, branding, layouts or proprietary assets.
 5. Continue locally. Keep the production database, credentials, linked projects and paid services untouched. Use invented identities and isolated test services. Ask for explicit approval before publishing, uploading, pushing, migrating a hosted project, sending external messages or using paid or live provider accounts.
 
-## First work sequence
+## Current checkpoint · 14 December 2026 · 9266b11
 
-- **W11 and A09.** Keep EX-05 rollback and ongoing-session tests passing. Start with a failing test that rejects promotion after one failed policy case. Require checks for direct edits as well as trials. Keep OP-002 open until a consenting Telugu speaker has tested dictation.
-- **W08, A30 and A38.** Implement manager-only invitations and role changes with revocation, expiry, audit and last-owner protection. Exercise two isolated tenants. Compare the duplicate index and its unique counterpart on disposable data before proposing a migration.
-- **W04 and W12.** Manual fact review is covered. Link extracted facts to document provenance and re-indexing under A31. Preserve the approved library limits. Verify deletion, isolation and consent before adding caller memory.
-- **W10 and W13.** Retain the authenticated, deduplicated human review queue. Use a virtual clock and mock provider to test the final dispatch decision after an account opt-out. Require persisted schedules, consent, ledger reservation and screening before automated calls.
-- **W09, W14, W15, W16.** Continue voice recovery and measurements, vendor contracts, workspace authoring and cross-channel automation using the package dependencies. Keep voice, KYC, real payments, number provisioning, public acquisition and external integrations behind separate acceptance gates. Continue independent local work when an external gate blocks one row.
-- **W07 runs throughout.** Recheck earlier phases on the same revision. Only a release owner can approve the exact candidate after external evidence is available. Do not treat passing tests as approval.
+The frozen register has **60 of 72 tests with scoped evidence (83.33%)** and **12 open**. See [verification](../mvp-verification.md), [Operations studio](../operations-studio.md) and `git diff --name-only ef41cd0 9266b11`. All 38 hosted migration markers were present after the approved upgrade. Never replay the fresh-install bundle on an existing project. Production remains on hold.
+
+| Previous status | Count | Newly passed | Still open |
+| --- | ---: | ---: | --- |
+| Missing | 17 | 16 | OP-020 now partial |
+| Partial | 25 | 21 | OP-002, OP-014, OP-042, EX-24 |
+| Implemented but unverified | 1 | 0 | OP-011 |
+| External dependency | 6 | 0 | OP-009, OP-010, OP-016, OP-043, OP-048, EX-09 |
+
+The previous 23 passes carry forward. Each new point applies only to the original acceptance test in the documented setting. A mock KYC check, for example, proves the ordering rule in the simulator. It does not give an employee a telephone number. Payments, automated campaigns, vendor integrations and production rollout require separate evidence.
+
+## Next work sequence
+
+1. **Speech verification**. OP-002, OP-009, OP-010, OP-011, EX-09 and EX-24 need consented speech, native reviewers and timed device output. Use the [evidence checklist](../external-verification.md). Allow 5–10 engineering days once the devices, adapters and reviewers are available.
+2. **Carrier evidence**. OP-014, OP-016, OP-020, OP-042 and OP-043 need test endpoints, approved notices and independent screening. Estimate 7–15 engineering days for integration and verification plus external waiting time. Never infer permission from a test receipt.
+3. **Release review**. Rehearse OP-048 on isolated HTTPS staging. Verify sustained load, restart, network policy, alerts, restore, rollback and real OAuth. Recheck W01–W07 and open audit findings on the same candidate. Estimate 4–9 engineering days for staging verification with infrastructure available. These three estimates concern the open test evidence and exclude full commercialization.
+4. **Keep separate work visible**. Require policy checks at promotion and direct edits under A09. Add safe role management under A30. Verify index changes on a disposable copy before any migration under A38. The 41 audit findings and 26 design controls are separate from the blueprint score.
 
 ## Reproduce the checks
 
@@ -38,6 +49,7 @@ npm run check:journey
 python -m venv ../aios-phone-test
 ../aios-phone-test/bin/python -m pip install -r services/phone/requirements.txt
 ../aios-phone-test/bin/python -m unittest discover -s services/phone -v
+../aios-phone-test/bin/python services/phone/benchmark.py
 ```
 
 The release command includes both advisory audits, type checking, lint, the application tests, SQL bundle check, production build and Chromium launcher tests. Run the customer journeys after that build. These use local mail, authentication, PostgREST and synthetic inference. The cloud run used the documented Docker health-probe workaround. Start with normal probes in a different environment. Never copy a production dotenv file to the test workspace. On Windows use the Python executable under `Scripts` in the virtual environment and run the Docker gate on Linux. A missing provider, engine or test prerequisite is a recorded blocker.
@@ -60,7 +72,7 @@ W11 OP-001 and A35 passed locally. The register records **11 of 72** original te
 
 To see the change, sign in as a manager and open **Employees → New employee → Use example → Build draft**. Compare the [desktop](builder-1440.png) and [mobile](builder-360.png) captures of the preview panel.
 
-## Current checkpoint · 14 December 2026 · 0366c22
+## Historical checkpoint · 14 December 2026 · 0366c22
 
 [GitHub Actions run 49198157287](https://github.com/krishnamadhava7350000-spec/AI-Employee-OS-2.0/actions/runs/49198157287) verified the 20 policy fixtures and rejection of an intentionally incorrect expectation on a disposable copy. This release check does not prevent a manager from promoting an employee profile.
 

@@ -9,14 +9,16 @@ Supabase. Open password reset links in the requesting browser. Keep service and 
 
 Apply pending Supabase migrations in filename order on existing databases.
 `supabase/apply-all.sql` is for a fresh database. The read-only launch probe
-for this revision is `launch_readiness_workflows()`, installed by
-`20261213170000_outcome_reviews.sql`. A database missing the final
+for this revision is `launch_readiness_progress()`, installed by
+`20261214033000_callback_progress.sql`. A database missing the final
 migration must return HTTP 503 with `schema: incomplete`. Verify staging can return
 `200` from `/api/health` with `database: reachable`, `serviceRole: reachable`,
 `schema: ready`, and `providers: available`. For a release that accepts new
 documents, also require `knowledgeIndexing: available`. Free-only chat keeps
 indexing disabled. These values report configuration. Index a test document and
 get a cited answer to verify the provider end to end.
+
+After outcome reviews, apply the pending operations trials, fact sources, callback suppression and callback progress migrations in order. Verify both read-only reports in `supabase/verify-migrations.sql` and `docs/continuation/check-supabase.sql`. Expect 38 matching entries for this revision. Confirm old clients still read pre-existing data, and check that HTTP dial acceptance alone cannot create a ringing record on the new client. See the [studio and voice verification guide](operations-studio.md).
 
 The employee brief migration preserves existing profiles by defaulting to the
 device voice and an empty list of requested fields. Apply it before rolling

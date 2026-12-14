@@ -28,3 +28,7 @@ The initial V4 review added no external media, geometry, font, icon library or r
 The 13 module objects are authored in `src/components/workspace/module-model.ts`. They use rounded solids, revolved profiles, extruded outlines and the studio reflection map shared with Workloom. Each object supplies its own navigation thumbnail, initial still and 36-angle WebP sheet in `public/art/workspace/`. These files were rendered directly from the model in Chromium. Original outline glyphs remain available in forced-color navigation.
 
 Competitor research informed workflow choices. Scene geometry and composition were created for AI Employee OS.
+
+## Spoken announcement fixture
+
+`public/audio/clinic-sample.wav` is a 2.42-second synthetic English reading of the app's fictional clinic announcement. Generated locally with FFmpeg's Flite filter and the SLT voice at 16 kHz mono. The asset contains no customer recording. Used by the offline announcement player and reviewed-source browser test. There is no runtime dependency on FFmpeg.
