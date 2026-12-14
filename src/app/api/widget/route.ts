@@ -38,7 +38,7 @@ const WIDGET_SCRIPT = `(function () {
   frame.id = "aeo-chat-" + employeeId;
   button.setAttribute("aria-controls", frame.id);
   frame.title = "AI assistant";
-  frame.setAttribute("allow", "clipboard-write");
+  frame.setAttribute("allow", "clipboard-write; microphone");
   frame.style.cssText = [
     "position:fixed",
     "right:20px",

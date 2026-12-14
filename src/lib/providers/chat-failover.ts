@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logging/logger";
 import { AppError } from "@/lib/errors";
 import { createExperientialProvider, type ExperientialConfig } from "./experiential";
 import { isFreeChatAlias } from "./spending";
@@ -59,12 +60,22 @@ export function createChatFailoverProvider(
     async generateChat(input) {
       let lastRejection: unknown;
       let requireFreeAlias = config.maximumSpendUsd === 0;
+      const record = (model: string, outcome: string) =>
+        logger.info("provider.route", { requestId: input.requestId, model, outcome });
       for (const candidate of candidates) {
-        if (requireFreeAlias && !isFreeChatAlias(candidate.model ?? "")) continue;
+        const alias = candidate.model ?? "";
+        if (requireFreeAlias && !isFreeChatAlias(alias)) {
+          record(alias, "excluded_by_budget");
+          continue;
+        }
         try {
-          return await candidate.generateChat!(input);
+          record(alias, "attempt");
+          const reply = await candidate.generateChat!(input);
+          record(alias, "selected");
+          return reply;
         } catch (error) {
           const kind = rejectionKind(error);
+          record(alias, kind ?? "stopped");
           if (!kind) throw error;
           lastRejection = error;
           if (kind === "account") break;

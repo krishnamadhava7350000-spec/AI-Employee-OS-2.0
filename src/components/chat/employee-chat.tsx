@@ -4,6 +4,7 @@ import { type VoiceProfile } from "@/lib/employee-brief";
 
 import type { CallDirection } from "@/lib/brain/call-rehearsal";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { PublicVoice } from "./public-voice";
 import { PlaygroundVoice, type PlaybackControl, type PlaybackPosition } from "./playground-voice";
 
 type Citation = { title: string };
@@ -276,7 +277,7 @@ export function EmployeeChat({
 
   const addTranscript = (transcript: string) => {
     setDictatedDraft(true);
-    setText((draft) => [draft.trimEnd(), transcript].filter(Boolean).join(" ").slice(0, 4000));
+    setText((draft) => [draft.trimEnd(), transcript].filter(Boolean).join(" ").slice(0, mode === "public" ? 2000 : 4000));
   };
 
   const disabled = pending || callEnded || sessionState !== "ready";
@@ -444,6 +445,8 @@ export function EmployeeChat({
           <button type="button" className="btn btn-ghost btn-sm" onClick={restartRehearsal}>Start a new rehearsal</button>
         </div>
       )}
+
+      {mode === "public" && <PublicVoice disabled={disabled} onText={addTranscript} reply={latestReply?.text} />}
 
       <form className={mode === "internal" ? "chat-form flex-col !items-stretch" : "chat-form"} onSubmit={(event) => {
         event.preventDefault();

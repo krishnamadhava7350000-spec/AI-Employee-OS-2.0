@@ -15,7 +15,7 @@ from collections import deque
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from aiohttp import ClientSession, ClientTimeout, FormData, WSMsgType, web
+from aiohttp import ClientConnectionError, ClientSession, ClientTimeout, FormData, WSMsgType, web
 
 
 @dataclass(frozen=True)
@@ -29,6 +29,9 @@ class Config:
     piper_url: str
     telugu_piper_url: str | None = None
     recognition_language: str | None = None
+    backup_whisper: str | None = None
+    backup_piper: str | None = None
+    backup_telugu: str | None = None
 
     @classmethod
     def load(cls):
@@ -38,7 +41,10 @@ class Config:
                      os.getenv("PHONE_WHISPER_URL", "http://127.0.0.1:8080/inference"),
                      os.getenv("PHONE_PIPER_URL", "http://127.0.0.1:5000/"),
                      os.getenv("PHONE_TELUGU_PIPER_URL") or None,
-                     os.getenv("PHONE_RECOGNITION_LANGUAGE") or None)
+                     os.getenv("PHONE_RECOGNITION_LANGUAGE") or None,
+                     os.getenv("PHONE_BACKUP_WHISPER_URL") or None,
+                     os.getenv("PHONE_BACKUP_PIPER_URL") or None,
+                     os.getenv("PHONE_BACKUP_TELUGU_PIPER_URL") or None)
         if (not config.account or min(len(config.media_signing_key), len(config.bridge_key)) < 32
                 or config.media_signing_key == config.bridge_key):
             raise ValueError("Set the line binding and two distinct bridge credentials.")
@@ -52,6 +58,12 @@ class Config:
             if (not parts.hostname or parts.username or parts.password or parts.fragment or
                     not (parts.scheme == "https" or (local and parts.scheme == "http"))):
                 raise ValueError("Use HTTPS or an HTTP loopback address for bridge services.")
+        for backup in (config.backup_whisper, config.backup_piper, config.backup_telugu):
+            if backup:
+                parts = urlsplit(backup)
+                if (parts.hostname not in ("127.0.0.1", "::1", "localhost") or parts.username or
+                        parts.password or parts.fragment or parts.query or parts.scheme not in ("http", "https")):
+                    raise ValueError("Only explicitly configured loopback speech backups are supported.")
         return config
 
 
@@ -69,7 +81,13 @@ def wav_bytes(pcm, rate):
     return output.getvalue()
 
 
+class SpeechOutage(ValueError):
+    pass
+
+
 async def bounded_body(response, limit):
+    if 500 <= response.status < 600:
+        raise SpeechOutage("Speech service unavailable.")
     if not 200 <= response.status < 300:
         raise ValueError(f"Speech dependency returned HTTP {response.status}.")
     data = bytearray()
@@ -85,14 +103,31 @@ class Speech:
         self.http = http
         self.config = config
 
+    async def convert(self, stage, primary, backup, convert, *args):
+        # Only stateless media conversion is replayable. Never resend a Brain
+        # turn, hangup, payment or tool request on an ambiguous outcome.
+        try:
+            return await convert(primary, *args)
+        except (SpeechOutage, ClientConnectionError, TimeoutError):
+            if not backup or primary == backup:
+                raise
+            logging.warning("Speech %s primary unavailable. Trying local backup.", stage)
+            result = await convert(backup, *args)
+            logging.info("Speech %s local backup succeeded.", stage)
+            return result
+
     async def transcribe(self, pcm, rate):
+        return await self.convert("transcription", self.config.whisper_url,
+                                  self.config.backup_whisper, self._transcribe, pcm, rate)
+
+    async def _transcribe(self, url, pcm, rate):
         form = FormData()
         form.add_field("file", wav_bytes(resample(pcm, rate, 16000), 16000),
                        filename="turn.wav", content_type="audio/wav")
         form.add_field("response_format", "json")
         if self.config.recognition_language:
             form.add_field("language", self.config.recognition_language)
-        async with self.http.post(self.config.whisper_url, data=form, allow_redirects=False) as response:
+        async with self.http.post(url, data=form, allow_redirects=False) as response:
             text = json.loads(await bounded_body(response, 16384))["text"]
             if not isinstance(text, str) or len(text.strip()) > 2000:
                 raise ValueError("Invalid transcription.")
@@ -122,8 +157,13 @@ class Speech:
 
     async def synthesize(self, text, rate):
         url = self.config.piper_url
+        backup = self.config.backup_piper
         if self.config.telugu_piper_url and any("ఀ" <= char <= "౿" and char.isalpha() for char in text):
             url = self.config.telugu_piper_url
+            backup = self.config.backup_telugu
+        return await self.convert("synthesis", url, backup, self._synthesize, text, rate)
+
+    async def _synthesize(self, url, text, rate):
         async with self.http.post(url, json={"text": text},
                                   allow_redirects=False) as response:
             body = await bounded_body(response, 8_000_000)

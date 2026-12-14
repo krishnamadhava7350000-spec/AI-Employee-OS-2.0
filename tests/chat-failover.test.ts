@@ -130,3 +130,20 @@ it("does not cross into a potentially chargeable alias after all free allowances
   await expect(createChatFailoverProvider(config, models).generateChat!(input)).rejects.toThrow("HTTP 429");
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
+
+it("logs only decisions for permitted models and never switches to a billable fallback in free-only mode",async()=>{
+ const log=vi.spyOn(console,"log").mockImplementation(()=>{});
+ const transport=vi.fn<typeof fetch>()
+  .mockResolvedValueOnce(Response.json({error:{code:"model_unavailable"}},{status:503}))
+  .mockResolvedValueOnce(Response.json({choices:[{message:{content:"Done"},finish_reason:"stop"}]}));
+ vi.stubGlobal("fetch",transport);
+ try{
+ const chat=createChatFailoverProvider({...config,maximumSpendUsd:0},["gpt-6-luna:free","gpt-6-luna","deepseek-v4.1-flash:free"]);
+ expect((await chat.generateChat!(input)).text).toBe("Done");
+ const decisions=log.mock.calls.map(call=>JSON.parse(String(call[0]))).filter(v=>v.event==="provider.route");
+ expect(decisions.map(v=>v.outcome)).toEqual(["attempt","model","excluded_by_budget","attempt","selected"]);
+ expect(decisions.every(v=>v.requestId===input.requestId)).toBe(true);
+ expect(JSON.stringify(decisions)).not.toMatch(/Hello|test-key/);
+ expect(transport).toHaveBeenCalledTimes(2);
+ }finally{log.mockRestore()}
+});

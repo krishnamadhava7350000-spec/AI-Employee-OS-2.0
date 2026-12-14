@@ -84,3 +84,44 @@ it("limits each fact to 1000 code points, the collection to 500 active items and
     await reject(["x"]);
   });
 });
+
+it.each(["image", "voice", "website"])(
+  "stages %s facts with provenance and retrieves only the accepted item",
+  async (kind) => {
+    const phrase = kind + "alphadome";
+    const lib = await owner(() => createOrg(db, "Study " + kind, "study-" + kind));
+    const emp = (
+      await db.query<{ id: string }>(
+        "insert into ai_employees(organization_id,name,role_title,persona,knowledge_access) values ($1,'Teacher','Guide','Answer from the study','all') returning id",
+        [lib],
+      )
+    ).rows[0]!.id;
+    const ask = () =>
+      db.query<{ content: string }>(
+        "select content from public.match_employee_knowledge($1,null,null,$2,6)",
+        [emp, phrase],
+      );
+    const saved = () =>
+      db.query("select propose_source_facts($1,$2,$3,$4)", [
+        lib,
+        [phrase + " accepted", phrase + " rejected"],
+        kind,
+        "a".repeat(64),
+      ]);
+    await expect(asUser(db, TEST_USERS.bob, saved)).rejects.toMatchObject({ code: "42501" });
+    await owner(saved);
+    const facts = await owner(() =>
+      db.query<{ id: string; content: string; source_kind: string }>(
+        "select id,content,source_kind from reviewed_facts where organization_id=$1",
+        [lib],
+      ),
+    );
+    expect(facts.rows.map((r) => r.source_kind)).toEqual([kind, kind]);
+    expect((await owner(ask)).rows).toEqual([]);
+    for (const item of facts.rows)
+      await owner(() =>
+        db.query("select review_fact($1,$2,$3)", [lib, item.id, item.content.endsWith("accepted")]),
+      );
+    expect((await owner(ask)).rows).toEqual([{ content: phrase + " accepted" }]);
+  },
+);

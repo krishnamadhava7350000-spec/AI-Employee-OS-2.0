@@ -65,7 +65,10 @@ export default async function CallsPage({ searchParams }: {
   return (
     <>
       <PageHeader title="Calls" description="Review call outcomes and transcripts, with 50 calls per page."
-        actions={canManageOrganization(role) && rows.length > 0 && <CallExport rows={rows} page={page} />} />
+        actions={<>
+          {role === "owner" && <Link className="btn btn-primary btn-sm" href="/calls/studio">Operations studio</Link>}
+          {canManageOrganization(role) && rows.length > 0 && <CallExport rows={rows} page={page} />}
+        </>} />
       <form method="get" action="/calls" className="mb-4 flex flex-wrap items-end gap-3">
         <label className="field-label">Call status
           <select name="status" className="input mt-1" key={status ?? ""} defaultValue={status ?? ""}>

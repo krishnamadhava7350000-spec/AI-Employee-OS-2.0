@@ -119,7 +119,7 @@ describe("Phase 2-6 schema and security", () => {
   });
 
   it("allows only the server service role to check launch schema readiness", async () => {
-    const probe = "select public.launch_readiness_workflows() as ready";
+    const probe = "select public.launch_readiness_sources() as ready";
     await expect(asUser(db, TEST_USERS.alice, () => db.query(probe)))
       .rejects.toMatchObject({ code: "42501" });
     const result = await asService(db, () => db.query(probe));
@@ -133,7 +133,7 @@ describe("Phase 2-6 schema and security", () => {
     await db.exec("begin");
     try {
       await db.exec(disable);
-      const check = await asService(db, () => db.query("select public.launch_readiness_workflows() as ready"));
+      const check = await asService(db, () => db.query("select public.launch_readiness_sources() as ready"));
       expect(check.rows).toEqual([{ ready: false }]);
     } finally {
       await db.exec("rollback");

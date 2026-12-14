@@ -44,7 +44,7 @@ async def score(args):
         raise ValueError("Too few distinct prompts in the manifest.")
     results = []
     async with ClientSession(timeout=ClientTimeout(total=150)) as http:
-        speech = Speech(http, SimpleNamespace(recognition_language=None, whisper_url=f"http://127.0.0.1:{args.port}/inference"))
+        speech = Speech(http, SimpleNamespace(recognition_language=None, backup_whisper=None, whisper_url=f"http://127.0.0.1:{args.port}/inference"))
         with tarfile.open(args.archive, "r|gz") as archive:
             for entry in archive:
                 filename = Path(entry.name).name

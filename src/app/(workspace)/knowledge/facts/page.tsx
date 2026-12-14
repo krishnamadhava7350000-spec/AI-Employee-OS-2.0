@@ -1,3 +1,4 @@
+import { Source } from "./source";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -37,7 +38,24 @@ async function changeFacts(form: FormData) {
     ) {
       redirect(path + "?notice=invalid");
     }
-    const { error } = await supabase.rpc("propose_facts", { p_org: id, p_items: items });
+    const source = form.get("source") ?? "text";
+    const digest = form.get("digest");
+    if (
+      source !== "text" &&
+      (!["image", "voice", "website"].includes(String(source)) ||
+        typeof digest !== "string" ||
+        !/^[0-9a-f]{64}$/.test(digest))
+    )
+      redirect(path + "?notice=invalid");
+    const { error } =
+      source === "text"
+        ? await supabase.rpc("propose_facts", { p_org: id, p_items: items })
+        : await supabase.rpc("propose_source_facts", {
+            p_org: id,
+            p_items: items,
+            p_kind: source,
+            p_digest: digest,
+          });
     if (error) redirect(path + (error.code === "23514" ? "?notice=limit" : "?notice=stale"));
   } else {
     const fact = uuidSchema.safeParse(form.get("id"));
@@ -75,7 +93,7 @@ export default async function Facts({
   const page = pageNumber(params.page);
   const { data, error } = await supabase
     .from("reviewed_facts")
-    .select("id,status,content")
+    .select("id,status,content,source_kind,source_digest")
     .eq("organization_id", id)
     .neq("status", "rejected")
     .order("status", { ascending: false })
@@ -112,16 +130,7 @@ export default async function Facts({
           <form action={changeFacts} className="space-y-3">
             <input type="hidden" name="org" value={id} />
             <input type="hidden" name="decision" value="submit" />
-            <label htmlFor="facts" className="field-label">
-              One fact per line
-            </label>
-            <textarea
-              id="facts"
-              name="facts"
-              required
-              className="input min-h-[165px] resize-y"
-              placeholder="The returns counter opens at 10 am on weekdays."
-            />
+            <Source key={data.length} />
             <p className="text-xs text-muted">
               Up to 1,000 characters per fact. Pending facts count toward the limits. Omit personal data and
               secrets.
@@ -138,6 +147,11 @@ export default async function Facts({
           {data.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((item) => (
             <article key={item.id} className="space-y-3 border-t border-line p-4">
               <p className="break-words text-sm">{item.content}</p>
+              {item.source_digest && (
+                <p className="text-xs text-muted">
+                  {item.source_kind} · {item.source_digest.slice(0, 12)}
+                </p>
+              )}
               <div className="flex flex-wrap items-center gap-2">
                 <span className="badge mr-auto">{item.status}</span>
                 {(item.status === "pending" ? ["approve", "reject"] : ["reject"]).map((decision) => (

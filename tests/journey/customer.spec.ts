@@ -128,10 +128,20 @@ test("owner indexes a PDF and a permitted visitor gets a cited answer and verifi
     publicId = employee.data!.public_id;
 
     const visitor = await browser.newPage();
+    await visitor.addInitScript(()=>{
+      class Denied {
+        onerror?:()=>void;
+        start(){this.onerror?.()}
+        abort(){}
+      }
+      Object.defineProperty(window,"SpeechRecognition",{value:Denied,configurable:true});
+    });
     await visitor.goto(allowed);
     await visitor.getByRole("button", { name: "Open chat" }).click();
     const frame = visitor.frameLocator("iframe");
     const input = frame.locator("textarea");
+    await frame.getByRole("button",{name:"Dictate message"}).click();
+    await expect(frame.getByText("Microphone unavailable. You can still type.")).toBeVisible();
     await input.fill("When does the studio open on Tuesday?");
     await input.press("Enter");
     await expect(frame.getByText(answer, { exact: true })).toBeVisible({ timeout: 20_000 });
@@ -314,4 +324,24 @@ test("an approved fact answers from 500 items and a rejected or withdrawn fact n
     await expect(page.getByText(/Fact excluded/)).toBeVisible();
     await ask("No verified fact.");
   } finally { provider.closeAllConnections();provider.close(); }
+});
+
+
+test("public chat tokens stay bound to the issuing workspace and employee",async({page,request,baseURL})=>{
+ const {admin,client,organization_id,created_by}=await owner(page);
+ const other=await client.rpc("create_organization",{p_name:"Second",p_slug:"extra-"+randomUUID()});
+ expect(other.error).toBeNull();
+ const save=await admin.from("ai_employees").insert([organization_id,other.data].map(org=>({
+   organization_id:org,created_by,name:"Reception",role_title:"Team",persona:"Help with enquiries.",
+ }))).select("public_id,id");
+ expect(save.error).toBeNull();
+ const enabled=await admin.from("ai_employees").update({status:"active"}).in("id",save.data!.map(row=>row.id));
+ expect(enabled.error).toBeNull();
+ const roots=save.data!.map(row=>"/api/public/employees/"+row.public_id);
+ const response=await request.post(roots[0]+"/session",{headers:{origin:baseURL!}});
+ expect(response.ok()).toBe(true);
+ const token=(await response.json()).sessionToken;
+ expect(typeof token).toBe("string");
+ const refused=await request.post(roots[1]+"/chat",{headers:{origin:baseURL!,"x-chat-session":token},data:{message:"Hello",turnId:randomUUID()}});
+ expect(refused.status()).toBe(401);
 });

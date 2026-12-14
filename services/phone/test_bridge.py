@@ -50,6 +50,10 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
             self.synthesis_paths.append(request.path)
             return web.Response(body=self.reply_wave, content_type="audio/wav")
 
+        async def unavailable(request):
+            return web.Response(status=503)
+
+        services.router.add_post("/unavailable", unavailable)
         services.router.add_post("/turn", turn)
         services.router.add_post("/inference", transcribe)
         services.router.add_post("/speak", synthesize)
@@ -102,6 +106,28 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         for index in range(0, len(pcm), 1600):
             await ws.send_json({"event": "media", "stream_sid": "stream",
                                 "media": {"payload": base64.b64encode(pcm[index:index + 1600]).decode()}})
+
+    async def test_local_media_failover_preserves_turns(self):
+        url = lambda path: str(self.services.make_url(path))
+        config = Config("account", "line", self.password, self.secret, url("/turn"),
+                        url("/unavailable"), url("/unavailable"),
+                        backup_whisper=url("/inference"), backup_piper=url("/speak"))
+        client = TestClient(TestServer(application(config)))
+        await client.start_server()
+        self.addAsyncCleanup(client.close)
+        with self.assertLogs(level="INFO") as captured:
+            ws = await self.connect(client)
+            await self.playback(ws, 0)
+            await self.send_audio(ws, b"\x00\x20" * 2400 + bytes(11200))
+            await self.playback(ws, 1)
+            await ws.close()
+        self.assertEqual([v["turn"] for v in self.turns], [0, 1])
+        self.assertEqual(len(self.input_wavs), 1)
+        self.assertEqual(self.synthesis_paths, ["/speak", "/speak"])
+        messages = " ".join(captured.output)
+        self.assertIn("synthesis local backup succeeded", messages)
+        self.assertIn("transcription local backup succeeded", messages)
+        self.assertNotIn(self.transcript, messages)
 
     async def test_audio_round_trip_and_hangup(self):
         ws = await self.connect(self.client)
