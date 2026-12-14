@@ -5,9 +5,10 @@ import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { createTrial, TrialError, type Trial } from "./trial";
 import { expireRecording, type Vault } from "./audio";
 import { newContract, type Contract } from "./connectors";
-import type { Route, Thread } from "./routing";
+import type { BookingDesk, Route, Thread } from "./routing";
 
 export type Studio = Trial & {
+  desk: BookingDesk;
   vault?: Vault;
   store: Contract;
   route?: Route;
@@ -18,6 +19,7 @@ export type Studio = Trial & {
 export function initial(org: string): Studio {
   return {
     ...createTrial(org, Date.UTC(2027, 0, 4, 5)),
+    desk: { supportAccess: false, slots: {} },
     store: newContract(),
     threads: {},
     profiles: {},

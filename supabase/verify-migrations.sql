@@ -6,7 +6,7 @@
 --
 -- Paste into Supabase -> SQL Editor -> New query, press Ctrl+Enter.
 -- Presence checks alone cannot detect an outdated function body.
--- Expected result: 36 rows, every status = ok.
+-- Expected result: 37 rows, every status = ok.
 -- Then press Ctrl+S to save it, and it appears in the Private list on the left.
 
 with expected(version, name, tables, functions) as (values
@@ -45,7 +45,8 @@ with expected(version, name, tables, functions) as (values
     ('20261213165500', 'lead_intake', '{intake_keys,intake_requests,intake_tasks,intake_events}', '{set_intake_key,finish_intake_task,cancel_opted_out_reviews,intake_request}'),
     ('20261213170000', 'outcome_reviews', '{conversation_reviews}', '{booking_check,workspace_outcomes,review_outcome,launch_readiness_workflows}'),
     ('20261214030000', 'operations_trials', '{operations_trials}', '{operations_read,operations_commit,launch_readiness_operations}'),
-    ('20261214031000', 'fact_sources', '{}', '{propose_source_facts,launch_readiness_sources}')
+    ('20261214031000', 'fact_sources', '{}', '{propose_source_facts,launch_readiness_sources}'),
+    ('20261214032000', 'callback_suppression', '{}', '{screen_requested_callback,launch_readiness_callbacks}')
 ),
 tbl as (
   select e.version, count(i.table_name) as found, cardinality(e.tables::text[]) as expected

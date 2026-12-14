@@ -27,10 +27,18 @@ export function delegate(r: Route, tenant: string, target: Team): Route {
     reason: r.context.topic === "refund" ? "Refund requires human approval" : "Specialist requested",
   };
 }
-export function performSkill(team: Team, skill: "booking" | "refund", allowed: readonly Team[]) {
-  if (skill === "refund" || !allowed.includes(team))
+export type BookingDesk = {
+  supportAccess: boolean;
+  slots: Record<string, Team>;
+};
+export function performSkill(team: Team, skill: "booking" | "refund", desk: BookingDesk, slot: string) {
+  if (skill === "refund" || (team !== "sales" && !(team === "support" && desk.supportAccess))) {
     return { status: "denied", reason: "Role lacks authority" };
-  return { status: "rehearsed", skill };
+  }
+  if (!["10:00", "11:00", "12:00"].includes(slot)) throw Error("Invalid trial slot");
+  if (Object.hasOwn(desk.slots, slot)) return { status: "occupied", slot };
+  desk.slots[slot] = team;
+  return { status: "reserved", slot };
 }
 export function escalate(r: Route, request: string, terms: string[]) {
   const match = ["refund", ...terms].find(

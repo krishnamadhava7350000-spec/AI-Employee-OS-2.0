@@ -33,9 +33,15 @@ it("hands off only approved context, prevents loops, restricts shared skills and
   expect(support.context).toEqual({ topic: "order", caseId: "case-1" });
   expect(() => delegate(support, "org", "sales")).toThrow();
   expect(() => delegate(source, "another", "staff")).toThrow();
-  expect(performSkill("sales", "booking", ["sales"]).status).toBe("rehearsed");
-  expect(performSkill("support", "booking", ["sales"]).status).toBe("denied");
-  expect(performSkill("support", "refund", ["support"]).status).toBe("denied");
+  const desk = { supportAccess: false, slots: {} };
+  expect(performSkill("sales", "booking", desk, "10:00").status).toBe("reserved");
+  expect(performSkill("support", "booking", desk, "11:00").status).toBe("denied");
+  expect(desk.slots).toEqual({ "10:00": "sales" });
+  desk.supportAccess = true;
+  expect(performSkill("support", "booking", desk, "10:00").status).toBe("occupied");
+  expect(performSkill("support", "booking", desk, "11:00").status).toBe("reserved");
+  expect(performSkill("support", "refund", desk, "12:00").status).toBe("denied");
+  expect(desk.slots).toEqual({ "10:00": "sales", "11:00": "support" });
   expect(escalate(support, "Please REFUND", [])).toMatchObject({
     path: ["sales", "support", "staff"],
     reason: "Refund requires human approval",

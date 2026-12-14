@@ -164,3 +164,31 @@ it("defers queued leads after a holiday or hours change, and terminates voicemai
   expect(s.calls.map((x) => x.result)).toEqual(["voicemail", "duration limit"]);
   expect(s.calls[1]!.cost).toBe(5);
 });
+
+it("renews a changed plan without modifying earlier call billing and refuses checkout credentials", () => {
+  const s = funded();
+  enroll(s);
+  const sensitive = {
+    op: "checkout",
+    amount: 2000,
+    ref: "bad",
+    password: "fictional",
+    card: "example",
+  } as const;
+  expect(() => apply(s, sensitive)).toThrow();
+  expect(JSON.stringify(s)).not.toMatch(/fictional|example/);
+  apply(s, { op: "start" });
+  apply(s, { op: "finish", id: 1, result: "answered", seconds: 30 });
+  const before = structuredClone(s.ledger);
+  apply(s, { op: "settings", voice: "bright", tier: "plus", message: "Updated test message" });
+  apply(s, { op: "start" });
+  apply(s, { op: "finish", id: 2, result: "answered", seconds: 30 });
+  expect(s.ledger.slice(0, before.length)).toEqual(before);
+  expect(s.calls.map((c) => c.cost)).toEqual([1, 2]);
+  apply(s, { op: "renew", channels: 3 });
+  expect(s.ledger.at(-1)?.amount).toBe(-649);
+  apply(s, { op: "tick", seconds: 32 * 86400 });
+  apply(s, { op: "renew", channels: 1 });
+  expect(s.channels).toBe(1);
+  expect(s.ledger.at(-1)?.amount).toBe(-649);
+});

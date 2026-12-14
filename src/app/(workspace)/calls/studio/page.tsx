@@ -464,11 +464,22 @@ export default async function StudioPage({
                 )}
               </Box>
               <Box title="Permissions and phone menus">
-                <Action op="skill" label="Check authority">
+                <Action op="skill-access" label="Update booking permissions">
+                  <label>
+                    <input type="checkbox" name="support" value="yes" defaultChecked={s.desk.supportAccess} />{" "}
+                    Allow support to book alongside sales
+                  </label>
+                </Action>
+                <Action op="skill" label="Try shared skill">
                   <Team />
                   <Choose name="skill" label="Shared skill" values={["booking", "refund"]} />
-                  <Check name="support">Allow support to rehearse bookings too</Check>
+                  <Choose name="slot" label="Shared test calendar" values={["10:00", "11:00", "12:00"]} />
                 </Action>
+                {Object.entries(s.desk.slots).map(([time, employee]) => (
+                  <p key={time}>
+                    {time} · reserved by {employee}
+                  </p>
+                ))}
                 <Action op="ivr" label="Navigate test menu">
                   <Check name="unknown">Introduce an unknown menu after language selection</Check>
                 </Action>

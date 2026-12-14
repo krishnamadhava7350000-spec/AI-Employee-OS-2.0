@@ -28,6 +28,7 @@ const callbackMessages = {
   invalid: "Enter an Indian mobile number and confirm the customer requested the call.",
   rejected: "The carrier rejected the callback.",
   uncertain: "The carrier may have placed the call. Check the latest attempts before trying again.",
+  suppressed: "This contact opted out. The callback was cancelled before dialing.",
   duplicate: "This request was already received, or the employee is unavailable.",
 };
 
@@ -59,7 +60,7 @@ export default async function CallsPage({ searchParams }: {
 
   const mayDial = canManageOrganization(role) && outboundDialEnabled()?.organization === activeOrganization.id;
   const attempts = mayDial ? await supabase.from("phone_outbound_attempts")
-    .select("id,state,created_at").eq("organization_id", activeOrganization.id)
+    .select("id,state,created_at,suppressed_at").eq("organization_id", activeOrganization.id)
     .order("created_at", { ascending: false }).limit(5) : undefined;
 
   return (
@@ -108,7 +109,7 @@ export default async function CallsPage({ searchParams }: {
           {!!attempts.data?.length && (
             <ul className="mt-4 grid gap-1 text-sm" aria-label="Recent outbound attempts">
               {attempts.data.map((attempt) => (
-                <li key={attempt.id}>{formatDate(attempt.created_at)} · {attempt.state}</li>
+                <li key={attempt.id}>{formatDate(attempt.created_at)} · {attempt.suppressed_at ? "Cancelled after opt-out" : attempt.state}</li>
               ))}
             </ul>
           )}

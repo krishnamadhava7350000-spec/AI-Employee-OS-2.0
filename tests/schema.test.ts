@@ -119,7 +119,7 @@ describe("Phase 2-6 schema and security", () => {
   });
 
   it("allows only the server service role to check launch schema readiness", async () => {
-    const probe = "select public.launch_readiness_sources() as ready";
+    const probe = "select public.launch_readiness_callbacks() as ready";
     await expect(asUser(db, TEST_USERS.alice, () => db.query(probe)))
       .rejects.toMatchObject({ code: "42501" });
     const result = await asService(db, () => db.query(probe));
@@ -133,7 +133,7 @@ describe("Phase 2-6 schema and security", () => {
     await db.exec("begin");
     try {
       await db.exec(disable);
-      const check = await asService(db, () => db.query("select public.launch_readiness_sources() as ready"));
+      const check = await asService(db, () => db.query("select public.launch_readiness_callbacks() as ready"));
       expect(check.rows).toEqual([{ ready: false }]);
     } finally {
       await db.exec("rollback");
@@ -769,6 +769,22 @@ describe("Phase 2-6 schema and security", () => {
       expect((await transition("unconfirmed")).rows).toEqual([{ ok: true }]);
       expect((await transition("starting")).rows).toEqual([{ ok: false }]);
     });
+  });
+
+  it("records cancellation after an opt-out between reservation and dispatch and cannot replay the decision",async()=>{
+    const id="e1111111-1111-4111-8111-111111111111";
+    const who=TEST_USERS.alice;
+    const phone="+919345678918";
+    const digest="4".repeat(64);
+    const values=[id,acmeId,employeeId,who,digest];
+    const reserve=()=>db.query("select public.reserve_outbound_phone($1,$2,$3,$4,$5) as ok",values);
+    const verify=()=>db.query("select public.screen_requested_callback($1,$2,$3,$4,$5,encode(sha256(convert_to($2::uuid::text||'/'||$6,'UTF8')),'hex')) as result",[...values,phone]);
+    expect((await asService(db,reserve)).rows).toEqual([{ok:true}]);
+    await db.query("insert into campaign_leads(organization_id,name,phone,opted_out_at) values ($1,'Withdrawn',$2,now())",[acmeId,phone]);
+    await expect(asUser(db,who,verify)).rejects.toMatchObject({code:"42501"});
+    expect((await asService(db,verify)).rows).toEqual([{result:"suppressed"}]);
+    expect((await asService(db,verify)).rows).toEqual([{result:"unavailable"}]);
+    expect((await asUser(db,who,()=>db.query("select state,suppressed_at is not null as cancelled from phone_outbound_attempts where id=$1",[id]))).rows).toEqual([{state:"rejected",cancelled:true}]);
   });
 
   it("binds one authorized callback attempt and reconciles early events without losing a refusal", async () => {

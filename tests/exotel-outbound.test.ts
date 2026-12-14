@@ -48,7 +48,7 @@ it("accepts Indian mobile formats, leaving other destinations out of the pilot",
 it("reserves once and sends one bounded dial request without persisting the raw number", async () => {
   const calls = vi.fn().mockResolvedValue(Response.json({ data: { leg_sid: "leg-fixture" } }, { status: 202 }));
   vi.stubGlobal("fetch", calls);
-  rpc.mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ data: false });
+  rpc.mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ data: "permitted" }).mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ data: false });
   const carrier = outboundCarrierSettings()!;
   expect(await startRequestedCallback(service, carrier, { id, number }, actor)).toBe("accepted");
   expect(await startRequestedCallback(service, carrier, { id, number }, actor)).toBe("duplicate");
@@ -67,7 +67,7 @@ it("reserves once and sends one bounded dial request without persisting the raw 
 it("records an uncertain dial response and sends no retry", async () => {
   const calls = vi.fn().mockRejectedValue(new Error("timeout"));
   vi.stubGlobal("fetch", calls);
-  rpc.mockResolvedValue({ data: true });
+  rpc.mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ data: "permitted" }).mockResolvedValue({ data: true });
   expect(await startRequestedCallback(service, outboundCarrierSettings()!, { id, number }, actor)).toBe("uncertain");
   expect(calls).toHaveBeenCalledTimes(1);
   expect(rpc).toHaveBeenLastCalledWith("record_outbound_phone", expect.objectContaining({ p_state: "uncertain" }));
@@ -132,3 +132,15 @@ it.each([[503, "uncertain"], [400, "rejected"], [204, "accepted"]] as const)(
     expect(rpc).toHaveBeenNthCalledWith(4, "phone_hangup_outcome", expect.objectContaining({ p_result: null }));
   },
 );
+
+
+it("never calls the carrier when the final consent check refuses or fails",async()=>{
+ const dial=vi.fn();
+ vi.stubGlobal("fetch",dial);
+ for(const result of [{data:"suppressed"},{data:null,error:{code:"unavailable"}}]){
+  rpc.mockResolvedValueOnce({data:true}).mockResolvedValueOnce(result);
+  expect(await startRequestedCallback(service,outboundCarrierSettings()!,{id,number},actor)).toBe(result.data??"unavailable");
+ }
+ expect(dial).not.toHaveBeenCalled();
+ expect(JSON.stringify(rpc.mock.calls)).not.toContain(number);
+});

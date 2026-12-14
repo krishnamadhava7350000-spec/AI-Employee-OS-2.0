@@ -219,12 +219,17 @@ export async function operate(form: FormData) {
         trace(s, s.route.reason);
         break;
       }
+      case "skill-access":
+        s.desk.supportAccess = field("support") === "yes";
+        trace(s, "Support booking permission · " + (s.desk.supportAccess ? "granted" : "revoked"));
+        break;
       case "skill": {
         const target = selected();
         const receipt = performSkill(
           target,
           z.enum(["booking", "refund"]).parse(field("skill")),
-          field("support") === "yes" ? ["sales", "support"] : ["sales"],
+          s.desk,
+          field("slot"),
         );
         trace(s, target + " · " + receipt.status);
         break;

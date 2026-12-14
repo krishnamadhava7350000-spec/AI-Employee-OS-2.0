@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
@@ -84,6 +84,14 @@ export async function startRequestedCallback(service: SupabaseClient, carrier: C
   const { data, error } = await service.rpc("reserve_outbound_phone", { ...fields, p_actor: actor });
   if (error) return "unavailable";
   if (data !== true) return "duplicate";
+
+  const check = await service.rpc("screen_requested_callback", {
+    ...fields, p_actor: actor,
+    p_lookup: createHash("sha256").update(carrier.organization.toLowerCase() + "/" + attempt.number).digest("hex"),
+  });
+  if (check.error) return "unavailable";
+  if (check.data === "suppressed") return "suppressed";
+  if (check.data !== "permitted") return "unavailable";
 
   const eventUrl = new URL("/api/phone/exotel/outbound", carrier.origin);
   eventUrl.searchParams.set("attempt", attempt.id);
