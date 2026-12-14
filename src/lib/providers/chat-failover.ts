@@ -60,10 +60,16 @@ export function createChatFailoverProvider(
     async generateChat(input) {
       let lastRejection: unknown;
       let requireFreeAlias = config.maximumSpendUsd === 0;
-      const record = (model: string, outcome: string) =>
-        logger.info("provider.route", { requestId: input.requestId, model, outcome });
-      for (const candidate of candidates) {
+      for (const [index, candidate] of candidates.entries()) {
         const alias = candidate.model ?? "";
+        const started = performance.now();
+        const record = (model: string, outcome: string) =>
+          logger.info("provider.route", {
+            requestId: input.requestId, model, outcome, rank: index + 1,
+            provider: "experiential", stage: "chat", freeOnly: requireFreeAlias,
+            pricing: isFreeChatAlias(model) ? "free alias" : "metered",
+            elapsedMs: Math.round(performance.now() - started),
+          });
         if (requireFreeAlias && !isFreeChatAlias(alias)) {
           record(alias, "excluded_by_budget");
           continue;

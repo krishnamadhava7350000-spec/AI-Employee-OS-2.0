@@ -143,6 +143,9 @@ it("logs only decisions for permitted models and never switches to a billable fa
  const decisions=log.mock.calls.map(call=>JSON.parse(String(call[0]))).filter(v=>v.event==="provider.route");
  expect(decisions.map(v=>v.outcome)).toEqual(["attempt","model","excluded_by_budget","attempt","selected"]);
  expect(decisions.every(v=>v.requestId===input.requestId)).toBe(true);
+ expect(decisions.map(v=>v.rank)).toEqual([1,1,2,3,3]);
+ expect(decisions.every(v=>v.freeOnly && v.elapsedMs >= 0 && v.stage === "chat")).toBe(true);
+ expect(decisions[2].pricing).toBe("metered");
  expect(JSON.stringify(decisions)).not.toMatch(/Hello|test-key/);
  expect(transport).toHaveBeenCalledTimes(2);
  }finally{log.mockRestore()}

@@ -51,6 +51,7 @@ it("reserves once and sends one bounded dial request without persisting the raw 
   rpc.mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ data: "permitted" }).mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ data: false });
   const carrier = outboundCarrierSettings()!;
   expect(await startRequestedCallback(service, carrier, { id, number }, actor)).toBe("accepted");
+  expect(rpc).toHaveBeenLastCalledWith("record_callback_progress", expect.objectContaining({ p_status: "accepted" }));
   expect(await startRequestedCallback(service, carrier, { id, number }, actor)).toBe("duplicate");
   expect(calls).toHaveBeenCalledTimes(1);
   const [url, request] = calls.mock.calls[0]!;
@@ -96,6 +97,14 @@ it("accepts only authenticated, correlated carrier events and schedules audio af
   expect(reserveAudioStart).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ organization }),
     "leg-fixture", "outbound");
   expect(after).toHaveBeenCalledWith(task);
+  for (const status of ["connecting", "ringing"]) {
+    event.event_name = "leg_" + status;
+    rpc.mockResolvedValueOnce({ data: true });
+    expect((await callback(auth)).status).toBe(200);
+    expect(rpc).toHaveBeenLastCalledWith("record_callback_progress",
+      expect.objectContaining({p_status: status, p_at: event.event_timestamp}));
+  }
+  expect(after).toHaveBeenCalledTimes(1);
 });
 
 it("rejects an operator without the configured workspace role or explicit callback confirmation", async () => {

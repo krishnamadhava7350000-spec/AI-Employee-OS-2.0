@@ -22,6 +22,15 @@ const audioStates: Record<string, string> = {
   rejected: "Audio start rejected",
 };
 
+function ringTiming(a: {created_at: string; screened_at: string | null; first_ring_at: string | null}) {
+  if (!a.first_ring_at) return "Ring unconfirmed";
+  if (!a.screened_at) return "Ring reported without dispatch time";
+  const preflight = Date.parse(a.screened_at) - Date.parse(a.created_at);
+  const carrier = Date.parse(a.first_ring_at) - Date.parse(a.screened_at);
+  if (!(preflight >= 0 && carrier >= 0)) return "Ring reported with inconsistent clocks";
+  return `Reservation to ring ${preflight + carrier} ms · checks ${preflight} ms · dispatch to ring ${carrier} ms`;
+}
+
 const callbackMessages = {
   accepted: "Carrier accepted the callback. Watch call history for the result.",
   unavailable: "Callback dispatch is unavailable.",
@@ -60,7 +69,7 @@ export default async function CallsPage({ searchParams }: {
 
   const mayDial = canManageOrganization(role) && outboundDialEnabled()?.organization === activeOrganization.id;
   const attempts = mayDial ? await supabase.from("phone_outbound_attempts")
-    .select("id,state,created_at,suppressed_at").eq("organization_id", activeOrganization.id)
+    .select("id,state,created_at,suppressed_at,screened_at,first_ring_at").eq("organization_id", activeOrganization.id)
     .order("created_at", { ascending: false }).limit(5) : undefined;
 
   return (
@@ -109,7 +118,7 @@ export default async function CallsPage({ searchParams }: {
           {!!attempts.data?.length && (
             <ul className="mt-4 grid gap-1 text-sm" aria-label="Recent outbound attempts">
               {attempts.data.map((attempt) => (
-                <li key={attempt.id}>{formatDate(attempt.created_at)} · {attempt.suppressed_at ? "Cancelled after opt-out" : attempt.state}</li>
+                <li key={attempt.id}>{formatDate(attempt.created_at)} · {attempt.suppressed_at ? "Cancelled after opt-out" : attempt.state}{attempt.state === "accepted" && <> · {ringTiming(attempt)}</>}</li>
               ))}
             </ul>
           )}

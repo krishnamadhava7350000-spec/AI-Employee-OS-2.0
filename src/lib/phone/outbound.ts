@@ -62,8 +62,8 @@ function attemptFields(carrier: Carrier, attempt: Attempt) {
 export async function recordOutboundEvent(
   service: SupabaseClient, carrier: Carrier, attempt: Attempt, event: AcceptedEvent,
 ) {
-  const { data, error } = await service.rpc("record_outbound_phone", {
-    ...attemptFields(carrier, attempt), p_state: "accepted",
+  const { data, error } = await service.rpc("record_callback_progress", {
+    ...attemptFields(carrier, attempt),
     p_leg: event.leg, p_status: event.status, p_at: event.at,
   });
   if (error) throw new Error("Could not record outbound event.");
@@ -108,7 +108,7 @@ export async function startRequestedCallback(service: SupabaseClient, carrier: C
     // A timeout or invalid success payload can follow a successful dial.
   }
   try {
-    if (leg && await recordOutboundEvent(service, carrier, attempt, { leg, status: "ringing", at: new Date().toISOString() })) {
+    if (leg && await recordOutboundEvent(service, carrier, attempt, { leg, status: "accepted", at: new Date().toISOString() })) {
       return "accepted";
     }
     const { data: saved, error: failure } = await service.rpc("record_outbound_phone", { ...fields, p_state: state });

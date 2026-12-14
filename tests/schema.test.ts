@@ -119,7 +119,7 @@ describe("Phase 2-6 schema and security", () => {
   });
 
   it("allows only the server service role to check launch schema readiness", async () => {
-    const probe = "select public.launch_readiness_callbacks() as ready";
+    const probe = "select public.launch_readiness_progress() as ready";
     await expect(asUser(db, TEST_USERS.alice, () => db.query(probe)))
       .rejects.toMatchObject({ code: "42501" });
     const result = await asService(db, () => db.query(probe));
@@ -133,7 +133,7 @@ describe("Phase 2-6 schema and security", () => {
     await db.exec("begin");
     try {
       await db.exec(disable);
-      const check = await asService(db, () => db.query("select public.launch_readiness_callbacks() as ready"));
+      const check = await asService(db, () => db.query("select public.launch_readiness_progress() as ready"));
       expect(check.rows).toEqual([{ ready: false }]);
     } finally {
       await db.exec("rollback");
@@ -785,6 +785,33 @@ describe("Phase 2-6 schema and security", () => {
     expect((await asService(db,verify)).rows).toEqual([{result:"suppressed"}]);
     expect((await asService(db,verify)).rows).toEqual([{result:"unavailable"}]);
     expect((await asUser(db,who,()=>db.query("select state,suppressed_at is not null as cancelled from phone_outbound_attempts where id=$1",[id]))).rows).toEqual([{state:"rejected",cancelled:true}]);
+  });
+
+  it("waits for a carrier ring event and preserves its earliest timestamp across late acknowledgements", async () => {
+    const id = "e2111111-1111-4111-8111-111111111111";
+    const digest = "6".repeat(64);
+    const reserve = () => db.query("select public.reserve_outbound_phone($1,$2,$3,$4,$5) as ok",
+      [id, acmeId, employeeId, TEST_USERS.alice, digest]);
+    const progress = (status: string, seconds: number, leg = "timing-test") =>
+      db.query("select public.record_callback_progress($1,$2,$3,$4,$5,$6,to_timestamp($7)) as ok",
+        [id, acmeId, employeeId, digest, leg, status, seconds]);
+    const history = () => db.query("select first_ring_at, state from public.phone_outbound_attempts where id=$1", [id]);
+    expect((await asService(db, reserve)).rows).toEqual([{ ok: true }]);
+    await expect(asUser(db, TEST_USERS.alice, () => progress("ringing", 1))).rejects.toMatchObject({code:"42501"});
+    await asService(db, async () => {
+      expect((await progress("accepted", 1)).rows).toEqual([{ ok: true }]);
+      expect((await progress("connecting", 2)).rows).toEqual([{ ok: true }]);
+    });
+    expect((await asUser(db, TEST_USERS.alice, history)).rows).toEqual([{state:"accepted", first_ring_at:null}]);
+    const calls = () => db.query("select status from public.phone_calls where carrier_call_id='timing-test'");
+    expect((await calls()).rows).toEqual([]);
+    await asService(db, async () => {
+      expect((await progress("ringing", 3, "wrong-leg")).rows).toEqual([{ ok: false }]);
+      for (const [status, seconds] of [["answered",8],["ringing",5],["accepted",7],["ringing",4],["ringing",6]] as const)
+        expect((await progress(status, seconds)).rows).toEqual([{ ok: true }]);
+    });
+    expect((await calls()).rows).toEqual([{status:"answered"}]);
+    expect((await history()).rows).toEqual([{state:"accepted", first_ring_at:new Date(4000)}]);
   });
 
   it("binds one authorized callback attempt and reconciles early events without losing a refusal", async () => {

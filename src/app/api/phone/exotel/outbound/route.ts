@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       (data.direction && !["outbound", "outgoing", "outbound-api"].includes(data.direction))) {
     return new Response(null, { status: 403 });
   }
-  const status = event_name === "leg_connecting" ? "ringing" : event_name === "leg_incoming" ? null : statusFor(event_name, data.terminal_status);
+  const status = event_name === "leg_connecting" ? "connecting" : event_name === "leg_incoming" ? null : statusFor(event_name, data.terminal_status);
   if (!status) return new Response(null, { status: 200 });
   const number = indianMobile(data.contact_uri ?? "");
   if (!number) return new Response(null, { status: 400 });

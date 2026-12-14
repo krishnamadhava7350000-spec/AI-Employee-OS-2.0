@@ -1,4 +1,4 @@
--- AI Employee OS 2.0 through callback suppression. Run in the intended project's Supabase SQL Editor.
+-- AI Employee OS 2.0 through callback progress. Run in the intended project's Supabase SQL Editor.
 -- One read-only query. It inspects database definitions and returns no customer data.
 -- Each file has selected schema markers. This is not a migration ledger or a full integrity test.
 -- REVIEW means a marker is missing or differs. Verify the file before applying changes.
@@ -71,7 +71,8 @@ with checks (migration, marker_present) as (
   ('20261213170000_outcome_reviews.sql',to_regclass('public.conversation_reviews') is not null and exists(select 1 from pg_catalog.pg_proc where pronamespace='public'::regnamespace and proname='launch_readiness_workflows')),
   ('20261214030000_operations_trials.sql',to_regclass('public.operations_trials') is not null and to_regprocedure('public.launch_readiness_operations()') is not null),
   ('20261214031000_fact_sources.sql',to_regprocedure('public.propose_source_facts(uuid,text[],text,text)') is not null and to_regprocedure('public.launch_readiness_sources()') is not null),
-  ('20261214032000_callback_suppression.sql',to_regprocedure('public.screen_requested_callback(uuid,uuid,uuid,uuid,text,text)') is not null and to_regprocedure('public.launch_readiness_callbacks()') is not null)
+  ('20261214032000_callback_suppression.sql',to_regprocedure('public.screen_requested_callback(uuid,uuid,uuid,uuid,text,text)') is not null and to_regprocedure('public.launch_readiness_callbacks()') is not null),
+  ('20261214033000_callback_progress.sql',to_regprocedure('public.record_callback_progress(uuid,uuid,uuid,text,text,text,timestamptz)') is not null and to_regprocedure('public.launch_readiness_progress()') is not null)
 )
 select case when marker_present then 'PRESENT' else 'REVIEW' end as result,
        migration,
