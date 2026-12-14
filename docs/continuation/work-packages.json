@@ -11,7 +11,7 @@
     "exit_test": "Windows and Linux clean installs, all release checks, full and production advisory scans. A second reviewer validates affected ranges and packaged scope.",
     "findings": "A01 A11",
     "original_requirements": "",
-    "remaining_and_evidence": "Linux clean install and advisory scans passed. Record the independent Windows release result and any new advisories."
+    "remaining_and_evidence": "Linux and Windows CI release commands passed on 0366c22. Repeat on the release candidate and verify a Windows development workstation."
   },
   {
     "package": "W02",
@@ -95,7 +95,7 @@
     "exit_test": "Trace a fresh synthetic document to a grounded widget reply and stored follow-up; independent reviewer verifies Critical closure. Exercise recovery and owner sign-off on the exact revision.",
     "findings": "A36",
     "original_requirements": "OP-008 OP-048",
-    "remaining_and_evidence": "Six local browser journeys with 29 migrations and an earlier restore rehearsal. External sign-off, HTTPS, alerts, isolation and rollback checks remain open."
+    "remaining_and_evidence": "Ten Linux browser journeys passed with 34 migrations. External sign-off, HTTPS, alerts, isolation and a current rollback rehearsal remain open."
   },
   {
     "package": "W08",
@@ -151,7 +151,7 @@
     "exit_test": "Run a versioned 20-case corpus, prevent forbidden delegation and loops, roll back an active trial, and prove two-worker booking authorization. Gate wide employee configuration rollouts here.",
     "findings": "A09 A33 A35",
     "original_requirements": "OP-001 OP-002 EX-01 EX-03 EX-05 EX-07 EX-10 EX-12 EX-17 EX-18",
-    "remaining_and_evidence": "Drafts, private trials, version pinning and rollback tested. Require policy checks on promotion and test real Telugu dictation."
+    "remaining_and_evidence": "Policy cases and a negative control passed CI. Private trials, pinning and rollback passed. Require checks on promotion and test real Telugu dictation."
   },
   {
     "package": "W12",

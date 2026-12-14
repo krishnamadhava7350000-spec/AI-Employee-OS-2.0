@@ -1,5 +1,13 @@
 # MVP verification through Phase 14
 
+## Release policy gate · 0366c22 · 14 December 2026
+
+[GitHub Actions run 49198157287](https://github.com/krishnamadhava7350000-spec/AI-Employee-OS-2.0/actions/runs/49198157287) passed both release jobs and the phone job. Linux and Windows ran the production build gate including all 20 Service desk v1 scenarios in the 367 application tests. Ubuntu also ran ten disposable Supabase journeys. The phone job exercises fixtures. Live speech quality remains open.
+
+Evidence comes from GitHub job and step results, the checked-in commands and a local rerun. The environment blocked the raw GitHub log download.
+
+The real test suite runs first. Any failure stops the release command. Then `scripts/check-policy-gate.mjs` changes one expected refusal to a reply in a temporary test file. It requires a nonzero exit, 19 passes and the single expected failure before continuing. A skipped test, wrong failure or unexpected successful run aborts the release check. EX-03 earns one point for this CI evidence. The register now has 23 of 72 passes, with 49 open. A09 still requires an application-level check before profile promotion.
+
 ## Workflow checks · a446069 · 14 December 2026
 
 On Linux with Node 24, `npm run check:release` passed type checking, lint, 367 tests in 52 files, SQL bundle validation, both npm audits with zero reported vulnerabilities, the production build and two Chromium launcher checks. The phone fixture suite passed eight checks and skipped two local speech engine checks.

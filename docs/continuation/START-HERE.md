@@ -1,6 +1,6 @@
 # Continue AI Employee OS 2.0
 
-Use the GitHub branch `dev/project-login-verification` for this checkpoint. It includes the recovery and application changes through `a446069`. Preserve the existing Next.js, Supabase and phone implementation.
+Use the GitHub branch `dev/project-login-verification` for this checkpoint. It includes the recovery and application changes through `0366c22`. Preserve the existing Next.js, Supabase and phone implementation.
 
 - [Antigravity prompt for this checkout](ANTIGRAVITY-PROMPT.txt)
 - [Printable roadmap](AIOS-roadmap.pdf) and [filterable requirement tracker](AIOS-tracker.xlsx)
@@ -10,7 +10,7 @@ The roadmap and tracker reflect the application checkpoint. The original audit a
 
 ## Before editing
 
-1. Confirm the source with `git status --short --branch` and `git rev-parse HEAD`. Run `git merge-base --is-ancestor a446069 HEAD` to verify that the application checkpoint is included in a full checkout. If the workspace has new commits or edits, inspect them and keep them. Never reset, force push or replace another developer's work.
+1. Confirm the source with `git status --short --branch` and `git rev-parse HEAD`. Run `git merge-base --is-ancestor 0366c22 HEAD` to verify that the application checkpoint is included in a full checkout. If the workspace has new commits or edits, inspect them and keep them. Never reset, force push or replace another developer's work.
 2. Read `AGENTS.md`, `README.md`, `docs/mvp-verification.md` and `docs/launch-readiness.md`. Run `node scripts/check-roadmap.mjs`. The register retains 48 original and 24 extension tests. Its fingerprint protects the original test wording. A passing register check only verifies internal consistency.
 3. Review `docs/continuation/requirements.json` and `work-packages.json` for the next unverified item. `findings.json` uses historical source lines from 23c1a08. Recheck current code before relying on those lines. `frontend.json` tracks 26 separate design controls. Keep those and the 41 findings outside the 72-item denominator.
 4. Read uploaded references as design material. Original functionality and visual assets take priority. Avoid copying vendor copy, branding, layouts or proprietary assets.
@@ -60,8 +60,10 @@ W11 OP-001 and A35 passed locally. The register records **11 of 72** original te
 
 To see the change, sign in as a manager and open **Employees → New employee → Use example → Build draft**. Compare the [desktop](builder-1440.png) and [mobile](builder-360.png) captures of the preview panel.
 
-## Current checkpoint · 14 December 2026 · a446069
+## Current checkpoint · 14 December 2026 · 0366c22
 
-The register records **22 of 72** original acceptance tests with evidence, leaving **50 open**. See [verification](../mvp-verification.md) and run `git diff --name-only 0e614a7 a446069` for the exact file list. Migrations run through `20261213170000_outcome_reviews.sql`. Check the target before applying any pending files. Never replay the full bundle over an existing database.
+[GitHub Actions run 49198157287](https://github.com/krishnamadhava7350000-spec/AI-Employee-OS-2.0/actions/runs/49198157287) verified the 20 policy fixtures and rejection of an intentionally incorrect expectation on a disposable copy. This release check does not prevent a manager from promoting an employee profile.
+
+The register records **23 of 72** original acceptance tests with evidence, leaving **49 open**. See [verification](../mvp-verification.md) and run `git diff --name-only 0e614a7 0366c22` for the exact file list. Migrations run through `20261213170000_outcome_reviews.sql`. Check the target before applying any pending files. Never replay the full bundle over an existing database.
 
 Managers can test profile history and introductions under Employees, reviewed facts under Knowledge, intake under Leads and booking evidence under Conversations and Analytics. These tests use synthetic providers. Keep automated outreach, public deployment and live spending disabled. Start with W11 and A09 above.
