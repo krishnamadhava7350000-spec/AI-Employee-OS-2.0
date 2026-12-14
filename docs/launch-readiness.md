@@ -9,8 +9,8 @@ Supabase. Open password reset links in the requesting browser. Keep service and 
 
 Apply pending Supabase migrations in filename order on existing databases.
 `supabase/apply-all.sql` is for a fresh database. The read-only launch probe
-for this revision is `launch_readiness_employee_brief()`, installed by
-`20261213143000_employee_brief.sql`. A database missing the final
+for this revision is `launch_readiness_workflows()`, installed by
+`20261213170000_outcome_reviews.sql`. A database missing the final
 migration must return HTTP 503 with `schema: incomplete`. Verify staging can return
 `200` from `/api/health` with `database: reachable`, `serviceRole: reachable`,
 `schema: ready`, and `providers: available`. For a release that accepts new
@@ -102,3 +102,26 @@ Auth, database access and successful application health checks.
   and review access, retention and redaction for conversations and backups.
 - Record evidence in [the verification log](mvp-verification.md). Require
   explicit approval before deploying or enabling any paid integration.
+
+
+## Lead intake
+
+Generate a separate employee key from an owner or admin session over HTTPS. Store the key in a server secret store. Rotate it on suspected disclosure. Use the generated employee path for both methods and send the key only in the Authorization header as a Bearer token. Keep request bodies and headers out of telemetry.
+
+Use `POST /api/intake/{employeeId}` with JSON. The two supported contracts accept an Indian mobile number and an optional course or interest. Replace the masked mobile in these examples with an authorized test number in a disposable environment.
+
+```json
+{"source":"form","eventId":"form_01","name":"Example Lead","phone":"+91XXXXXXXXXX","course":"Design"}
+```
+
+```json
+{"source":"crm","eventId":"crm_01","contact":{"fullName":"Example Lead","mobile":"+91XXXXXXXXXX","interest":"Design"}}
+```
+
+A new event creates a manual review task and returns 201. Reuse the original event ID and payload on retries. A retry or another event for the same employee and phone inside five minutes returns 200 and the existing reference. A changed payload for an existing event ID or a suppressed contact returns 409. Check the result using `GET /api/intake/{employeeId}?reference={reference}`. Results are limited to the authenticated employee. Both operations count toward 120 authenticated requests per workspace per rolling minute. A maximum of 1,000 new tasks per employee is allowed per India calendar day. Back off on 429. Retry an ambiguous 503 with the same event ID.
+
+No provider credentials, outbound calls, opt-ins or message sends are created by these endpoints. Apply ingress protection and verify each provider contract, consent evidence, opt-outs, scheduling and spending controls separately before enabling any automated dispatch.
+
+## Schema upgrade checks
+
+The four migrations after the employee brief add profile revisions, reviewed facts, intake and outcome reviews in that order. Apply pending files once, in a transaction during a quiet period. Verify that the employee and conversation counts are unchanged. Existing profiles become version 1 and existing conversations start from that baseline. Earlier settings cannot be reconstructed. Confirm readiness with the service-only probe and test a new conversation before switching application traffic. Use an isolated restore for rollback rehearsal.

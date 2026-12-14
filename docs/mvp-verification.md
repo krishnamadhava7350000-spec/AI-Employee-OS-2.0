@@ -1,5 +1,24 @@
 # MVP verification through Phase 14
 
+## Workflow checks · a446069 · 14 December 2026
+
+On Linux with Node 24, `npm run check:release` passed type checking, lint, 367 tests in 52 files, SQL bundle validation, both npm audits with zero reported vulnerabilities, the production build and two Chromium launcher checks. The phone fixture suite passed eight checks and skipped two local speech engine checks.
+
+All ten `npm run check:journey` cases passed using disposable Supabase, local mail and synthetic inference. The cloud Docker Auth health probe required the proxy workaround. App health, real local sign-ins and database reads were still checked. Earlier runs caught migration ordering and fact decision submission problems. The final rerun included both fixes.
+
+- **OP-004 and EX-05** covered personalized and empty greetings, staged profile comparison, private preview, promotion, rollback and concurrent sessions with different versions. SQL tests also covered stale edits and workspace access. A09 still needs enforced policy checks.
+- **OP-006 and OP-007** covered a rejected fact, a rare approved answer with citation among 500 items, withdrawal and quota boundaries. A31 remains open for uploaded documents.
+- **OP-022 to OP-024 and EX-22** covered mocked form and CRM submissions, denied credentials, eight concurrent retries producing one review task, credential revocation, status, workspace isolation and request quotas. No external CRM, messages or calls were used.
+- **EX-08, EX-14 and EX-21** covered an unverified booking despite positive sentiment, a stored review, five reconciled outcome categories and a downloadable diagnostic case. The exported query reproduced the missing slot classification against the local SQL function. It does not replay a provider call.
+
+The register scores only these eleven new local acceptance results plus eleven earlier passes. Hosted schema checks are separate. Production deployment, live voice, payments, physical device checks, recovery rehearsal and independent launch review remain open.
+
+### Hosted schema verification · 14 December 2026
+
+[Read-only migration checks](continuation/check-supabase.sql) initially found the first 30 files present and the last four pending. The four new files were applied together after a disposable upgrade preserved a synthetic employee and conversation. The hosted transaction checked employee and conversation counts, version baselines, session references and restricted grants before commit. The follow-up found 34 of 34 migration markers, 84 matching function definitions and 858 matching schema properties including nullability. The PostgreSQL 17 comparison used column metadata for NOT NULL checks. The service role returned true for `launch_readiness_workflows()` in a read-only SQL transaction.
+
+These are schema checks. The cloud network returned 403 while connecting to the hosted REST endpoint, so the external API path and deployed application health remain unverified. No website deployment was performed.
+
 ## Employee builder · 731d694 · 13 December 2026
 
 A clean Linux install passed `npm run check:release` with type checking, lint,

@@ -53,7 +53,7 @@
     "exit_test": "Submit valid small and near-5 MB PDFs via the built form; verify indexed rows. With unrelated and cross-model fixtures, require abstention and no unrelated sources. Interrupt and retry indexing.",
     "findings": "A06 A08 A12 A20 A21 A22",
     "original_requirements": "OP-007",
-    "remaining_and_evidence": "PDF and index recovery tested. Establish factual item quotas, human review and live relevance evaluation for OP-007."
+    "remaining_and_evidence": "PDF and index recovery, item limits and rare approved fact retrieval passed locally. Evaluate live relevance and citation quality."
   },
   {
     "package": "W05",
@@ -137,7 +137,7 @@
     "exit_test": "Virtual-clock, 5,000-contact import and 50,000-campaign boundary fixtures. Withdraw consent after enqueue, replay dispatch and enforce one eligible attempt. Verify registry with provider before live use.",
     "findings": "A10 A28",
     "original_requirements": "OP-004 OP-014 OP-015 OP-018 OP-021 OP-022 OP-023 OP-025 OP-026 OP-027 OP-041 OP-043",
-    "remaining_and_evidence": "Cross-page contacts and offline retry policies tested. Implement signed intake, durable dispatch, opt-outs, spend checks and safe retries."
+    "remaining_and_evidence": "Intake, status, retries, limits and human review passed locally. Enforce consent, suppression, scheduling and spend at final dispatch."
   },
   {
     "package": "W11",
@@ -151,7 +151,7 @@
     "exit_test": "Run a versioned 20-case corpus, prevent forbidden delegation and loops, roll back an active trial, and prove two-worker booking authorization. Gate wide employee configuration rollouts here.",
     "findings": "A09 A33 A35",
     "original_requirements": "OP-001 OP-002 EX-01 EX-03 EX-05 EX-07 EX-10 EX-12 EX-17 EX-18",
-    "remaining_and_evidence": "Editable typed drafts, JSON and a synthetic corpus tested. Verify real Telugu dictation separately. Next add immutable versions, session pinning, staged release and rollback."
+    "remaining_and_evidence": "Drafts, private trials, version pinning and rollback tested. Require policy checks on promotion and test real Telugu dictation."
   },
   {
     "package": "W12",
@@ -165,7 +165,7 @@
     "exit_test": "Reject and forget source facts, verify retrieval after deletion, reconcile artifacts and outcome totals against labeled sessions and a seeded CSV.",
     "findings": "A31",
     "original_requirements": "OP-005 OP-006 OP-029 OP-030 OP-031 OP-037 OP-038 EX-08 EX-19 EX-21",
-    "remaining_and_evidence": "Filtered CSV exists. Build reviewed facts, consented memory, evidence-backed scoring, resolution reporting and deletion guarantees."
+    "remaining_and_evidence": "Manual fact review and evidence-based booking reports passed. Connect document extraction to review. Add consented memory and deletion."
   },
   {
     "package": "W13",
@@ -193,7 +193,7 @@
     "exit_test": "Use synthetic endpoints, verify slot conflict and off-hours rejection, one booking, consented templates, signature validation, deadlines, trace correlation and no repeat of uncertain writes. Each enabled vendor needs authorized staging acceptance.",
     "findings": "",
     "original_requirements": "OP-024 OP-032 OP-033 OP-034 OP-035 OP-036",
-    "remaining_and_evidence": "Calendar fixtures provide a baseline. Enforce hours, messaging filters, typed connectors, signed delivery and uncertain-write handling."
+    "remaining_and_evidence": "Mock form and CRM mappings passed. Verify vendor adapters, messaging filters, hours, signed delivery and uncertain writes."
   },
   {
     "package": "W15",
@@ -207,7 +207,7 @@
     "exit_test": "Execute a fixture graph and branch trace with source preserved; check denied mic, text fallback, keyboard equivalence, cross-browser/device budgets and approved pricing disclosures.",
     "findings": "A34 A40 A41",
     "original_requirements": "EX-02 EX-04 EX-14 EX-16",
-    "remaining_and_evidence": "Visual sandbox and branching added. Finish persistent versions, voice fallback, debugger and full frontend brief, including public scope decisions."
+    "remaining_and_evidence": "Booking diagnostics export a read-only case. Extend trace coverage, workflow persistence, voice fallback and the public design review."
   },
   {
     "package": "W16",
@@ -221,6 +221,6 @@
     "exit_test": "Cross-channel replay yields one customer, duplicate event one task; degrade unavailable video to voice/text; block writes with uncertain outcome; review changed website contracts.",
     "findings": "",
     "original_requirements": "EX-11 EX-20 EX-22 EX-23",
-    "remaining_and_evidence": "Requires shared identity, consent and versioned actions. Add cross-channel continuity, quotas, event deduplication and safe web adapters."
+    "remaining_and_evidence": "Deduplicated CRM events trigger a human review. Require shared identity, consent, budgets and bounded execution for other channels."
   }
 ]

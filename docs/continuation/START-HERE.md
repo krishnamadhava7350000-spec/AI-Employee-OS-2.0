@@ -1,6 +1,6 @@
 # Continue AI Employee OS 2.0
 
-Use the GitHub branch `dev/project-login-verification` for this checkpoint. It includes the recovery and application changes through `731d694`. Preserve the existing Next.js, Supabase and phone implementation.
+Use the GitHub branch `dev/project-login-verification` for this checkpoint. It includes the recovery and application changes through `a446069`. Preserve the existing Next.js, Supabase and phone implementation.
 
 - [Antigravity prompt for this checkout](ANTIGRAVITY-PROMPT.txt)
 - [Printable roadmap](AIOS-roadmap.pdf) and [filterable requirement tracker](AIOS-tracker.xlsx)
@@ -10,7 +10,7 @@ The roadmap and tracker reflect the application checkpoint. The original audit a
 
 ## Before editing
 
-1. Confirm the source with `git status --short --branch` and `git rev-parse HEAD`. Run `git merge-base --is-ancestor 731d694 HEAD` to verify that the application checkpoint is included in a full checkout. If the workspace has new commits or edits, inspect them and keep them. Never reset, force push or replace another developer's work.
+1. Confirm the source with `git status --short --branch` and `git rev-parse HEAD`. Run `git merge-base --is-ancestor a446069 HEAD` to verify that the application checkpoint is included in a full checkout. If the workspace has new commits or edits, inspect them and keep them. Never reset, force push or replace another developer's work.
 2. Read `AGENTS.md`, `README.md`, `docs/mvp-verification.md` and `docs/launch-readiness.md`. Run `node scripts/check-roadmap.mjs`. The register retains 48 original and 24 extension tests. Its fingerprint protects the original test wording. A passing register check only verifies internal consistency.
 3. Review `docs/continuation/requirements.json` and `work-packages.json` for the next unverified item. `findings.json` uses historical source lines from 23c1a08. Recheck current code before relying on those lines. `frontend.json` tracks 26 separate design controls. Keep those and the 41 findings outside the 72-item denominator.
 4. Read uploaded references as design material. Original functionality and visual assets take priority. Avoid copying vendor copy, branding, layouts or proprietary assets.
@@ -18,10 +18,10 @@ The roadmap and tracker reflect the application checkpoint. The original audit a
 
 ## First work sequence
 
-- **W11, EX-05 and A09.** Add immutable revisions, pin sessions to one revision, test two simultaneous editors and rehearse rollback on fictional sessions. Recheck access on every operation even when the session began with wider permissions. Keep the OP-001 draft test passing. Verify OP-002 separately with a consenting Telugu speaker.
+- **W11 and A09.** Keep EX-05 rollback and ongoing-session tests passing. Start with a failing test that rejects promotion after one failed policy case. Require checks for direct edits as well as trials. Keep OP-002 open until a consenting Telugu speaker has tested dictation.
 - **W08, A30 and A38.** Implement manager-only invitations and role changes with revocation, expiry, audit and last-owner protection. Exercise two isolated tenants. Compare the duplicate index and its unique counterpart on disposable data before proposing a migration.
-- **W04 and W12, OP-005 through OP-007.** Add a separate, bounded collection of approved facts. Preserve existing file support. Check 999, 1,000 and 1,001 characters, 499, 500 and 501 items, and 29,999, 30,000 and 30,001 characters. Reject unapproved or removed facts. Ask for an obscure approved fact, inspect the citation and verify abstention with an unrelated query.
-- **W10 and W13.** Add authenticated tenant lead intake and status isolation, deduplication, rate limits and the queue. Reuse `src/lib/simulation/schedule.ts` only after persisting configuration and consent. A dry run cannot dial. Require a transactional reservation, account suppression and carrier screening before considering any live dispatch. Use a virtual clock and mocked ledger and provider for all development.
+- **W04 and W12.** Manual fact review is covered. Link extracted facts to document provenance and re-indexing under A31. Preserve the approved library limits. Verify deletion, isolation and consent before adding caller memory.
+- **W10 and W13.** Retain the authenticated, deduplicated human review queue. Use a virtual clock and mock provider to test the final dispatch decision after an account opt-out. Require persisted schedules, consent, ledger reservation and screening before automated calls.
 - **W09, W14, W15, W16.** Continue voice recovery and measurements, vendor contracts, workspace authoring and cross-channel automation using the package dependencies. Keep voice, KYC, real payments, number provisioning, public acquisition and external integrations behind separate acceptance gates. Continue independent local work when an external gate blocks one row.
 - **W07 runs throughout.** Recheck earlier phases on the same revision. Only a release owner can approve the exact candidate after external evidence is available. Do not treat passing tests as approval.
 
@@ -54,10 +54,14 @@ The release command includes both advisory audits, type checking, lint, the appl
 
 The application checkpoint includes base `23c1a08`, recovery `ebb66d4` and continuation `1511af8`. See the current verification log for results. The next task at that point was the bilingual appointment receptionist builder, addressed in the following checkpoint.
 
-## Current checkpoint · 13 December 2026 · 731d694
+## Historical checkpoint · 13 December 2026 · 731d694
 
 W11 OP-001 and A35 passed locally. The register records **11 of 72** original tests with evidence, leaving **61 open**. OP-002 still requires real speech. Deployment remains on hold. Run `git show --name-only 731d694` for the exact file list. See [verification](../mvp-verification.md) for test scope. The database needs pending migrations through `20261213143000_employee_brief.sql` before using this version. No hosted changes were made.
 
 To see the change, sign in as a manager and open **Employees → New employee → Use example → Build draft**. Compare the [desktop](builder-1440.png) and [mobile](builder-360.png) captures of the preview panel.
 
-Start EX-05 with a failing test. Keep a conversation open on revision A, publish B to a synthetic trial, open another conversation and roll back B. Assert that each session uses its own consistent configuration, new sessions see A, and revoked document access stays revoked. Preserve the existing optimistic edit checks.
+## Current checkpoint · 14 December 2026 · a446069
+
+The register records **22 of 72** original acceptance tests with evidence, leaving **50 open**. See [verification](../mvp-verification.md) and run `git diff --name-only 0e614a7 a446069` for the exact file list. Migrations run through `20261213170000_outcome_reviews.sql`. Check the target before applying any pending files. Never replay the full bundle over an existing database.
+
+Managers can test profile history and introductions under Employees, reviewed facts under Knowledge, intake under Leads and booking evidence under Conversations and Analytics. These tests use synthetic providers. Keep automated outreach, public deployment and live spending disabled. Start with W11 and A09 above.
