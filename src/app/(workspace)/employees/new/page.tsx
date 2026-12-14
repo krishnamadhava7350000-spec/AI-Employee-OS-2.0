@@ -1,3 +1,4 @@
+import { briefSpeechUrl } from "@/lib/brief-speech";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -41,6 +42,7 @@ export default async function NewEmployeePage({ searchParams }: {
       <EmployeeSetup
         key={context.activeOrganization.id}
         action={createEmployeeAction}
+        localTelugu={Boolean(briefSpeechUrl())}
         organizationId={context.activeOrganization.id}
         documents={documents.map(({ id, title, status }) => ({ id, title, status }))}
       />

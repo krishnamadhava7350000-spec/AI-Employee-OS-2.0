@@ -54,7 +54,8 @@ const baseDefaults: EmployeeFormDefaults = {
   allowedOrigins: [],
 };
 
-export function EmployeeSetup({ action, documents, organizationId }: {
+export function EmployeeSetup({ action, documents, organizationId, localTelugu }: {
+  localTelugu: boolean;
   action: (formData: FormData) => Promise<void>;
   documents: { id: string; title: string; status: string }[];
   organizationId: string;
@@ -71,7 +72,7 @@ export function EmployeeSetup({ action, documents, organizationId }: {
 
   return (
     <div className="space-y-5">
-      <JobBriefBuilder key={"brief-" + revision} onApply={(draft) => {
+      <JobBriefBuilder localOrganization={localTelugu ? organizationId : undefined} key={"brief-" + revision} onApply={(draft) => {
         setBrief(draft);
         setRoleId(null);
         setBriefVersion((v) => v + 1);

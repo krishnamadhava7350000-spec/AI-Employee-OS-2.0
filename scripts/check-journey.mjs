@@ -14,6 +14,16 @@ if ([".env", ".env.local", ".env.production", ".env.production.local"].some(exis
   throw new Error("Run check:journey from a clean build without Supabase settings or dotenv files.");
 }
 
+// Optional synthetic Telugu audio, kept outside the checkout. Never inherit a
+// live service setting into a local journey.
+const fixture = process.env.JOURNEY_TELUGU_WAV;
+const port = process.env.JOURNEY_TELUGU_PORT;
+if (fixture || port) {
+  if (!fixture?.endsWith(".wav") || !existsSync(fixture) || !port || !/^[1-9]\d{3,4}$/.test(port)
+      || Number(port) < 1024 || Number(port) > 65535) {
+    throw new Error("Supply a local synthetic WAV and a valid loopback recognizer port together.");
+  }
+}
 const directory = await mkdtemp(join(tmpdir(), "employee-journey-"));
 const project = join(directory, "supabase");
 const localUrl = "http://127.0.0.1:56321";
@@ -59,6 +69,7 @@ try {
       PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH,
       NEXT_TELEMETRY_DISABLED: "1",
       TEST_CUSTOMER_JOURNEY: "1",
+      ...(fixture && port ? { JOURNEY_TELUGU_WAV: fixture, BRIEF_TELUGU_ASR_PORT: port } : {}),
       NEXT_PUBLIC_SUPABASE_URL: localUrl,
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ANON_KEY,
       SUPABASE_SERVICE_ROLE_KEY: SERVICE_ROLE_KEY,
