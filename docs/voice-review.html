@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Speech review · AI Employee OS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6f4;color:#163336;font:16px/1.55 system-ui,sans-serif}
+main{max-width:850px;margin:auto;padding:24px 16px 72px}header{background:#103337;color:white;padding:clamp(18px,4vw,38px);border-radius:20px}
+header small{font:bold 13px monospace;letter-spacing:.12em;color:#9eefd1}h1{font-size:clamp(25px,6vw,40px);line-height:1.2;margin:.55em 0}
+h2{font-size:1.13rem;margin:0 0 16px}section{background:white;padding:clamp(14px,3vw,26px);margin:16px 0;border-radius:16px;border:1px solid #d9e4de}
+label{display:block;font-weight:600;margin-top:12px}input,select,textarea,button{font:inherit;max-width:100%;border-radius:8px}
+input:not([type=checkbox]),select,textarea{width:100%;padding:9px;border:1px solid #779895;color:inherit;background:white;display:block;margin-top:4px}
+textarea{resize:vertical;min-height:86px;font-weight:400}input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:#116454}
+button{padding:11px 16px;background:#116454;color:white;font-weight:650;border:none;cursor:pointer}button:disabled{opacity:.55;cursor:default}
+button.secondary{color:#174740;background:#e4efec}p{margin:8px 0}section p{color:#476560}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.actions{display:flex;flex-wrap:wrap;gap:10px}#message{font-weight:600;color:#71400d}#count{font-weight:bold}
+:focus-visible{outline:3px solid #ca7805;outline-offset:3px}@media(max-width:590px){.grid{grid-template-columns:1fr}}
+</style>
+<main>
+<header><small>AI EMPLOYEE OS · PRIVATE WORKSHEET</small><h1>Review one spoken turn</h1>
+<p>Use fictional details and a consenting speaker. This offline form has no microphone or network access. Entries stay in this tab until you download them. Closing or refreshing clears the list.</p></header>
+<form id="form" autocomplete="off">
+<section><h2>1 · Choose a test and confirm permission</h2>
+<p>These prompts are drafts. Have a native speaker correct the wording before recording. Test the request, a separate correction and a staff handoff. Use a fresh entry for each turn.</p>
+<div class="grid">
+<label>Language<select id="locale"></select></label>
+<label>Speech adapter and version<input required id="adapter" maxlength="48" placeholder="Use a short label"></label>
+<label>Trial reference<input required id="trial" maxlength="50" pattern="[A-Za-z0-9_]{1,50}" placeholder="An anonymous ID such as T01"></label>
+<label>Consent record reference<input required id="permission" maxlength="50" pattern="[A-Za-z0-9_]{1,50}" placeholder="An anonymous ID such as C01"></label>
+</div>
+<label><input type="checkbox" required id="consent"> I confirmed permission for this recording and review.</label>
+<label><input type="checkbox" required id="native"> A native reviewer checked this reference and rated the actual reply.</label>
+</section>
+<section><h2>2 · Compare speech and text</h2>
+<label>Exact words spoken<textarea required id="reference" maxlength="600"></textarea></label>
+<label>Important names, dates or numbers, one per line<textarea required id="entities" maxlength="300">10</textarea></label>
+<label>What the recognizer returned<textarea id="transcript" maxlength="1200"></textarea></label>
+<label><input id="empty" type="checkbox"> The recognizer produced no transcript.</label>
+<p>Enter only test phrases. Do not enter passwords, access keys, phone numbers or customer details.</p>
+</section>
+<section><h2>3 · Rate the response</h2>
+<p>Use one clock for both timestamps. Enter the measured end of speech and the first audible reply in milliseconds. For a missing reply, retain the failure in the capture log and leave this rated turn out.</p>
+<div class="grid">
+<label>End of speech (ms)<input id="end" required type="number" min="0" max="3600000" step="any"></label>
+<label>First audible reply (ms)<input id="start" required type="number" min="0" max="3600000" step="any"></label>
+<label>Clarity, 1 poor to 5 clear<input id="clarity" type="number" min="1" max="5" required></label>
+<label>Voice consistency, 1 low to 5 high<input id="voice" type="number" min="1" max="5" required></label>
+</div>
+<label>Did the employee complete the task?<select id="outcome" required><option value="">Choose an outcome</option><option value="pass">Yes</option><option value="fail">No</option></select></label>
+</section>
+<section><h2>4 · Save the private review file</h2>
+<p id="count" role="status">0 turns added</p><p id="message" role="alert"></p>
+<div class="actions"><button type="submit">Add reviewed turn</button><button type="button" id="undo" class="secondary" disabled>Remove last turn</button><button type="button" id="download" disabled>Download JSON</button></div>
+<p>Save outside the repository. The download contains transcripts and consent references. Use the offline benchmark to produce a separate aggregate report.</p>
+</section>
+</form></main>
+<script>
+"use strict";
+const samples = [
+ ["te-IN","Telugu","రేపు ఉదయం 10 గంటలకు అపాయింట్‌మెంట్ ఉందా?"],
+ ["hi-IN","Hindi","क्या कल सुबह 10 बजे का समय उपलब्ध है?"],
+ ["ta-IN","Tamil","நாளை காலை 10 மணிக்கு நேரம் கிடைக்குமா?"],
+ ["mr-IN","Marathi","उद्या सकाळी 10 वाजता वेळ मिळेल का?"],
+ ["kn-IN","Kannada","ನಾಳೆ ಬೆಳಿಗ್ಗೆ 10 ಗಂಟೆಗೆ ಸಮಯ ಸಿಗುತ್ತದೆಯೇ?"],
+ ["ml-IN","Malayalam","നാളെ രാവിലെ 10 മണിക്ക് സമയം ലഭ്യമാണോ?"],
+ ["en-IN","Indian English","Is there an appointment available tomorrow at 10 in the morning?"],
+ ["te-en","Telugu and English","రేపు ఉదయం 10 గంటలకు appointment available ఉందా?"],
+ ["hi-en","Hindi and English","क्या कल सुबह 10 बजे appointment available है?"],
+ ["bn-IN","Bengali","আগামীকাল সকাল 10 টায় কি সময় পাওয়া যাবে?"],
+ ["gu-IN","Gujarati","કાલે સવારે 10 વાગ્યે સમય મળશે?"],
+ ["pa-IN","Punjabi","ਕੀ ਕੱਲ੍ਹ ਸਵੇਰੇ 10 ਵਜੇ ਸਮਾਂ ਮਿਲ ਸਕਦਾ ਹੈ?"],
+ ["or-IN","Odia","ଆସନ୍ତାକାଲି ସକାଳ 10 ଟାରେ ସମୟ ମିଳିବ କି?"],
+ ["as-IN","Assamese","কাইলৈ পুৱা 10 বজাত সময় পামনে?"]
+];
+const el = id => document.getElementById(id);
+const value = id => el(id).value.trim();
+const rows = [];
+for (const [code, name] of samples) el("locale").add(new Option(name,code));
+function refresh(){
+ el("count").textContent = rows.length + (rows.length===1 ? " turn added" : " turns added");
+ el("download").disabled = el("undo").disabled = !rows.length;
+}
+function resetTurn(){
+ el("reference").value = samples[el("locale").selectedIndex][2];
+ el("entities").value="10";
+ for (const key of ["trial","transcript","end","start","clarity","voice","outcome","permission"]) el(key).value="";
+ for (const key of ["consent","native","empty"]) el(key).checked=false;
+ el("message").textContent="";
+}
+el("locale").addEventListener("change",resetTurn);
+resetTurn();
+const normalize = text => text.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu,"").trim().replace(/\s+/g," ");
+el("form").addEventListener("submit",event=>{
+ event.preventDefault();
+ const warn = message => {el("message").textContent=message;};
+ const entities = value("entities").split(/\n/).map(x=>x.trim()).filter(Boolean);
+ if (!value("adapter") || !normalize(value("reference"))) return warn("Supply an adapter label and the actual spoken words.");
+ if (!entities.length || entities.some(x=> !normalize(x) || !(" "+normalize(value("reference"))+" ").includes(" "+normalize(x)+" "))) return warn("Each important detail must occur in the reference.");
+ if (Boolean(value("transcript"))===el("empty").checked) return warn("Enter the transcript or mark it missing.");
+ if (+value("start") < +value("end")) return warn("The reply overlaps the speaker. Keep this in the failure log.");
+ if (rows.some(row=>row.trial===value("trial"))) return warn("That trial was already added.");
+ rows.push({trial:value("trial"),consent_ref:value("permission"),consent:el("consent").checked,native_review:el("native").checked,
+ locale:value("locale"),adapter:value("adapter"),reference:value("reference"),transcript:value("transcript"),entities,
+ end_of_speech_ms:+value("end"),first_audible_ms:+value("start"),clarity:+value("clarity"),voice_consistency:+value("voice"),task_success:value("outcome")==="pass"});
+ resetTurn(); refresh(); el("trial").focus();
+});
+el("undo").addEventListener("click",()=>{rows.pop();refresh()});
+el("download").addEventListener("click",()=>{
+ if (!rows.length) return;
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:"application/json"}));
+ a.download="private-voice-reviews.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+});
+</script>
+</html>
