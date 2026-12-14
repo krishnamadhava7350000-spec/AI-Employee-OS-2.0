@@ -1,6 +1,6 @@
 # Continue AI Employee OS 2.0
 
-Use the GitHub branch `dev/project-login-verification` for this checkpoint. It includes the recovery and application changes through `9266b11`. Preserve the existing Next.js, Supabase and phone implementation.
+Use the GitHub branch `dev/project-login-verification` for this checkpoint. It includes the recovery and application changes through `a62ddae`. Preserve the existing Next.js, Supabase and phone implementation.
 
 - [Antigravity prompt for this checkout](ANTIGRAVITY-PROMPT.txt)
 - [Printable roadmap](AIOS-roadmap.pdf) and [filterable requirement tracker](AIOS-tracker.xlsx)
@@ -10,22 +10,22 @@ The roadmap and tracker reflect the application checkpoint. The original audit a
 
 ## Before editing
 
-1. Confirm the source with `git status --short --branch` and `git rev-parse HEAD`. Run `git merge-base --is-ancestor 9266b11 HEAD` to verify that the application checkpoint is included in a full checkout. If the workspace has new commits or edits, inspect them and keep them. Never reset, force push or replace another developer's work.
+1. Confirm the source with `git status --short --branch` and `git rev-parse HEAD`. Run `git merge-base --is-ancestor a62ddae HEAD` to verify that the application checkpoint is included in a full checkout. If the workspace has new commits or edits, inspect them and keep them. Never reset, force push or replace another developer's work.
 2. Read `AGENTS.md`, `README.md`, `docs/mvp-verification.md` and `docs/launch-readiness.md`. Run `node scripts/check-roadmap.mjs`. The register retains 48 original and 24 extension tests. Its fingerprint protects the original test wording. A passing register check only verifies internal consistency.
 3. Review `docs/continuation/requirements.json` and `work-packages.json` for the next unverified item. `findings.json` uses historical source lines from 23c1a08. Recheck current code before relying on those lines. `frontend.json` tracks 26 separate design controls. Keep those and the 41 findings outside the 72-item denominator.
 4. Read uploaded references as design material. Original functionality and visual assets take priority. Avoid copying vendor copy, branding, layouts or proprietary assets.
 5. Continue locally. Keep the production database, credentials, linked projects and paid services untouched. Use invented identities and isolated test services. Ask for explicit approval before publishing, uploading, pushing, migrating a hosted project, sending external messages or using paid or live provider accounts.
 
-## Current checkpoint · 14 December 2026 · 9266b11
+## Current checkpoint · 14 December 2026 · a62ddae
 
-The frozen register has **60 of 72 tests with scoped evidence (83.33%)** and **12 open**. See [verification](../mvp-verification.md), [Operations studio](../operations-studio.md) and `git diff --name-only ef41cd0 9266b11`. All 38 hosted migration markers were present after the approved upgrade. Never replay the fresh-install bundle on an existing project. Production remains on hold.
+The frozen register has **61 of 72 tests with scoped evidence (84.72%)** and **11 open**. At `61caa58`, 60 passed. Only OP-048 gained a point since then. Project-controlled temporary HTTPS staging passed restart, durable state, TLS and network policy checks. The table compares against the earlier 23-pass checkpoint. See [verification](../mvp-verification.md), [Operations studio](../operations-studio.md) and `git diff --name-only ef41cd0 a62ddae`. All 38 hosted migration markers were present after the approved upgrade. Never replay the fresh-install bundle on an existing project. Production remains on hold.
 
 | Previous status | Count | Newly passed | Still open |
 | --- | ---: | ---: | --- |
 | Missing | 17 | 16 | OP-020 now partial |
 | Partial | 25 | 21 | OP-002, OP-014, OP-042, EX-24 |
 | Implemented but unverified | 1 | 0 | OP-011 |
-| External dependency | 6 | 0 | OP-009, OP-010, OP-016, OP-043, OP-048, EX-09 |
+| External dependency | 6 | 1 | OP-009, OP-010, OP-016, OP-043, EX-09 |
 
 The previous 23 passes carry forward. Each new point applies only to the original acceptance test in the documented setting. A mock KYC check, for example, proves the ordering rule in the simulator. It does not give an employee a telephone number. Payments, automated campaigns, vendor integrations and production rollout require separate evidence.
 
@@ -33,12 +33,12 @@ The previous 23 passes carry forward. Each new point applies only to the origina
 
 1. **Speech verification**. OP-002, OP-009, OP-010, OP-011, EX-09 and EX-24 need consented speech, native reviewers and timed device output. Use the [evidence checklist](../external-verification.md). Allow 5–10 engineering days once the devices, adapters and reviewers are available.
 2. **Carrier evidence**. OP-014, OP-016, OP-020, OP-042 and OP-043 need test endpoints, approved notices and independent screening. Estimate 7–15 engineering days for integration and verification plus external waiting time. Never infer permission from a test receipt.
-3. **Release review**. Rehearse OP-048 on isolated HTTPS staging. Verify sustained load, restart, network policy, alerts, restore, rollback and real OAuth. Recheck W01–W07 and open audit findings on the same candidate. Estimate 4–9 engineering days for staging verification with infrastructure available. These three estimates concern the open test evidence and exclude full commercialization.
+3. **Release review**. Repeat the isolated OP-048 checks on the actual release candidate with the intended ingress, off-host backups and external alert delivery. Verify sustained load, restart, network policy, alerts, restore, rollback and real OAuth. Recheck W01–W07 and open audit findings on the same candidate. Estimate 4–9 engineering days for staging verification with infrastructure available. These estimates cover verification and release review. They exclude external waiting time and full commercialization.
 4. **Keep separate work visible**. Require policy checks at promotion and direct edits under A09. Add safe role management under A30. Verify index changes on a disposable copy before any migration under A38. The 41 audit findings and 26 design controls are separate from the blueprint score.
 
 ## Reproduce the checks
 
-Use a clean copy with no local environment files and no inherited production or provider variables. Node 24, npm and Chromium are required. Linux with Docker is required for the disposable Supabase journeys. Python 3.12 is the phone fixture target.
+Use a clean copy with no local environment files and no inherited production or provider variables. Node 24, npm and Chromium are required. Linux with local Docker is required for the disposable Supabase journeys. Staging also requires OpenSSL. Python 3.12 is the phone fixture target.
 
 ```sh
 npm ci
@@ -46,13 +46,18 @@ npx playwright install --with-deps chromium
 node scripts/check-roadmap.mjs
 npm run check:release
 npm run check:journey
+npm run check:staging
 python -m venv ../aios-phone-test
 ../aios-phone-test/bin/python -m pip install -r services/phone/requirements.txt
 ../aios-phone-test/bin/python -m unittest discover -s services/phone -v
 ../aios-phone-test/bin/python services/phone/benchmark.py
 ```
 
-The release command includes both advisory audits, type checking, lint, the application tests, SQL bundle check, production build and Chromium launcher tests. Run the customer journeys after that build. These use local mail, authentication, PostgREST and synthetic inference. The cloud run used the documented Docker health-probe workaround. Start with normal probes in a different environment. Never copy a production dotenv file to the test workspace. On Windows use the Python executable under `Scripts` in the virtual environment and run the Docker gate on Linux. A missing provider, engine or test prerequisite is a recorded blocker.
+The release command includes both advisory audits, type checking, lint, the application tests, SQL bundle check, production build and Chromium launcher and offline worksheet tests. Run the customer journeys after that build. These use local mail, authentication, PostgREST and synthetic inference. The cloud run used the documented Docker health-probe workaround. Start with normal probes in a different environment. Never copy a production dotenv file to the test workspace. On Windows use the Python executable under `Scripts` in the virtual environment and run the Docker gate on Linux. A missing provider, engine or test prerequisite is a recorded blocker.
+
+## Handoff for the next session
+
+Run `git diff --name-only 61caa58 a62ddae` for the tested changes. The staging and consent code is in `9ed3802`, the timing tool in `7cada52` and the [offline worksheet](../voice-review.html) in `a62ddae`. The next field test is OP-002. With a consenting Telugu speaker, dictate an invented brief, correct a word, generate the employee and confirm that the corrected text survives. Record failures and device details privately. Without reviewer access, continue the independent release checks above.
 
 ## End each work session
 

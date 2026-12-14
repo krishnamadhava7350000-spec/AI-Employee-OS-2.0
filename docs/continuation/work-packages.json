@@ -95,7 +95,7 @@
     "exit_test": "Trace a fresh synthetic document to a grounded widget reply and stored follow-up; independent reviewer verifies Critical closure. Exercise recovery and owner sign-off on the exact revision.",
     "findings": "A36",
     "original_requirements": "OP-008 OP-048",
-    "remaining_and_evidence": "Local release checks and 14 browser journeys cover 38 migrations. External sign-off, HTTPS, alerts, isolation and rollback remain open."
+    "remaining_and_evidence": "14 local journeys and isolated HTTPS staging passed with 38 migrations. Verify public ingress, sustained traffic, external alerts, off-host restore and independent approval on the candidate."
   },
   {
     "package": "W08",
@@ -123,7 +123,7 @@
     "exit_test": "Loopback fixtures for recovery, transfer, limits and failure; then authorized carrier sandbox, consented speech corpus, real engines, representative devices and native ratings for each advertised language.",
     "findings": "A03 A04 A37",
     "original_requirements": "OP-003 OP-009 OP-010 OP-011 OP-012 OP-013 OP-016 OP-017 OP-019 OP-020 OP-028 OP-039 OP-040 OP-042 OP-047 EX-06 EX-09 EX-15 EX-24",
-    "remaining_and_evidence": "Loopback speech failover and packet timing passed. Native samples, end-to-audible timing, inbound, transfers and carrier ring evidence remain open."
+    "remaining_and_evidence": "Loopback conversion, stereo fixtures, offline review export and trial notice controls passed. Obtain calibrated captures, native ratings, lawful notice review and carrier evidence."
   },
   {
     "package": "W10",

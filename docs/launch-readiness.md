@@ -72,6 +72,8 @@ the following command with Docker after the production build.
 npm run check:journey
 ```
 
+Separately, run `npm run check:staging` for a disposable HTTPS restore and restart test. See [staging scope and remaining checks](external-verification.md#isolated-staging-and-release-checks). The [offline speech worksheet](voice-review.html) needs consenting native reviewers before its results can support any language claims.
+
 Use a clean build without project credentials, Supabase environment settings
 or dotenv files. The pinned Supabase CLI creates a temporary project with the
 ordered migrations. Reserve loopback ports 4173, 4191 and 56320–56324 for

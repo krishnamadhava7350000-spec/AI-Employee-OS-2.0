@@ -17,6 +17,26 @@ Use consenting adults, invented business details, a test workspace, a fixed micr
 
 The offline [review scorer](operations-studio.md) groups records by locale and adapter. It checks input fields and calculates aggregate metrics. The reviewer must confirm the source recordings and consent separately. The scorer cannot establish either fact.
 
+### Collect and score reviews privately
+
+Save [the standalone worksheet](voice-review.html) on an approved device that permits local HTML files. Open it offline. Have a native speaker confirm or replace each draft, including the exact important details, before testing. Use one unique trial ID per turn, a pseudonymous consent reference and the actual engine label. Enter only observed results. Export before closing the tab. The JSON includes transcripts. Keep it and the consent mapping private. Run the following in the Python 3.12 phone environment.
+
+```sh
+python services/phone/benchmark.py --reviews /private/private-voice-reviews.json
+```
+
+Log missing or overlapping replies separately and include those failures in the overall attempt count. The review file covers scored turns. A synthetic form test proves only the form behavior.
+
+### Measure audible responses for OP-011
+
+Use a common recording clock, with isolated caller audio on the left and a microphone at the output speaker on the right. Calibrate the threshold against room noise and speech. Check isolation and confirm boundaries by ear. Save one turn per uncompressed stereo 16-bit PCM WAV, at 8, 16, 24, 44.1 or 48 kHz, up to 60 seconds. Save a private manifest alongside the clips. The following example describes the format only.
+
+```json
+[{"file":"turn01.wav","condition":"deskA","consent":true,"consent_ref":"C01"}]
+```
+
+Run `python services/phone/capture.py /private/manifest.json --threshold 500` with the actual calibrated RMS floor in place of 500. The detector requires three consecutive 10 ms frames above or at the threshold. It reports the interval from the end of the last sustained caller signal to the first sustained reply. Each run requires unique filenames and one condition. Report mean, p50 and p95 for measurable turns alongside missing and overlapping counts. Keep a separate private log of all attempts. Noise, crosstalk and non-speech can affect timing. The tool cannot validate a consent claim or determine speech quality.
+
 ## Carrier and compliance
 
 Keep all outreach disabled until an authorized tester has an isolated carrier sandbox, approved endpoints, a spending ceiling and a documented stop procedure. Do not test against a customer list. Use the actual supported features in the carrier contract.
@@ -29,10 +49,12 @@ Keep all outreach disabled until an authorized tester has an isolated carrier sa
 | OP-016 | Call the approved sandbox number, choose the employee, complete a test request and hang up. | Correlate the carrier leg, employee, workspace, transcript and terminal state. Verify a different workspace cannot read it. |
 | OP-020 | Use two approved endpoints. Exercise each contracted transfer mode, then busy, timeout and rejection. | Confirm destination pickup, permitted context only, source-leg state and recoverable fallback. Document unsupported modes. |
 
-## Staging and recovery
+## Isolated staging and release checks
 
-**OP-048** requires an approved isolated HTTPS deployment with synthetic data. Record the exact application revision and schema checks. Exercise a sign-in and a durable workflow. Restart the app and background services, verify stored state, and verify that an uncertain action was never sent twice. Check certificate validity, intended HTTPS redirects, private database and cache access, trusted proxy behavior and alert delivery. Restore to a second isolated target, compare synthetic records and exercise rollback. Preserve logs with private values removed. Obtain independent sign-off and keep deployment approval separate.
+**OP-048 passed on 14 December 2026** in a temporary, project-controlled HTTPS environment on the cloud development machine. The test used the production build, disposable Supabase, mock writes and synthetic identity data. It tested restart, durable state, TLS and network policy. See [observations](mvp-verification.md). This environment has been torn down.
+
+To repeat, use a clean Linux checkout, Node 24, Chromium, OpenSSL, Docker on the local socket and free loopback ports 4571–4574 and 57320–57324. Do not supply credentials or dotenv files. Run `npm ci`, `npm run check:release`, then `npm run check:staging`. Start with normal Docker probes. The cloud run used `JOURNEY_PROXY_HEALTH_WORKAROUND=1` for the local Docker proxy problem described in [launch readiness](launch-readiness.md). Application readiness, authentication and recovery assertions still run.
 
 ## Release decision
 
-The speech and carrier rows constrain those channels. A text-only release still needs the staging checks, independent critical review, the current application tests and release-owner approval. Count a requirement only when its original test passes. Reopen a previously passed requirement if its behavior regresses.
+Before a text launch repeat checks on the release candidate with its real ingress, certificate chain, proxy policy and private services. Require device and OAuth tests, sustained traffic, independent monitoring and alert delivery, off-host restore, deployment rollback, independent critical review and owner approval. An isolated transaction rollback does not prove a deployment rollback. Keep voice and outreach disabled until the six speech and five carrier or consent tests above have independent evidence. Reopen any passed requirement if its behavior regresses.

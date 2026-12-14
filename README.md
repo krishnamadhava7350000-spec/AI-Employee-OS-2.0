@@ -267,6 +267,7 @@ npm ci
 npx playwright install --with-deps chromium
 npm run check:release
 npm run check:journey  # Linux with Docker, after the production build
+npm run check:staging  # Isolated HTTPS recovery rehearsal with local Docker and OpenSSL
 ```
 
 Coverage highlights:
