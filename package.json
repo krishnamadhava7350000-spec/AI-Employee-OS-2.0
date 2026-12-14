@@ -13,7 +13,7 @@
     "test:watch": "vitest",
     "test:browser": "playwright test",
     "check:journey": "npx --yes --package=supabase@3.4.0 -- node scripts/check-journey.mjs",
-    "check:release": "npm run typecheck && npm run lint && npm test -- --maxWorkers=3 && node scripts/generate-supabase-bundle.mjs --check && npm audit --omit=dev && npm audit && npm run build && npm run test:browser"
+    "check:release": "npm run typecheck && npm run lint && npm test -- --maxWorkers=3 && node scripts/check-policy-gate.mjs && node scripts/generate-supabase-bundle.mjs --check && npm audit --omit=dev && npm audit && npm run build && npm run test:browser"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
