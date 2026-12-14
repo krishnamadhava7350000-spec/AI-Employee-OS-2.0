@@ -46,7 +46,7 @@ it("keeps sentiment separate from receipts and reconciles every customer session
     await expect(asUser(db, TEST_USERS.carol, review)).rejects.toThrow(/Manager/);
     await asUser(db, owner, review);
     const result = await asUser(db, owner, () =>
-      db.query("select workspace_outcomes($1,7,$2)->'fixture' as fixture", [org, unverified]),
+      db.query<{ fixture: object }>("select workspace_outcomes($1,7,$2)->'fixture' as fixture", [org, unverified]),
     );
     const example = bookingRegression(result.rows[0]!.fixture)!;
     expect(example.explanation).toContain("No calendar slot");
@@ -54,8 +54,8 @@ it("keeps sentiment separate from receipts and reconciles every customer session
       "select public.booking_check('executed',true,null) = 'missing_slot' as reproduced;\n",
     );
     expect((await asUser(db, owner, () => db.query(example.sql))).rows).toEqual([{ reproduced: true }]);
-    expect(bookingRegression({ ...(result.rows[0]!.fixture as object), transcript: "sensitive" })).toBeNull();
-    expect(bookingRegression({ ...(result.rows[0]!.fixture as object), slot: "unknown" })).toBeNull();
+    expect(bookingRegression({ ...result.rows[0]!.fixture, transcript: "sensitive" })).toBeNull();
+    expect(bookingRegression({ ...result.rows[0]!.fixture, slot: "unknown" })).toBeNull();
     const saved = () => db.query("select sentiment,verdict,reason from conversation_reviews");
     expect((await asUser(db, TEST_USERS.carol, saved)).rows).toEqual([]);
     expect((await asUser(db, owner, saved)).rows).toEqual([
