@@ -109,3 +109,63 @@ it("blocks the submission without a manager, workspace binding, explicit consent
   await expect(sendWhatsAppFollowUpAction(form)).rejects.toThrow(/unavailable/);
   expect(rpc).not.toHaveBeenCalled();
 });
+
+it("continues an opted-in web chat via signed WhatsApp replies in one persisted thread", async () => {
+  // Keep both the send action and the webhook on the same disposable database.
+  // Only the Meta response and PostgREST transport are replaced.
+  const { createTestDb, asUser, asService, createOrg, TEST_USERS } = await import("./helpers/db");
+  const db = await createTestDb();
+  try {
+    const owner = TEST_USERS.alice;
+    const org = await asUser(db, owner, () => createOrg(db, "Example", "example"));
+    const employee = (await db.query<{ id: string }>(
+      "insert into ai_employees(organization_id,name,role_title,persona) values($1,'Ava','Guide','Be helpful') returning id",
+      [org])).rows[0]!.id;
+    const session = (await db.query<{ id: string }>(
+      "insert into employee_sessions(organization_id,employee_id,token_hash) values($1,$2,$3) returning id",
+      [org, employee, "a".repeat(64)])).rows[0]!.id;
+    const thread = (await db.query<{ id: string }>(
+      "insert into conversations(organization_id,employee_id,session_id,channel) values($1,$2,$3,'web') returning id",
+      [org, employee, session])).rows[0]!.id;
+    await db.query("insert into messages(organization_id,conversation_id,role,content) values($1,$2,'user','I need an estimate')",
+      [org, thread]);
+    await db.query(`insert into handoffs(id,organization_id,employee_id,conversation_id,reason,idempotency_key)
+      values($1,$2,$3,$4,'Quote follow-up',gen_random_uuid())`, [handoff, org, employee, thread]);
+    const calls = {
+      reserve_whatsapp_followup: ["id","org","actor","phone","digest"],
+      finish_whatsapp_followup: ["id","org","state","message"],
+      record_whatsapp_reply: ["org","phone","digest","message","context","text"],
+    };
+    rpc.mockImplementation(async (name: keyof typeof calls, values: Record<string,string>) => {
+      if (!Object.hasOwn(calls, name)) throw Error("Unexpected RPC");
+      const args = calls[name].map(key => values["p_" + key]);
+      const params = args.map((_,i) => "$" + (i + 1)).join(",");
+      const result = await asService(db, () => db.query<{data: boolean|string}>(
+        "select public." + name + "(" + params + ") as data", args));
+      return result.rows[0];
+    });
+    vi.stubEnv("WHATSAPP_ORGANIZATION_ID", org);
+    requireOrganizationContext.mockResolvedValue({role:"owner", activeOrganization:{id:org}, user:{id:owner}});
+    const send = vi.fn().mockResolvedValue(Response.json({messages:[{id: reply.context.id}]}));
+    vi.stubGlobal("fetch", send);
+    const form = new FormData();
+    form.set("id", handoff);
+    form.set("recipient", "+" + number);
+    await expect(sendWhatsAppFollowUpAction(form)).rejects.toThrow(/opted\+in/);
+    expect(send).not.toHaveBeenCalled();
+    form.set("optIn","yes");
+    await expect(sendWhatsAppFollowUpAction(form)).rejects.toThrow(/whatsapp=accepted/);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect((await deliver({signature:"invalid"})).status).toBe(401);
+    expect((await deliver()).status).toBe(200);
+    expect((await deliver()).status).toBe(200);
+    const messages = () => db.query("select conversation_id,content from messages where organization_id=$1 and role='user' order by created_at",[org]);
+    expect((await asUser(db, owner, messages)).rows).toEqual([
+      {conversation_id:thread,content:"I need an estimate"},
+      {conversation_id:thread,content:reply.text.body},
+    ]);
+    expect((await asUser(db, TEST_USERS.carol, messages)).rows).toEqual([]);
+    for (const table of ["conversations","employee_sessions","whatsapp_followups"])
+      expect((await db.query("select count(*)::integer as n from public."+table+" where organization_id=$1",[org])).rows).toEqual([{n:1}]);
+  } finally { await db.close(); }
+}, 60000);
