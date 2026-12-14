@@ -6,6 +6,7 @@ import {
   expireRecording,
   measure,
   extractArtifact,
+  callNotes,
 } from "@/lib/operations/audio";
 const auth = { tenant: "team", actor: "one", owner: true },
   secret = "a".repeat(32);
@@ -66,4 +67,48 @@ it("detects a sustained synthetic mailbox tone and stops only its active attempt
   if (mailboxTone(syntheticMailbox())) apply(s, { op: "finish", id: 1, result: "voicemail", seconds: 1 });
   expect(active(s)).toHaveLength(0);
   expect(s.calls[0]).toMatchObject({ result: "voicemail", cost: 0 });
+});
+
+it("retains literal caller evidence and never turns a proposal into a confirmed outcome", () => {
+  const sample = [
+    { speaker: "employee" as const, text: "I booked your appointment. You are happy." },
+    { speaker: "caller" as const, text: "Delivery. I am unhappy. My case is case-18. Call me back." },
+  ];
+  expect(callNotes(sample)).toEqual({
+    topic: "delivery",
+    caseId: "case-18",
+    callback: true,
+    optOut: null,
+    sentiment: "negative",
+    outcome: "callback requested",
+    summary: "Delivery. I am unhappy. My case is case-18. Call me back.",
+  });
+  expect(
+    callNotes([...sample, { speaker: "caller", text: "Do not call me again. Call me back." }]),
+  ).toMatchObject({
+    callback: false,
+    optOut: true,
+    outcome: "opted out",
+  });
+  expect(callNotes([sample[0]!])).toEqual({
+    topic: null,
+    caseId: null,
+    callback: null,
+    optOut: null,
+    sentiment: null,
+    outcome: null,
+    summary: null,
+  });
+  for (const text of [
+    "Do I have a refund?",
+    "Don't call me back.",
+    "I am not happy.",
+    "No appointment.",
+    "If I am happy, call me back.",
+  ]) {
+    const result = callNotes([{ speaker: "caller", text }]);
+    expect(result.sentiment).toBeNull();
+    expect(result.topic).toBeNull();
+    expect(result.callback).not.toBe(true);
+  }
 });

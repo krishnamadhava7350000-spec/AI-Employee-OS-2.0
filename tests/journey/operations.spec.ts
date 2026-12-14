@@ -58,6 +58,9 @@ test("owner provisions mock channels, changes voice, plays a consented announcem
   await expect(page.locator("body")).toHaveAttribute("data-broadcast", "The clinic opens at nine tomorrow.");
   await expect(page.getByText("#1 · demo-1 · answered · 2 credits", { exact: true })).toBeVisible();
   await expect(page.getByText(/demo-3 · excluded/)).toBeVisible();
+  await click("Start next session");
+  await click("Play offline sample");
+  await expect(page.getByText("#2 · demo-2 · answered · 2 credits", { exact: true })).toBeVisible();
   await tab("Connectors");
   await page.getByLabel("Permission for this test destination").check();
   await click("Send to mock receiver");
@@ -114,6 +117,36 @@ test("records private fixture with consent, audits WAV and expires it", async ({
   await expect(page.locator("video")).toHaveCount(0);
   await page.getByLabel("Assign one test video slot").check();
   await expect.poll(() => page.locator("video").evaluate((v: HTMLVideoElement) => v.videoWidth)).toBe(480);
+  const draft = page.getByLabel("Test message", { exact: true });
+  await draft.fill("Typed");
+  await page.evaluate(() => {
+    Object.defineProperty(window, "SpeechRecognition", {
+      value: class {
+        onresult?: (e: unknown) => void;
+        onend?: () => void;
+        start() {
+          this.onresult?.({
+            resultIndex: 0,
+            results: [{ isFinal: true, 0: { transcript: "and dictated" } }],
+          });
+          this.onend?.();
+        }
+      },
+    });
+    Object.defineProperty(window.speechSynthesis, "speak", {
+      value: (line: SpeechSynthesisUtterance) => {
+        document.body.dataset.readout = line.text;
+        line.onend?.(new Event("end") as SpeechSynthesisEvent);
+      },
+    });
+  });
   await page.getByLabel("Assign one test video slot").uncheck();
+  await expect(draft).toHaveValue("Typed");
+  await page.getByRole("button", { name: "Dictate message" }).click();
+  await expect(draft).toHaveValue("Typed and dictated");
+  await page.getByRole("button", { name: "Send local test" }).click();
+  await page.getByRole("button", { name: "Read reply aloud" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-readout", "Typed and dictated");
+  await expect(page.getByText("Local echo · Typed and dictated")).toBeVisible();
   await expect(page.locator("video")).toHaveCount(0);
 });

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 import { owner } from "./owner";
 
@@ -28,8 +29,8 @@ test("links file fingerprints to reviewed facts without uploading source media",
       kind: "voice",
       mimeType: "audio/wav",
       name: "test.wav",
-      buffer: tone(),
-      line: "The test line contains two tones.",
+      buffer: await readFile("public/audio/clinic-sample.wav"),
+      line: "The clinic opens at nine tomorrow.",
     },
     {
       kind: "website",
@@ -47,8 +48,14 @@ test("links file fingerprints to reviewed facts without uploading source media",
     if (kind === "website") await expect(page.locator("#facts")).toHaveValue(line);
     else {
       if (kind === "image") await expect(page.getByLabel("Review image")).toBeVisible();
-      if (kind === "voice")
-        await expect.poll(() => page.locator("audio").evaluate((a: HTMLAudioElement) => a.duration)).toBe(3);
+      if (kind === "voice") {
+        const audio = page.locator("audio");
+        await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.duration)).toBeCloseTo(2.42, 2);
+        await audio.evaluate((a: HTMLAudioElement) => a.play());
+        await expect
+          .poll(() => audio.evaluate((a: HTMLAudioElement) => a.ended), { timeout: 10000 })
+          .toBe(true);
+      }
       await page.locator("#facts").fill(line);
     }
     await page.getByRole("button", { name: "Submit for review" }).click();
@@ -64,25 +71,3 @@ test("links file fingerprints to reviewed facts without uploading source media",
   expect(rows.data?.length).toBe(3);
   expect(rows.data?.every((r) => r.status === "approved" && r.source_digest.length === 64)).toBe(true);
 });
-function tone() {
-  const sampleRate = 8000;
-  const wave = Buffer.alloc(44 + sampleRate * 6);
-  wave.write("RIFF");
-  wave.writeUInt32LE(wave.length - 8, 4);
-  wave.write("WAVEfmt ", 8);
-  wave.writeUInt32LE(16, 16);
-  wave.writeUInt16LE(1, 20);
-  wave.writeUInt16LE(1, 22);
-  wave.writeUInt32LE(sampleRate, 24);
-  wave.writeUInt32LE(sampleRate * 2, 28);
-  wave.writeUInt16LE(2, 32);
-  wave.writeUInt16LE(16, 34);
-  wave.write("data", 36);
-  wave.writeUInt32LE(wave.length - 44, 40);
-  for (let n = 0; n < sampleRate * 3; n++)
-    wave.writeInt16LE(
-      Math.round(8000 * Math.sin((2 * Math.PI * (n < sampleRate ? 440 : 660) * n) / sampleRate)),
-      44 + 2 * n,
-    );
-  return wave;
-}

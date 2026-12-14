@@ -578,13 +578,14 @@ export default async function StudioPage({
               </Box>
               <Box title="Media and call notes">
                 <MediaPreview />
+                <p>Use short English statements as in the sample. Unrecognized details stay empty. These notes never change consent or place a call.</p>
                 <Action op="extract" label="Extract call notes">
                   <label className="field-label">
                     Fictional caller statement
                     <textarea
                       className="input min-h-20"
                       name="line"
-                      defaultValue="Delivery. Call me back."
+                      defaultValue="Delivery. I am unhappy. My case is case-18. Call me back."
                       maxLength={300}
                     />
                   </label>

@@ -28,7 +28,7 @@ import {
   syntheticMailbox,
   createRecording,
   expireRecording,
-  extractArtifact,
+  callNotes,
 } from "@/lib/operations/audio";
 
 export async function operate(form: FormData) {
@@ -325,7 +325,7 @@ export async function operate(form: FormData) {
       }
       case "extract": {
         s.report = JSON.stringify(
-          extractArtifact([{ speaker: "caller", text: field("line").slice(0, 300) }]),
+          callNotes([{ speaker: "caller", text: field("line").slice(0, 300) }]),
         );
         trace(s, "Structured outcome updated");
         break;

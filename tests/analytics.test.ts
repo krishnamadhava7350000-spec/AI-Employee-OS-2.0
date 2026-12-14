@@ -91,4 +91,29 @@ describe("Workspace analytics", () => {
     expect(parseAnalyticsPeriod("90")).toBe(90);
     expect(parseAnalyticsPeriod(["7", "90"])).toBe(30);
   });
+  it("keeps recipient identifiers, transcripts and tool arguments out of every analytics period", async () => {
+    const tenants = [[org,TEST_USERS.alice],[otherOrg,TEST_USERS.carol]] as const;
+    const markers = ["TEST-CALLER-4139", "TEST-CALLER-8236"];
+    for (const [index, [tenant]] of tenants.entries()) {
+      const marker = markers[index]!;
+      const phone = "+91900000811" + index;
+      const email = marker + "@example.test";
+      markers.push(phone, email);
+      await db.query("insert into public.campaign_leads(organization_id,name,phone) values ($1,$2,$3)", [tenant,marker,phone]);
+      const saved = await db.query(`insert into public.messages (organization_id,conversation_id,role,content)
+        select organization_id,id,'user',$2 from public.conversations where organization_id=$1 and channel in ('phone','web')`,
+        [tenant, [marker,phone,email].join(" ")]);
+      expect(saved.affectedRows).toBeGreaterThan(0);
+      await db.query("update public.brain_actions set arguments=jsonb_build_object('contact',$2::text) where organization_id=$1",[tenant,email]);
+    }
+    for (const [tenant, user] of tenants) {
+      for (const period of [7,30,90]) {
+        const rows = await asUser(db,user,()=>db.query(
+          "select public.workspace_analytics($1,$2) as activity, public.workspace_provider_usage($1,$2) as usage, public.workspace_outcomes($1,$2,null) as outcomes",
+          [tenant,period]));
+        expect(rows.rows).toHaveLength(1);
+        for (const marker of markers) expect(JSON.stringify(rows.rows)).not.toContain(marker);
+      }
+    }
+  });
 });

@@ -117,20 +117,48 @@ export function download(v: Vault, auth: Authorization, now: number, key: string
   v.audit.push({ actor: auth.actor, at: now, event: "downloaded" });
   return wav;
 }
-export function extractArtifact(turns: { speaker: "caller" | "employee"; text: string }[]) {
-  const evidence = turns.filter((t) => t.speaker === "caller").map((t) => t.text);
-  const topic =
-    evidence
-      .flatMap((t) => t.match(/\b(?:refund|appointment|delivery)\b/gi) ?? [])
-      .at(-1)
-      ?.toLowerCase() ?? null;
-  const callback = evidence.findLast((t) => /\b(?:call me back|do not call|no callback)\b/i.test(t));
+// Explicit phrases for the English trial. Keep unknowns empty. Never infer a
+// successful booking, approval or payment from an employee's statement.
+type Turn = { speaker: "employee" | "caller"; text: string };
+export function callNotes(turns: Turn[]) {
+  let topic: string | null = null,
+    caseId: string | null = null,
+    sentiment: string | null = null;
+  let callback: boolean | null = null,
+    optOut: true | null = null;
+  const evidence: string[] = [];
+  for (const turn of turns) {
+    if (turn.speaker !== "caller") continue;
+    for (const raw of turn.text.split(/(?<=[.!?])\s+|\n/)) {
+      const phrase = raw.trim().toLowerCase().replace(/[.!]$/, "");
+      const subject = /^(?:i need (?:a |an )?)?(refund|appointment|delivery)$/.exec(phrase);
+      const id = /^my case is (case-\d{1,6})$/.exec(phrase);
+      if (subject) topic = subject[1]!;
+      else if (id) caseId = id[1]!;
+      else if (phrase === "i am happy" || phrase === "i am unhappy")
+        sentiment = phrase === "i am happy" ? "positive" : "negative";
+      else if (/^(?:please )?(?:do not|don't|don’t) call(?: me)?(?: again| back)?$/.test(phrase)) {
+        optOut = true;
+        callback = false;
+      } else if (phrase === "no callback") callback = false;
+      else if (/^(?:please )?call me back$/.test(phrase) && !optOut) callback = true;
+      else continue;
+      evidence.push(raw.trim());
+    }
+  }
   return {
     topic,
-    callback: callback
-      ? /\bcall me back\b/i.test(callback) && !/(?:do not call|no callback)/i.test(callback)
-      : null,
+    callback,
+    caseId,
+    sentiment,
+    optOut,
+    outcome: optOut ? "opted out" : callback ? "callback requested" : null,
+    summary: evidence.length ? evidence.join(" ") : null,
   };
+}
+export function extractArtifact(turns: Turn[]) {
+  const { topic, callback } = callNotes(turns);
+  return { topic, callback };
 }
 
 // Detect the sustained 1 kHz instruction-end marker in the synthetic carrier

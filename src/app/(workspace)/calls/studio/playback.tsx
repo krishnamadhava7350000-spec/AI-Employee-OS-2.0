@@ -1,14 +1,21 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { voices, type VoiceProfile } from "@/lib/employee-brief";
+import { PublicVoice } from "@/components/chat/public-voice";
 import { channels } from "@/lib/operations/routing";
 
 export function Broadcast({ message, profile }: { message: string; profile: VoiceProfile }) {
   const ref = useRef<HTMLButtonElement>(null);
+  const sample = useRef<HTMLAudioElement | null>(null);
   const [status, setStatus] = useState("");
   const current = useRef<SpeechSynthesisUtterance | null>(null);
   useEffect(
     () => () => {
+      if (sample.current) {
+        sample.current.onended = sample.current.onerror = null;
+        sample.current.pause();
+        sample.current = null;
+      }
       if (current.current) {
         current.current.onend = null;
         current.current.onerror = null;
@@ -17,12 +24,43 @@ export function Broadcast({ message, profile }: { message: string; profile: Voic
     },
     [],
   );
+  function complete(elapsed: number) {
+    const form = ref.current?.form;
+    if (!form) return;
+    const duration = form.elements.namedItem("seconds") as HTMLInputElement;
+    duration.value = String(Math.max(1, Math.ceil(elapsed)));
+    const result = form.elements.namedItem("result") as HTMLSelectElement;
+    result.value = "answered";
+    setStatus("Playback complete. Saving…");
+    form.requestSubmit();
+  }
+  function playSample() {
+    if (current.current || sample.current || window.speechSynthesis?.speaking) {
+      setStatus("Wait for playback to finish.");
+      return;
+    }
+    const track = new Audio("/audio/clinic-sample.wav");
+    sample.current = track;
+    const failed = () => {
+      if (sample.current !== track) return;
+      sample.current = null;
+      setStatus("Sample unavailable. No delivery recorded.");
+    };
+    track.onerror = failed;
+    track.onended = () => {
+      if (sample.current !== track) return;
+      sample.current = null;
+      complete(track.duration);
+    };
+    setStatus("Playing offline sample…");
+    void track.play().catch(failed);
+  }
   function play() {
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
       setStatus("Playback unavailable. Use the text announcement.");
       return;
     }
-    if (window.speechSynthesis.speaking || current.current) {
+    if (window.speechSynthesis.speaking || current.current || sample.current) {
       setStatus("Wait for playback to finish.");
       return;
     }
@@ -33,14 +71,7 @@ export function Broadcast({ message, profile }: { message: string; profile: Voic
     const started = performance.now();
     line.onend = () => {
       current.current = null;
-      const form = ref.current?.form;
-      if (!form) return;
-      const duration = form.elements.namedItem("seconds") as HTMLInputElement;
-      duration.value = String(Math.max(1, Math.ceil((performance.now() - started) / 1000)));
-      const result = form.elements.namedItem("result") as HTMLSelectElement;
-      result.value = "answered";
-      setStatus("Playback complete. Saving…");
-      form.requestSubmit();
+      complete((performance.now() - started) / 1000);
     };
     line.onerror = () => {
       current.current = null;
@@ -54,6 +85,11 @@ export function Broadcast({ message, profile }: { message: string; profile: Voic
       <button type="button" ref={ref} className="btn btn-primary btn-sm" onClick={play}>
         Play announcement
       </button>
+      {message === "The clinic opens at nine tomorrow." && (
+        <button type="button" className="btn btn-ghost btn-sm" onClick={playSample}>
+          Play offline sample
+        </button>
+      )}
       <span className="text-xs" role="status">
         {status}
       </span>
@@ -61,6 +97,8 @@ export function Broadcast({ message, profile }: { message: string; profile: Voic
   );
 }
 export function MediaPreview() {
+  const [draft, setDraft] = useState("");
+  const [reply, setReply] = useState("");
   const [quota, setQuota] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const media = channels(enabled, Number(quota));
@@ -96,6 +134,37 @@ export function MediaPreview() {
   }, [media.video]);
   return (
     <div className="space-y-2 text-sm">
+      <p>
+        Test text and speech while switching video on and off. The test echoes the last message until you
+        leave this panel.
+      </p>
+      <label className="field-label">
+        Test message
+        <input
+          className="input"
+          id="chat-message-public"
+          value={draft}
+          maxLength={240}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+      </label>
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm"
+        disabled={!draft.trim()}
+        onClick={() => {
+          setReply(draft.trim());
+          setDraft("");
+        }}
+      >
+        Send local test
+      </button>
+      {reply && <p className="break-words">Local echo · {reply}</p>}
+      <PublicVoice
+        disabled={false}
+        reply={reply}
+        onText={(text) => setDraft((old) => [old, text].filter(Boolean).join(" ").slice(0, 240))}
+      />
       <label className="block">
         <input type="checkbox" checked={quota} onChange={(e) => setQuota(e.target.checked)} /> Assign one test
         video slot
