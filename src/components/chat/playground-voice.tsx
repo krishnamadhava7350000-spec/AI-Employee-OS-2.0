@@ -5,11 +5,17 @@ import { voices, type VoiceProfile } from "@/lib/employee-brief";
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { watchForSpeech } from "./speech-interruption";
 import {
+  findVoice,
   getDictationLanguages,
   getSpeechRecognition,
+  voiceSamples,
   type Recognition,
   type RecognitionConstructor,
 } from "@/lib/browser-speech";
+
+function languageName(code: string) {
+  return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
+}
 
 export type PlaybackControl = { toggle: (id: string, text: string) => void };
 export type PlaybackPosition = { id: string; start: number; end: number };
@@ -45,6 +51,7 @@ export function PlaygroundVoice({
   const [languages, setLanguages] = useState<string[]>([]);
   const [language, setLanguage] = useState("");
   const [canPlay, setCanPlay] = useState(false);
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [listening, setListening] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [playingId, setPlayingId] = useState<string | null>(null);
@@ -67,8 +74,12 @@ export function PlaygroundVoice({
     setRecognitionType(() => getSpeechRecognition());
     setLanguages(getDictationLanguages());
     setCanPlay(Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance));
+    const loadVoices = () => setAvailableVoices(window.speechSynthesis?.getVoices() ?? []);
+    loadVoices();
+    window.speechSynthesis?.addEventListener("voiceschanged", loadVoices);
 
     return () => {
+      window.speechSynthesis?.removeEventListener("voiceschanged", loadVoices);
       stopInterruption.current?.();
       const active = recognition.current;
       recognition.current = null;
@@ -185,13 +196,20 @@ export function PlaygroundVoice({
     onPlaybackPosition(null);
   }, [onPlaybackChange, onPlaybackPosition]);
 
+  const applyVoice = useCallback((utterance: SpeechSynthesisUtterance, lang: string) => {
+    const profile = voices[voiceProfile ?? "default"];
+    utterance.rate = profile.rate;
+    utterance.pitch = profile.pitch;
+    if (lang) utterance.lang = lang;
+    const matched = findVoice(window.speechSynthesis.getVoices(), lang || navigator.language);
+    if (matched) utterance.voice = matched;
+  }, [voiceProfile]);
+
   const playReply = useCallback((id: string, text: string, resumeListening = false) => {
     if (!text.trim() || recognition.current) return;
     stopPlayback();
     const utterance = new SpeechSynthesisUtterance(text);
-    const voice = voices[voiceProfile ?? "default"];
-    utterance.rate = voice.rate;
-    utterance.pitch = voice.pitch;
+    applyVoice(utterance, language);
     playback.current = utterance;
     const finish = (event: Event) => {
       if (playback.current !== utterance) return;
@@ -228,7 +246,7 @@ export function PlaygroundVoice({
         },
       );
     }
-  }, [onPlaybackChange, onPlaybackPosition, stopPlayback, voiceProfile]);
+  }, [applyVoice, language, onPlaybackChange, onPlaybackPosition, stopPlayback]);
 
   useEffect(() => {
     if (lastReplyId.current === replyId) return;
@@ -246,6 +264,15 @@ export function PlaygroundVoice({
       else playReply(id, text);
     },
   }), [canPlay, playReply, playingId, stopPlayback]);
+
+  function testVoice() {
+    if (!canPlay || listening) return;
+    stopPlayback();
+    window.speechSynthesis.cancel();
+    const sample = new SpeechSynthesisUtterance(voiceSamples[language] ?? voiceSamples["en-IN"]);
+    applyVoice(sample, language);
+    window.speechSynthesis.speak(sample);
+  }
 
   function toggleVoiceSession() {
     if (voiceSession) {
@@ -326,22 +353,34 @@ export function PlaygroundVoice({
       </div>
       <p>{recognitionType ? "Dictation may send audio to your browser’s speech service." : "Dictation is unavailable in this browser."}</p>
       {recognitionType && (
-        <label className="inline-flex items-center gap-2">
-          Dictation language
-          <select
-            className="rounded border border-line bg-raised px-2 py-1 text-ink"
-            value={language}
-            disabled={listening}
-            onChange={(event) => setLanguage(event.target.value)}
-          >
-            <option value="">Browser default</option>
-            {languages.map((code) => (
-              <option key={code} value={code}>
-                {new Intl.DisplayNames(["en"], { type: "language" }).of(code)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-2">
+            Voice language
+            <select
+              className="rounded border border-line bg-raised px-2 py-1 text-ink"
+              value={language}
+              disabled={listening}
+              onChange={(event) => setLanguage(event.target.value)}
+            >
+              <option value="">Browser default</option>
+              {languages.map((code) => (
+                <option key={code} value={code}>
+                  {languageName(code)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {canPlay && (
+            <button type="button" className="btn btn-ghost btn-sm" disabled={listening} onClick={testVoice}>
+              Test voice
+            </button>
+          )}
+        </div>
+      )}
+      {language && !findVoice(availableVoices, language) && (
+        <p>
+          No {languageName(language)} voice is installed on this device. It will use the default voice. Install the {languageName(language)} voice pack in your system speech settings to hear it.
+        </p>
       )}
       <p role="status">{status}</p>
     </div>
