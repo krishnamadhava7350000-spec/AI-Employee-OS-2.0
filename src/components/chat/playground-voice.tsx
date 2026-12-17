@@ -554,6 +554,29 @@ export function PlaygroundVoice({
           Using OpenRouter TTS for {languageName(language)} replies. Turn it off to use only the device voices you have installed.
         </p>
       )}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <label className="inline-flex items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            className="rounded border-line bg-raised text-ink"
+            checked={openRouterEnabled}
+            disabled={listening}
+            onChange={(event) => {
+              setOpenRouterEnabled(event.target.checked);
+              if (!event.target.checked) {
+                setStatus("");
+              }
+            }}
+          />
+          OpenRouter TTS
+          <span className="text-muted">(uses your OpenRouter key)</span>
+        </label>
+        {openRouterEnabled && (
+          <p className="text-xs text-muted">
+            OpenRouter TTS enabled. Replies will use the OpenRouter voice for the selected language.
+          </p>
+        )}
+      </div>
       <p role="status">{status}</p>
     </div>
   );
