@@ -3,6 +3,32 @@
 import { voices, type VoiceProfile } from "@/lib/employee-brief";
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+
+declare global {
+  interface Window {
+    openRouterTtsState?: { enabled: boolean };
+  }
+}
+
+const OPENROUTER_TTS_URL = "/api/voice/tts";
+const OPENROUTER_TTS_MODEL = "qwen/qwen-audio-3.1-tts-flash";
+
+const OPENROUTER_VOICE_FOR_LANGUAGE: Record<string, string> = {
+  "en-IN": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
+  "en-US": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
+  "hi-IN": "qwen-audio-3.1-tts-flash-svar_hi",
+  "te-IN": "qwen-audio-3.1-tts-flash-vennela_te",
+  "ta-IN": "qwen-audio-3.1-tts-flash-nila_ta",
+  "ml-IN": "qwen-audio-3.1-tts-flash-nilaav_ml",
+  "kn-IN": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
+  "mr-IN": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
+  "bn-IN": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
+  "gu-IN": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
+  "pa-IN": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
+  "or-IN": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
+  "as-IN": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
+};
+
 import { watchForSpeech } from "./speech-interruption";
 import {
   findVoice,
@@ -52,15 +78,17 @@ export function PlaygroundVoice({
   const [language, setLanguage] = useState("");
   const [canPlay, setCanPlay] = useState(false);
   const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [openRouterEnabled, setOpenRouterEnabled] = useState(false);
   const [listening, setListening] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const playing = playingId !== null;
   const [voiceSession, setVoiceSession] = useState(false);
+  const playback = useRef<SpeechSynthesisUtterance | { kind: "openrouter"; audio: HTMLAudioElement; objectUrl: string } | null>(null);
   const [liveTranscript, setLiveTranscript] = useState("");
   const [status, setStatus] = useState("");
   const recognition = useRef<Recognition | null>(null);
-  const playback = useRef<SpeechSynthesisUtterance | null>(null);
+
   const stopInterruption = useRef<(() => void) | undefined>(undefined);
   const lastReplyId = useRef(replyId);
   const submitVoiceTurn = useRef(onVoiceTurn);
@@ -74,12 +102,16 @@ export function PlaygroundVoice({
     setRecognitionType(() => getSpeechRecognition());
     setLanguages(getDictationLanguages());
     setCanPlay(Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance));
+    if (window.openRouterTtsState) {
+      setOpenRouterEnabled(!!window.openRouterTtsState?.enabled);
+    }
     const loadVoices = () => setAvailableVoices(window.speechSynthesis?.getVoices() ?? []);
     loadVoices();
     window.speechSynthesis?.addEventListener("voiceschanged", loadVoices);
 
     return () => {
       window.speechSynthesis?.removeEventListener("voiceschanged", loadVoices);
+      window.openRouterTtsState = undefined;
       stopInterruption.current?.();
       const active = recognition.current;
       recognition.current = null;
@@ -188,7 +220,22 @@ export function PlaygroundVoice({
   const stopPlayback = useCallback(() => {
     stopInterruption.current?.();
     stopInterruption.current = undefined;
-    if (!playback.current) return;
+    if (!playback.current) {
+      window.speechSynthesis.cancel();
+      setPlayingId(null);
+      onPlaybackChange(null);
+      onPlaybackPosition(null);
+      return;
+    }
+    if ("kind" in playback.current && playback.current.kind === "openrouter") {
+      playback.current.audio.pause();
+      window.URL.revokeObjectURL(playback.current.objectUrl);
+      playback.current = null;
+      setPlayingId(null);
+      onPlaybackChange(null);
+      onPlaybackPosition(null);
+      return;
+    }
     playback.current = null;
     window.speechSynthesis.cancel();
     setPlayingId(null);
@@ -205,11 +252,77 @@ export function PlaygroundVoice({
     if (matched) utterance.voice = matched;
   }, [voiceProfile]);
 
+  function openRouterTtsAudio(lang: string, text: string): Promise<Blob | null> {
+    const voice = OPENROUTER_VOICE_FOR_LANGUAGE[lang];
+    const body = JSON.stringify({
+      input: text,
+      model: OPENROUTER_TTS_MODEL,
+      response_format: "pcm",
+      ...(voice ? { voice } : {}),
+    });
+    return fetch(OPENROUTER_TTS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+    })
+      .then((r) => {
+        if (!r.ok) throw new Error(r.status.toString());
+        return r.arrayBuffer();
+      })
+      .then((buffer) => new Blob([buffer], { type: "audio/pcm" }))
+      .catch(() => null);
+  }
+
   const playReply = useCallback((id: string, text: string, resumeListening = false) => {
     if (!text.trim() || recognition.current) return;
     stopPlayback();
+
+    const lang = language || navigator.language;
+
+    if (openRouterEnabled) {
+      setStatus("");
+      setPlayingId(id);
+      onPlaybackChange(id);
+      onPlaybackPosition(null);
+      openRouterTtsAudio(lang, text)
+        .then((blob) => {
+          if (!blob || !window.URL) {
+            setStatus("OpenRouter TTS unavailable. You can still read the reply.");
+            return;
+          }
+          const objectUrl = window.URL.createObjectURL(blob);
+          const audio = new Audio(objectUrl);
+          playback.current = { kind: "openrouter", audio, objectUrl };
+          audio.onended = () => {
+            if (!playback.current || !("kind" in playback.current) || playback.current.kind !== "openrouter") return;
+            window.URL.revokeObjectURL(objectUrl);
+            playback.current = null;
+            setPlayingId(null);
+            onPlaybackChange(null);
+            onPlaybackPosition(null);
+            if (resumeListening) listenForTurn.current();
+          };
+          audio.onerror = () => {
+            if (!playback.current || !("kind" in playback.current) || playback.current.kind !== "openrouter") return;
+            window.URL.revokeObjectURL(objectUrl);
+            playback.current = null;
+            setPlayingId(null);
+            onPlaybackChange(null);
+            onPlaybackPosition(null);
+            setStatus("OpenRouter TTS playback failed. You can still read the reply.");
+          };
+          audio.play().catch(() => {
+            setStatus("OpenRouter TTS playback blocked. You can still read the reply.");
+          });
+        })
+        .catch(() => {
+          setStatus("OpenRouter TTS unavailable. You can still read the reply.");
+        });
+      return;
+    }
+
     const utterance = new SpeechSynthesisUtterance(text);
-    applyVoice(utterance, language);
+    applyVoice(utterance, lang);
     playback.current = utterance;
     const finish = (event: Event) => {
       if (playback.current !== utterance) return;
@@ -246,7 +359,7 @@ export function PlaygroundVoice({
         },
       );
     }
-  }, [applyVoice, language, onPlaybackChange, onPlaybackPosition, stopPlayback]);
+  }, [applyVoice, language, onPlaybackChange, onPlaybackPosition, openRouterEnabled, stopPlayback]);
 
   useEffect(() => {
     if (lastReplyId.current === replyId) return;
@@ -265,12 +378,51 @@ export function PlaygroundVoice({
     },
   }), [canPlay, playReply, playingId, stopPlayback]);
 
+
+
   function testVoice() {
     if (!canPlay || listening) return;
     stopPlayback();
+
+    const lang = language || navigator.language;
+    const sampleText: string = voiceSamples[lang] ?? voiceSamples["en-IN"] ?? "Hello. This is a test.";
+
+    if (openRouterEnabled) {
+      setStatus("");
+      openRouterTtsAudio(lang, sampleText)
+        .then((blob) => {
+          if (!blob || !window.URL) {
+            setStatus("OpenRouter TTS unavailable for the test voice.");
+            return;
+          }
+          const objectUrl = window.URL.createObjectURL(blob);
+          const audio = new Audio(objectUrl);
+          playback.current = { kind: "openrouter", audio, objectUrl };
+          audio.onended = () => {
+            if (!playback.current || !("kind" in playback.current) || playback.current.kind !== "openrouter") return;
+            window.URL.revokeObjectURL(objectUrl);
+            playback.current = null;
+            setStatus("Test voice finished.");
+          };
+          audio.onerror = () => {
+            if (!playback.current || !("kind" in playback.current) || playback.current.kind !== "openrouter") return;
+            window.URL.revokeObjectURL(objectUrl);
+            playback.current = null;
+            setStatus("Test voice failed.");
+          };
+          audio.play().catch(() => {
+            setStatus("Test voice playback blocked.");
+          });
+        })
+        .catch(() => {
+          setStatus("OpenRouter TTS unavailable for the test voice.");
+        });
+      return;
+    }
+
     window.speechSynthesis.cancel();
-    const sample = new SpeechSynthesisUtterance(voiceSamples[language] ?? voiceSamples["en-IN"]);
-    applyVoice(sample, language);
+    const sample = new SpeechSynthesisUtterance(sampleText);
+    applyVoice(sample, lang);
     window.speechSynthesis.speak(sample);
   }
 
@@ -289,7 +441,7 @@ export function PlaygroundVoice({
   return (
     <div className="space-y-2 text-xs text-muted">
       {recognitionType && canPlay && (
-        <section aria-label="Voice conversation" className="playground-voice-console" data-active={voiceSession}>
+        <section aria-label="Voice conversation" className="playground-voice-console" data-active={voiceSession} data-tts={openRouterEnabled ? "openrouter" : undefined}>
           <div className="playground-voice-stage" aria-hidden="true">
             <span className="playground-voice-orb" />
             <span className="playground-voice-orbit" />
@@ -315,7 +467,13 @@ export function PlaygroundVoice({
             )}
           </div>
           <p className="mt-2">Spoken messages send automatically. Speak during a reply to interrupt, or use Interrupt and speak.</p>
-          {voiceSession && playing && <p role="status" className="mt-2">Aria is speaking…</p>}
+                      {voiceSession && playing && (
+              <p role="status" className="mt-2">
+                {openRouterEnabled
+                  ? "Aria is speaking from OpenRouter…"
+                  : "Aria is speaking…"}
+              </p>
+            )}
           {voiceSession && liveTranscript && (
             <p className="mt-2 break-words text-sm text-ink">You’re saying: {liveTranscript}</p>
           )}
@@ -359,8 +517,17 @@ export function PlaygroundVoice({
             <select
               className="rounded border border-line bg-raised px-2 py-1 text-ink"
               value={language}
-              disabled={listening}
-              onChange={(event) => setLanguage(event.target.value)}
+              disabled={listening || openRouterEnabled}
+              onChange={(event) => {
+                if (openRouterEnabled) return;
+                setLanguage(event.target.value);
+              }}
+              onFocus={(event) => {
+                if (openRouterEnabled) {
+                  event.currentTarget.blur();
+                  setStatus("OpenRouter TTS is on. Turn it off to change the voice language.");
+                }
+              }}
             >
               <option value="">Browser default</option>
               {languages.map((code) => (
@@ -372,14 +539,19 @@ export function PlaygroundVoice({
           </label>
           {canPlay && (
             <button type="button" className="btn btn-ghost btn-sm" disabled={listening} onClick={testVoice}>
-              Test voice
+              {openRouterEnabled ? "Test OpenRouter voice" : "Test voice"}
             </button>
           )}
         </div>
       )}
-      {language && !findVoice(availableVoices, language) && (
+      {language && !findVoice(availableVoices, language) && !openRouterEnabled && (
         <p>
           No {languageName(language)} voice is installed on this device. It will use the default voice. Install the {languageName(language)} voice pack in your system speech settings to hear it.
+        </p>
+      )}
+      {language && openRouterEnabled && (
+        <p>
+          Using OpenRouter TTS for {languageName(language)} replies. Turn it off to use only the device voices you have installed.
         </p>
       )}
       <p role="status">{status}</p>

@@ -21,6 +21,7 @@ function processEnvSource(): EnvSource {
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
     EXPLABS_API_KEY: process.env.EXPLABS_API_KEY,
+    OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
     EXPLABS_BASE_URL: process.env.EXPLABS_BASE_URL,
     EXPLABS_MODEL: process.env.EXPLABS_MODEL,
     EXPLABS_EMBEDDING_MODEL: process.env.EXPLABS_EMBEDDING_MODEL,
@@ -74,6 +75,7 @@ const serverEnvSchema = z.object({
   NEXT_PUBLIC_SITE_URL: optionalHttpUrl,
   SUPABASE_SERVICE_ROLE_KEY: optionalSecret,
   EXPLABS_API_KEY: optionalSecret,
+  OPENROUTER_API_KEY: optionalSecret,
   EXPLABS_BASE_URL: optionalHttpUrl,
   EXPLABS_MODEL: z.string().optional().transform(resolveExperientialChatModel),
   EXPLABS_EMBEDDING_MODEL: z
