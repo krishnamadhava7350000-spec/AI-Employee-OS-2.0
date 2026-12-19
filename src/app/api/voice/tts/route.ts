@@ -51,7 +51,7 @@ export async function POST(request: Request) {
 
   const model = typeof payload.model === "string" && payload.model.trim().length > 0
     ? payload.model.trim()
-    : "mistralai/voxtral-mini-tts-2603";
+    : "heygen/heygen-voice-1-turbo:free";
 
   const voice = payload.voice;
   const responseFormat = payload.response_format ?? "pcm";

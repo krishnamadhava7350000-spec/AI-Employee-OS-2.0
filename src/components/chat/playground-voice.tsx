@@ -11,23 +11,37 @@ declare global {
 }
 
 const OPENROUTER_TTS_URL = "/api/voice/tts";
-const OPENROUTER_TTS_MODEL = "qwen/qwen-audio-3.1-tts-flash";
+const OPENROUTER_TTS_MODEL = "heygen/heygen-voice-1-turbo:free";
+// One HeyGen voice speaks all supported languages; it detects the language from the text.
+const OPENROUTER_TTS_VOICE = "nadine";
+const OPENROUTER_PCM_SAMPLE_RATE = 44_100;
 
-const OPENROUTER_VOICE_FOR_LANGUAGE: Record<string, string> = {
-  "en-IN": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
-  "en-US": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
-  "hi-IN": "qwen-audio-3.1-tts-flash-svar_hi",
-  "te-IN": "qwen-audio-3.1-tts-flash-vennela_te",
-  "ta-IN": "qwen-audio-3.1-tts-flash-nila_ta",
-  "ml-IN": "qwen-audio-3.1-tts-flash-nilaav_ml",
-  "kn-IN": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
-  "mr-IN": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
-  "bn-IN": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
-  "gu-IN": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
-  "pa-IN": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
-  "or-IN": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
-  "as-IN": "qwen-audio-3.1-tts-flash-longanhuan_v3.1",
-};
+// HeyGen returns 16-bit mono PCM. Wrap it in a WAV header so an <audio> element can play it.
+function pcmToWavBlob(pcm: ArrayBuffer): Blob {
+  const header = new ArrayBuffer(44);
+  const view = new DataView(header);
+  const writeString = (offset: number, value: string) => {
+    for (let i = 0; i < value.length; i += 1) view.setUint8(offset + i, value.charCodeAt(i));
+  };
+  const bytesPerSample = 2;
+  const channels = 1;
+  const dataSize = pcm.byteLength;
+  const byteRate = OPENROUTER_PCM_SAMPLE_RATE * channels * bytesPerSample;
+  writeString(0, "RIFF");
+  view.setUint32(4, 36 + dataSize, true);
+  writeString(8, "WAVE");
+  writeString(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, channels, true);
+  view.setUint32(24, OPENROUTER_PCM_SAMPLE_RATE, true);
+  view.setUint32(28, byteRate, true);
+  view.setUint16(32, channels * bytesPerSample, true);
+  view.setUint16(34, 16, true);
+  writeString(36, "data");
+  view.setUint32(40, dataSize, true);
+  return new Blob([header, pcm], { type: "audio/wav" });
+}
 
 import { watchForSpeech } from "./speech-interruption";
 import {
@@ -252,13 +266,12 @@ export function PlaygroundVoice({
     if (matched) utterance.voice = matched;
   }, [voiceProfile]);
 
-  function openRouterTtsAudio(lang: string, text: string): Promise<Blob | null> {
-    const voice = OPENROUTER_VOICE_FOR_LANGUAGE[lang];
+  function openRouterTtsAudio(text: string): Promise<Blob | null> {
     const body = JSON.stringify({
       input: text,
       model: OPENROUTER_TTS_MODEL,
+      voice: OPENROUTER_TTS_VOICE,
       response_format: "pcm",
-      ...(voice ? { voice } : {}),
     });
     return fetch(OPENROUTER_TTS_URL, {
       method: "POST",
@@ -269,7 +282,7 @@ export function PlaygroundVoice({
         if (!r.ok) throw new Error(r.status.toString());
         return r.arrayBuffer();
       })
-      .then((buffer) => new Blob([buffer], { type: "audio/pcm" }))
+      .then((buffer) => pcmToWavBlob(buffer))
       .catch(() => null);
   }
 
@@ -284,7 +297,7 @@ export function PlaygroundVoice({
       setPlayingId(id);
       onPlaybackChange(id);
       onPlaybackPosition(null);
-      openRouterTtsAudio(lang, text)
+      openRouterTtsAudio(text)
         .then((blob) => {
           if (!blob || !window.URL) {
             setStatus("OpenRouter TTS unavailable. You can still read the reply.");
@@ -389,7 +402,7 @@ export function PlaygroundVoice({
 
     if (openRouterEnabled) {
       setStatus("");
-      openRouterTtsAudio(lang, sampleText)
+      openRouterTtsAudio(sampleText)
         .then((blob) => {
           if (!blob || !window.URL) {
             setStatus("OpenRouter TTS unavailable for the test voice.");
