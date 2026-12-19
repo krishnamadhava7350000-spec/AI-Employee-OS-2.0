@@ -530,16 +530,9 @@ export function PlaygroundVoice({
             <select
               className="rounded border border-line bg-raised px-2 py-1 text-ink"
               value={language}
-              disabled={listening || openRouterEnabled}
+              disabled={listening}
               onChange={(event) => {
-                if (openRouterEnabled) return;
                 setLanguage(event.target.value);
-              }}
-              onFocus={(event) => {
-                if (openRouterEnabled) {
-                  event.currentTarget.blur();
-                  setStatus("OpenRouter TTS is on. Turn it off to change the voice language.");
-                }
               }}
             >
               <option value="">Browser default</option>
