@@ -11,10 +11,15 @@ declare global {
 }
 
 const OPENROUTER_TTS_URL = "/api/voice/tts";
-const OPENROUTER_TTS_MODEL = "heygen/heygen-voice-1-turbo:free";
-// One HeyGen voice speaks all supported languages; it detects the language from the text.
-const OPENROUTER_TTS_VOICE = "nadine";
 const OPENROUTER_PCM_SAMPLE_RATE = 44_100;
+type OpenRouterTtsFailure = "rate_limited" | "language_unsupported" | "unavailable";
+type OpenRouterTtsResult = { blob: Blob } | { error: OpenRouterTtsFailure };
+
+function openRouterTtsErrorMessage(error: OpenRouterTtsFailure) {
+  if (error === "rate_limited") return "OpenRouter free TTS limit reached. Wait a minute and try again, or try again after the daily reset.";
+  if (error === "language_unsupported") return "OpenRouter TTS does not support this language yet.";
+  return "OpenRouter TTS unavailable. You can still read the reply.";
+}
 
 // HeyGen returns 16-bit mono PCM. Wrap it in a WAV header so an <audio> element can play it.
 function pcmToWavBlob(pcm: ArrayBuffer): Blob {
@@ -266,25 +271,30 @@ export function PlaygroundVoice({
     if (matched) utterance.voice = matched;
   }, [voiceProfile]);
 
-  function openRouterTtsAudio(text: string): Promise<Blob | null> {
-    const body = JSON.stringify({
-      input: text,
-      model: OPENROUTER_TTS_MODEL,
-      voice: OPENROUTER_TTS_VOICE,
-      response_format: "pcm",
-    });
+  function openRouterTtsAudio(text: string): Promise<OpenRouterTtsResult> {
     return fetch(OPENROUTER_TTS_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body,
+      body: JSON.stringify({ input: text, response_format: "pcm" }),
     })
-      .then((r) => {
-        if (!r.ok) throw new Error(r.status.toString());
-        return r.arrayBuffer();
+      .then(async (r): Promise<OpenRouterTtsResult> => {
+        if (!r.ok) {
+          const data = (await r.json().catch(() => null)) as { error?: string } | null;
+          if (data?.error === "tts_rate_limited") return { error: "rate_limited" };
+          if (data?.error === "tts_language_unsupported") return { error: "language_unsupported" };
+          return { error: "unavailable" };
+        }
+        const buffer = await r.arrayBuffer();
+        return { blob: pcmToWavBlob(buffer) };
       })
-      .then((buffer) => pcmToWavBlob(buffer))
-      .catch(() => null);
+      .catch((): OpenRouterTtsResult => ({ error: "unavailable" }));
   }
+
+  const stopOpenRouterPlayback = useCallback(() => {
+    setPlayingId(null);
+    onPlaybackChange(null);
+    onPlaybackPosition(null);
+  }, [onPlaybackChange, onPlaybackPosition]);
 
   const playReply = useCallback((id: string, text: string, resumeListening = false) => {
     if (!text.trim() || recognition.current) return;
@@ -298,12 +308,13 @@ export function PlaygroundVoice({
       onPlaybackChange(id);
       onPlaybackPosition(null);
       openRouterTtsAudio(text)
-        .then((blob) => {
-          if (!blob || !window.URL) {
-            setStatus("OpenRouter TTS unavailable. You can still read the reply.");
+        .then((result) => {
+          if ("error" in result || !window.URL) {
+            stopOpenRouterPlayback();
+            setStatus("error" in result ? openRouterTtsErrorMessage(result.error) : "OpenRouter TTS unavailable. You can still read the reply.");
             return;
           }
-          const objectUrl = window.URL.createObjectURL(blob);
+          const objectUrl = window.URL.createObjectURL(result.blob);
           const audio = new Audio(objectUrl);
           playback.current = { kind: "openrouter", audio, objectUrl };
           audio.onended = () => {
@@ -325,10 +336,12 @@ export function PlaygroundVoice({
             setStatus("OpenRouter TTS playback failed. You can still read the reply.");
           };
           audio.play().catch(() => {
+            stopOpenRouterPlayback();
             setStatus("OpenRouter TTS playback blocked. You can still read the reply.");
           });
         })
         .catch(() => {
+          stopOpenRouterPlayback();
           setStatus("OpenRouter TTS unavailable. You can still read the reply.");
         });
       return;
@@ -372,7 +385,7 @@ export function PlaygroundVoice({
         },
       );
     }
-  }, [applyVoice, language, onPlaybackChange, onPlaybackPosition, openRouterEnabled, stopPlayback]);
+  }, [applyVoice, language, onPlaybackChange, onPlaybackPosition, openRouterEnabled, stopOpenRouterPlayback, stopPlayback]);
 
   useEffect(() => {
     if (lastReplyId.current === replyId) return;
@@ -403,12 +416,12 @@ export function PlaygroundVoice({
     if (openRouterEnabled) {
       setStatus("");
       openRouterTtsAudio(sampleText)
-        .then((blob) => {
-          if (!blob || !window.URL) {
-            setStatus("OpenRouter TTS unavailable for the test voice.");
+        .then((result) => {
+          if ("error" in result || !window.URL) {
+            setStatus("error" in result ? openRouterTtsErrorMessage(result.error) : "OpenRouter TTS unavailable for the test voice.");
             return;
           }
-          const objectUrl = window.URL.createObjectURL(blob);
+          const objectUrl = window.URL.createObjectURL(result.blob);
           const audio = new Audio(objectUrl);
           playback.current = { kind: "openrouter", audio, objectUrl };
           audio.onended = () => {
