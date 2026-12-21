@@ -11,7 +11,23 @@ const DEFAULT_MODEL = "heygen/heygen-voice-1-turbo:free";
 const DEFAULT_VOICE = "nadine";
 const FISH_URL = "https://api.fish.audio/v1/tts";
 const FISH_MODEL = "s1";
-const FISH_VOICE = "933563129e564b19a115bedd57b7406a"; // Sarah, female voice that speaks all languages
+// Female Fish Audio voices per language. English, Hindi and Tamil use HeyGen above.
+// bn and or have no Fish Official voice, so they use a public native female voice.
+const FISH_VOICES: Record<string, string> = {
+  te: "37eadcf844804e9b83d7fc931368114e", // Sravani, Fish Official
+  kn: "86e2003b9e864c40992f941139e63f4c", // Chaitra, Fish Official
+  ml: "3e378c8d80dd459fb2bde2d0199077c3", // Athira, Fish Official
+  mr: "4c7b5fd24ef741f19cfc9507a0455616", // Sai, Fish Official
+  bn: "119724370a4a4ad18e28bac07cfa7fa8", // Nusrat, Fish Official
+  pa: "c802b310ae2441cd8e72d77afc382e56", // Simran, Fish Official
+  or: "3292492298164a75849451621ab6b9dd", // Young Odia female voice
+};
+const FISH_DEFAULT_VOICE = "933563129e564b19a115bedd57b7406a"; // Sarah
+
+function fishVoiceFor(language: string | undefined) {
+  const base = language?.trim().toLowerCase().split(/[-_]/)[0] ?? "";
+  return FISH_VOICES[base] ?? FISH_DEFAULT_VOICE;
+}
 const ALLOWED_ORIGINS = new Set([
   "http://localhost:3001",
   "http://127.0.0.1:3001",
@@ -35,7 +51,7 @@ function isAllowedOrigin(origin: string | null) {
   }
 }
 
-async function speakWithFish(apiKey: string, input: string): Promise<Response | null> {
+async function speakWithFish(apiKey: string, input: string, voiceId: string): Promise<Response | null> {
   let upstream: Response;
   try {
     upstream = await fetch(FISH_URL, {
@@ -47,7 +63,7 @@ async function speakWithFish(apiKey: string, input: string): Promise<Response | 
       },
       body: JSON.stringify({
         text: input,
-        reference_id: FISH_VOICE,
+        reference_id: voiceId,
         format: "mp3",
         mp3_bitrate: 128,
         latency: "normal",
@@ -112,6 +128,7 @@ export async function POST(request: Request) {
     : (model === DEFAULT_MODEL ? DEFAULT_VOICE : undefined);
   const responseFormat = payload.response_format ?? "pcm";
   const speed = payload.speed;
+  const language = typeof payload.language === "string" ? payload.language : undefined;
 
   // Accept either an OpenRouter key or the Experiential gateway key in Bearer form.
   const apiKey = env.OPENROUTER_API_KEY?.trim() ?? env.EXPLABS_API_KEY?.trim();
@@ -167,7 +184,7 @@ export async function POST(request: Request) {
   if (isLanguageUnsupported(upstream.status, detail)) {
     const fishKey = env.FISH_AUDIO_API_KEY?.trim();
     if (fishKey) {
-      const fishResponse = await speakWithFish(fishKey, input);
+      const fishResponse = await speakWithFish(fishKey, input, fishVoiceFor(language));
       if (fishResponse) return fishResponse;
       return NextResponse.json({ error: "tts_unavailable" }, { status: 502 });
     }

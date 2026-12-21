@@ -23,6 +23,12 @@ function ttsRequest(body: unknown) {
   });
 }
 
+function heygenRejectsLanguage(language: string) {
+  return new Response(JSON.stringify({
+    error: { message: `The selected speech model does not support the detected language (${language})` },
+  }), { status: 400 });
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
   envMock.FISH_AUDIO_API_KEY = undefined;
@@ -35,7 +41,7 @@ describe("POST /api/voice/tts", () => {
       .mockResolvedValueOnce(new Response(pcm, { status: 200, headers: { "Content-Type": "audio/pcm;rate=44100;channels=1" } }));
     vi.stubGlobal("fetch", fetchMock);
 
-    const response = await POST(ttsRequest({ input: "வணக்கம்", response_format: "pcm" }));
+    const response = await POST(ttsRequest({ input: "வணக்கம்", response_format: "pcm", language: "ta-IN" }));
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("audio/pcm");
@@ -59,17 +65,15 @@ describe("POST /api/voice/tts", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("tries Fish Audio with the Sarah voice when HeyGen rejects the language", async () => {
+  it("uses the native Telugu Fish voice when HeyGen rejects Telugu", async () => {
     envMock.FISH_AUDIO_API_KEY = "fish-fixture-key-123";
     const mp3 = new Uint8Array([9, 8, 7]);
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({
-        error: { message: "The selected speech model does not support the detected language (te)" },
-      }), { status: 400 }))
+      .mockResolvedValueOnce(heygenRejectsLanguage("te"))
       .mockResolvedValueOnce(new Response(mp3, { status: 200, headers: { "Content-Type": "audio/mpeg" } }));
     vi.stubGlobal("fetch", fetchMock);
 
-    const response = await POST(ttsRequest({ input: "నమస్కారం", response_format: "pcm" }));
+    const response = await POST(ttsRequest({ input: "నమస్కారం", response_format: "pcm", language: "te-IN" }));
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("audio/mpeg");
@@ -80,18 +84,31 @@ describe("POST /api/voice/tts", () => {
     expect(fetchMock.mock.calls[1]![1].headers.Authorization).toBe("Bearer fish-fixture-key-123");
     expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string)).toMatchObject({
       text: "నమస్కారం",
-      reference_id: "933563129e564b19a115bedd57b7406a",
+      reference_id: "37eadcf844804e9b83d7fc931368114e",
       format: "mp3",
     });
   });
 
-  it("returns 422 when HeyGen rejects the language and no Fish Audio key is set", async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({
-      error: { message: "The selected speech model does not support the detected language (te)" },
-    }), { status: 400 }));
+  it("uses the Sarah voice when no language is sent", async () => {
+    envMock.FISH_AUDIO_API_KEY = "fish-fixture-key-123";
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(heygenRejectsLanguage("te"))
+      .mockResolvedValueOnce(new Response(new Uint8Array([1]), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
     const response = await POST(ttsRequest({ input: "నమస్కారం", response_format: "pcm" }));
+
+    expect(response.status).toBe(200);
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string)).toMatchObject({
+      reference_id: "933563129e564b19a115bedd57b7406a",
+    });
+  });
+
+  it("returns 422 when HeyGen rejects the language and no Fish Audio key is set", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(heygenRejectsLanguage("te"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await POST(ttsRequest({ input: "నమస్కారం", response_format: "pcm", language: "te-IN" }));
 
     expect(response.status).toBe(422);
     expect(await response.json()).toEqual({ error: "tts_language_unsupported" });

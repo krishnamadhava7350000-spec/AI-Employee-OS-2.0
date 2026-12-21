@@ -271,11 +271,11 @@ export function PlaygroundVoice({
     if (matched) utterance.voice = matched;
   }, [voiceProfile]);
 
-  function openRouterTtsAudio(text: string): Promise<OpenRouterTtsResult> {
+  function openRouterTtsAudio(text: string, languageCode?: string): Promise<OpenRouterTtsResult> {
     return fetch(OPENROUTER_TTS_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ input: text, response_format: "pcm" }),
+      body: JSON.stringify({ input: text, response_format: "pcm", language: languageCode }),
     })
       .then(async (r): Promise<OpenRouterTtsResult> => {
         if (!r.ok) {
@@ -311,7 +311,7 @@ export function PlaygroundVoice({
       setPlayingId(id);
       onPlaybackChange(id);
       onPlaybackPosition(null);
-      openRouterTtsAudio(text)
+      openRouterTtsAudio(text, lang)
         .then((result) => {
           if ("error" in result || !window.URL) {
             stopOpenRouterPlayback();
@@ -419,7 +419,7 @@ export function PlaygroundVoice({
 
     if (openRouterEnabled) {
       setStatus("");
-      openRouterTtsAudio(sampleText)
+      openRouterTtsAudio(sampleText, lang)
         .then((result) => {
           if ("error" in result || !window.URL) {
             setStatus("error" in result ? openRouterTtsErrorMessage(result.error) : "OpenRouter TTS unavailable for the test voice.");
