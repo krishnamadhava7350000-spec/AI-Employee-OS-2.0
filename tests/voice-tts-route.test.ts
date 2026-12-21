@@ -21,7 +21,7 @@ function ttsRequest(body: unknown) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("POST /api/voice/tts", () => {
-  it("falls back to Fish Audio when HeyGen rejects the language", async () => {
+  it("uses the female Fish Audio voice and falls back to HeyGen when Fish Audio rejects the language", async () => {
     const pcm = new Uint8Array([1, 2, 3, 4]);
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({
@@ -39,11 +39,11 @@ describe("POST /api/voice/tts", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const first = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
     const second = JSON.parse(fetchMock.mock.calls[1]![1].body as string);
-    expect(first).toMatchObject({ model: "heygen/heygen-voice-1-turbo:free", voice: "nadine" });
-    expect(second).toMatchObject({
+    expect(first).toMatchObject({
       model: "fish-audio/s2.1-pro-free:free",
       voice: "933563129e564b19a115bedd57b7406a",
     });
+    expect(second).toMatchObject({ model: "heygen/heygen-voice-1-turbo:free", voice: "nadine" });
   });
 
   it("returns 429 with tts_rate_limited when OpenRouter rate limits", async () => {

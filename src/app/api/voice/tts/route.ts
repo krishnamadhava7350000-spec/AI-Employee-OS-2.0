@@ -7,13 +7,13 @@ export const dynamic = "force-dynamic";
 const TTS_TIMEOUT_MS = 20_000;
 const MAX_BODY_BYTES = 64 * 1024;
 const TTS_URL = "https://openrouter.ai/api/v1/audio/speech";
-const DEFAULT_MODEL = "heygen/heygen-voice-1-turbo:free";
-const DEFAULT_VOICE = "nadine";
-// HeyGen rejects some Indian languages. Fish Audio accepts most of them.
-const FALLBACK_MODEL = "fish-audio/s2.1-pro-free:free";
+const DEFAULT_MODEL = "fish-audio/s2.1-pro-free:free";
 // Fish Audio uses a male voice by default. The "Sarah" voice is a female
-// conversational voice. Fish Audio can speak any of the fallback languages.
-const FALLBACK_VOICE = "933563129e564b19a115bedd57b7406a";
+// conversational voice, and Fish Audio can speak every offered language.
+const DEFAULT_VOICE = "933563129e564b19a115bedd57b7406a";
+// HeyGen speaks English, Hindi and Tamil if Fish Audio rejects a language.
+const FALLBACK_MODEL = "heygen/heygen-voice-1-turbo:free";
+const FALLBACK_VOICE = "nadine";
 const ALLOWED_ORIGINS = new Set([
   "http://localhost:3001",
   "http://127.0.0.1:3001",
