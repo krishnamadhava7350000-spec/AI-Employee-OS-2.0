@@ -4,9 +4,18 @@ import { voices, type VoiceProfile } from "@/lib/employee-brief";
 import { PublicVoice } from "@/components/chat/public-voice";
 import { channels } from "@/lib/operations/routing";
 
-export function Broadcast({ message, profile }: { message: string; profile: VoiceProfile }) {
+export function Broadcast({
+  message,
+  profile,
+  voiceId,
+}: {
+  message: string;
+  profile: VoiceProfile;
+  voiceId?: string;
+}) {
   const ref = useRef<HTMLButtonElement>(null);
   const sample = useRef<HTMLAudioElement | null>(null);
+  const fish = useRef<HTMLAudioElement | null>(null);
   const [status, setStatus] = useState("");
   const current = useRef<SpeechSynthesisUtterance | null>(null);
   useEffect(
@@ -15,6 +24,11 @@ export function Broadcast({ message, profile }: { message: string; profile: Voic
         sample.current.onended = sample.current.onerror = null;
         sample.current.pause();
         sample.current = null;
+      }
+      if (fish.current) {
+        fish.current.onended = fish.current.onerror = null;
+        fish.current.pause();
+        fish.current = null;
       }
       if (current.current) {
         current.current.onend = null;
@@ -55,7 +69,7 @@ export function Broadcast({ message, profile }: { message: string; profile: Voic
     setStatus("Playing offline sample…");
     void track.play().catch(failed);
   }
-  function play() {
+  function playDevice() {
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
       setStatus("Playback unavailable. Use the text announcement.");
       return;
@@ -79,6 +93,59 @@ export function Broadcast({ message, profile }: { message: string; profile: Voic
     };
     setStatus("Playing locally…");
     window.speechSynthesis.speak(line);
+  }
+  function playFish(characterId: string) {
+    if (current.current || sample.current || fish.current || window.speechSynthesis?.speaking) {
+      setStatus("Wait for playback to finish.");
+      return;
+    }
+    const started = performance.now();
+    const stop = () => {
+      const audio = fish.current;
+      fish.current = null;
+      if (audio) {
+        audio.onended = audio.onerror = null;
+        audio.pause();
+        window.URL.revokeObjectURL(audio.src);
+      }
+    };
+    setStatus("Preparing Fish Audio voice…");
+    fetch("/api/voice/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ input: message, voice: characterId }),
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("tts_unavailable");
+        return response.blob();
+      })
+      .then((blob) => {
+        const audio = new Audio(window.URL.createObjectURL(blob));
+        fish.current = audio;
+        audio.onended = () => {
+          if (fish.current !== audio) return;
+          stop();
+          complete((performance.now() - started) / 1000);
+        };
+        audio.onerror = () => {
+          if (fish.current !== audio) return;
+          stop();
+          setStatus("Fish Audio playback failed. Retry or choose a test outcome.");
+        };
+        setStatus("Playing Fish Audio voice…");
+        return audio.play().catch(() => {
+          if (fish.current === audio) stop();
+          setStatus("Fish Audio playback blocked. Retry or choose a test outcome.");
+        });
+      })
+      .catch(() => {
+        // No Fish Audio key or the request failed: fall back to the device voice.
+        playDevice();
+      });
+  }
+  function play() {
+    if (voiceId) playFish(voiceId);
+    else playDevice();
   }
   return (
     <>

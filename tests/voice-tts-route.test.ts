@@ -63,6 +63,30 @@ describe("POST /api/voice/tts", () => {
     });
   });
 
+  it("uses the selected voice character when it is in the catalog", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(new Uint8Array([1]), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await POST(ttsRequest({ input: "నమస్కారం", language: "te-IN", voice: "3fa40f9596bb4f0c8cd1d796eac43fa5" }));
+
+    expect(response.status).toBe(200);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toMatchObject({
+      reference_id: "3fa40f9596bb4f0c8cd1d796eac43fa5",
+    });
+  });
+
+  it("falls back to the main language voice for an unknown voice character", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(new Uint8Array([1]), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await POST(ttsRequest({ input: "నమస్కారం", language: "te-IN", voice: "not-a-voice" }));
+
+    expect(response.status).toBe(200);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toMatchObject({
+      reference_id: "8248a0215aa341e9978e37f0565b6eac",
+    });
+  });
+
   it("returns 503 when the Fish Audio key is missing", async () => {
     envMock.FISH_AUDIO_API_KEY = undefined;
     const response = await POST(ttsRequest({ input: "Hello.", language: "en-IN" }));

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logging/logger";
+import { fishVoiceId } from "@/lib/voice-catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -13,30 +14,8 @@ const ALLOWED_ORIGINS = new Set([
   "http://127.0.0.1:3001",
 ]);
 
-// Warm female Fish Audio voices, one for each offered language.
-// bn and or have no Fish Official voice, so they use a native public voice.
-const FISH_VOICES: Record<string, string> = {
-  "en-in": "e3cd384158934cc9a01029cd7d278634", // Laura, Fish Official: warm, calm, clear
-  "en-us": "e3cd384158934cc9a01029cd7d278634", // Laura, Fish Official: warm, calm, clear
-  "hi-in": "fc53c5a8a3fd4e2aaa1d4b7eded7ef3f", // Gentle Hindi Female: soft, warm, gentle
-  "te-in": "8248a0215aa341e9978e37f0565b6eac", // Amma: warm, calm, gentle, native Telugu
-  "ta-in": "0df3ec0735ae44a5a27c7b0009239210", // Warm, clear native Tamil female voice
-  "kn-in": "73e349f449fa41a58f754994ce55ef00", // Komal: warm, relaxed, native Kannada
-  "ml-in": "794b458b1605411c9a249d067b7022dd", // Gayatri, Fish Official: clear, empathetic, native Malayalam
-  "mr-in": "fbc9e8ecd2bf40eab03f432ca3fd1077", // Calm Marathi female: warm, gentle, native Marathi
-  "bn-in": "a776116d6eb04deba4cc5222cad3e6bd", // Soft Bengali female: soft, warm, calm, native Bengali
-  "pa-in": "3e9cca3ba8ea4ed58eb8b34e3d83e27a", // Gentle Punjabi voice: smooth, calm, native Punjabi
-  "or-in": "3292492298164a75849451621ab6b9dd", // Young Odia female voice: soft, warm, calm
-};
-const FISH_DEFAULT_VOICE = FISH_VOICES["en-in"];
-
-function fishVoiceFor(language: string | undefined) {
-  const code = language?.trim().toLowerCase() ?? "";
-  if (FISH_VOICES[code]) return FISH_VOICES[code];
-  const base = code.split(/[-_]/)[0];
-  const match = Object.keys(FISH_VOICES).find((key) => key.split("-")[0] === base);
-  return match ? FISH_VOICES[match] : FISH_DEFAULT_VOICE;
-}
+// Voice IDs live in src/lib/voice-catalog.ts: 3 choices per offered language,
+// with a main female voice and two optional voices.
 
 function isAllowedOrigin(origin: string | null) {
   if (!origin) return false;
@@ -77,6 +56,7 @@ export async function POST(request: Request) {
   }
 
   const language = typeof payload.language === "string" ? payload.language : undefined;
+  const requestedVoice = typeof payload.voice === "string" ? payload.voice : undefined;
 
   const fishKey = env.FISH_AUDIO_API_KEY?.trim();
   if (!fishKey) {
@@ -95,7 +75,7 @@ export async function POST(request: Request) {
       },
       body: JSON.stringify({
         text: input,
-        reference_id: fishVoiceFor(language),
+        reference_id: fishVoiceId(language, requestedVoice),
         format: "mp3",
         mp3_bitrate: 128,
         latency: "normal",

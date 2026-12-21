@@ -6,6 +6,7 @@ import { randomUUID, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { loadStudio, initial } from "@/lib/operations/store";
 import { apply, recall, trace, TrialError, type Command } from "@/lib/operations/trial";
+import { findVoiceCharacter } from "@/lib/voice-catalog";
 import {
   linkChannel,
   openRoute,
@@ -67,11 +68,15 @@ export async function operate(form: FormData) {
         break;
       case "settings": {
         const employee = s.profile;
+        const voiceId = field("voiceId");
+        if (voiceId && !findVoiceCharacter(voiceId))
+          throw new TrialError("Choose a voice character from the list.");
         run({
           op,
           voice: z.enum(["default", "bright", "warm", "calm"]).parse(field("voice")),
           tier: z.enum(["standard", "plus"]).parse(field("tier")),
           message: field("message"),
+          ...(voiceId ? { voiceId } : {}),
         });
         s.profile = employee;
         s.profiles[employee] = s.settings;

@@ -57,6 +57,7 @@ import {
   type Recognition,
   type RecognitionConstructor,
 } from "@/lib/browser-speech";
+import { voicesForLanguage } from "@/lib/voice-catalog";
 
 function languageName(code: string) {
   return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
@@ -95,6 +96,8 @@ export function PlaygroundVoice({
   const [recognitionType, setRecognitionType] = useState<RecognitionConstructor>();
   const [languages, setLanguages] = useState<string[]>([]);
   const [language, setLanguage] = useState("");
+  const [browserLanguage, setBrowserLanguage] = useState("");
+  const [voiceId, setVoiceId] = useState("");
   const [canPlay, setCanPlay] = useState(false);
   const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [openRouterEnabled, setOpenRouterEnabled] = useState(false);
@@ -120,6 +123,7 @@ export function PlaygroundVoice({
   useEffect(() => {
     setRecognitionType(() => getSpeechRecognition());
     setLanguages(getDictationLanguages());
+    setBrowserLanguage(navigator.language);
     setCanPlay(Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance));
     if (window.openRouterTtsState) {
       setOpenRouterEnabled(!!window.openRouterTtsState?.enabled);
@@ -271,11 +275,14 @@ export function PlaygroundVoice({
     if (matched) utterance.voice = matched;
   }, [voiceProfile]);
 
-  function openRouterTtsAudio(text: string, languageCode?: string): Promise<OpenRouterTtsResult> {
+  const activeLanguage = language || browserLanguage;
+  const voiceChoices = activeLanguage ? voicesForLanguage(activeLanguage) : [];
+
+  function openRouterTtsAudio(text: string, languageCode?: string, characterId?: string): Promise<OpenRouterTtsResult> {
     return fetch(OPENROUTER_TTS_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ input: text, response_format: "pcm", language: languageCode }),
+      body: JSON.stringify({ input: text, response_format: "pcm", language: languageCode, voice: characterId || undefined }),
     })
       .then(async (r): Promise<OpenRouterTtsResult> => {
         if (!r.ok) {
@@ -311,7 +318,7 @@ export function PlaygroundVoice({
       setPlayingId(id);
       onPlaybackChange(id);
       onPlaybackPosition(null);
-      openRouterTtsAudio(text, lang)
+      openRouterTtsAudio(text, lang, voiceId)
         .then((result) => {
           if ("error" in result || !window.URL) {
             stopOpenRouterPlayback();
@@ -389,7 +396,7 @@ export function PlaygroundVoice({
         },
       );
     }
-  }, [applyVoice, language, onPlaybackChange, onPlaybackPosition, openRouterEnabled, stopOpenRouterPlayback, stopPlayback]);
+  }, [applyVoice, language, onPlaybackChange, onPlaybackPosition, openRouterEnabled, stopOpenRouterPlayback, stopPlayback, voiceId]);
 
   useEffect(() => {
     if (lastReplyId.current === replyId) return;
@@ -419,7 +426,7 @@ export function PlaygroundVoice({
 
     if (openRouterEnabled) {
       setStatus("");
-      openRouterTtsAudio(sampleText, lang)
+      openRouterTtsAudio(sampleText, lang, voiceId)
         .then((result) => {
           if ("error" in result || !window.URL) {
             setStatus("error" in result ? openRouterTtsErrorMessage(result.error) : "Fish Audio TTS unavailable for the test voice.");
@@ -550,6 +557,7 @@ export function PlaygroundVoice({
               disabled={listening}
               onChange={(event) => {
                 setLanguage(event.target.value);
+                setVoiceId("");
               }}
             >
               <option value="">Browser default</option>
@@ -560,6 +568,25 @@ export function PlaygroundVoice({
               ))}
             </select>
           </label>
+          {voiceChoices.length > 0 && (
+            <label className="inline-flex items-center gap-2">
+              Voice character
+              <select
+                className="rounded border border-line bg-raised px-2 py-1 text-ink"
+                value={voiceId}
+                disabled={listening}
+                onChange={(event) => {
+                  setVoiceId(event.target.value);
+                }}
+              >
+                {voiceChoices.map((voice) => (
+                  <option key={voice.id} value={voice.role === "main" ? "" : voice.id}>
+                    {voice.role === "main" ? "Main" : voice.gender === "male" ? "Male" : "Female"} · {voice.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {canPlay && (
             <button type="button" className="btn btn-ghost btn-sm" disabled={listening} onClick={testVoice}>
               {openRouterEnabled ? "Test Fish Audio voice" : "Test voice"}
@@ -574,7 +601,7 @@ export function PlaygroundVoice({
       )}
       {language && openRouterEnabled && (
         <p>
-          Using Fish Audio TTS for {languageName(language)} replies. Turn it off to use only the device voices you have installed.
+          Using Fish Audio TTS for {languageName(language)} replies with the {voiceChoices.find((voice) => (voice.role === "main" ? "" : voice.id) === voiceId)?.name ?? voiceChoices[0]?.name} voice. Turn it off to use only the device voices you have installed.
         </p>
       )}
       <div className="mt-2 flex flex-wrap items-center gap-2">

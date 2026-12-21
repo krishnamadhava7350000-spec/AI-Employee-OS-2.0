@@ -6,6 +6,7 @@ import { ist } from "@/lib/simulation/schedule";
 import { loadStudio } from "@/lib/operations/store";
 import { active, balance, available, TrialError } from "@/lib/operations/trial";
 import { voiceOptions } from "@/lib/employee-brief";
+import { voiceCatalog, type VoiceCharacter } from "@/lib/voice-catalog";
 import { exampleRecording, measure } from "@/lib/operations/audio";
 import { operate } from "./actions";
 import { Broadcast, MediaPreview } from "./playback";
@@ -82,6 +83,9 @@ function Check({ name, children }: { name: string; children: ReactNode }) {
       <input type="checkbox" name={name} value="yes" /> {children}
     </label>
   );
+}
+function voiceChoiceLabel(voice: VoiceCharacter) {
+  return voice.name + " · " + voice.gender + (voice.role === "main" ? " · main" : "");
 }
 function Team({ selected }: { selected?: string }) {
   return <Choose name="employee" label="Employee" values={["sales", "support"]} selected={selected} />;
@@ -225,6 +229,29 @@ export default async function StudioPage({
                       selected={s.settings.tier}
                     />
                   </div>
+                  <label className="field-label">
+                    Fish Audio voice character
+                    <select className="input mt-1" name="voiceId" defaultValue={s.settings.voiceId ?? ""}>
+                      <option value="">Device voice only</option>
+                      {Object.entries(voiceCatalog).map(([code, list]) => (
+                        <optgroup
+                          key={code}
+                          label={new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code}
+                        >
+                          {list.map((voice) => (
+                            <option key={voice.id} value={voice.id}>
+                              {voiceChoiceLabel(voice)}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="text-xs text-muted">
+                    Each employee profile keeps its own language and voice character. Pick a voice character to
+                    play the announcement with Fish Audio. Without a key or on failure, it uses the device
+                    voice.
+                  </p>
                   <p className="text-xs text-muted">
                     Standard uses one credit and Plus uses two per started minute. Unanswered attempts use
                     zero. Rates are fictional.
@@ -315,7 +342,7 @@ export default async function StudioPage({
                       {call.alias} · {call.employee} · {call.voice} · {call.tier}
                     </strong>
                     <p>{call.message}</p>
-                    <Broadcast message={call.message} profile={call.voice} />
+                    <Broadcast message={call.message} profile={call.voice} voiceId={call.voiceId} />
                     <Choose
                       name="result"
                       label="Simulated outcome"

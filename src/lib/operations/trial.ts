@@ -16,7 +16,8 @@ const contact = z.strictObject({ alias, permission: z.boolean() });
 const integer = z.number().int().positive();
 const voice = z.enum(voiceOptions);
 const tier = z.enum(["standard", "plus"]);
-const settings = z.strictObject({ voice, tier, message: z.string().trim().min(3).max(240) });
+const fishVoiceId = z.string().regex(/^[a-f0-9]{32}$/);
+const settings = z.strictObject({ voice, tier, message: z.string().trim().min(3).max(240), voiceId: fishVoiceId.optional() });
 const command = z.discriminatedUnion("op", [
   z.strictObject({
     op: z.literal("checkout"),
@@ -219,7 +220,12 @@ export function apply(s: Trial, input: Command) {
         for (const [field, m] of Object.entries(fields)) if (m.until <= s.now) delete fields[field];
       break;
     case "settings":
-      s.settings = { voice: c.voice, tier: c.tier, message: c.message };
+      s.settings = {
+        voice: c.voice,
+        tier: c.tier,
+        message: c.message,
+        ...(c.voiceId ? { voiceId: c.voiceId } : {}),
+      };
       trace(s, "Future calls · " + c.voice + " · " + c.tier);
       break;
     case "schedule":
