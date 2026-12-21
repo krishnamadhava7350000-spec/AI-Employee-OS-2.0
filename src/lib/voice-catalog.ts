@@ -32,7 +32,8 @@ export const voiceCatalog: Record<string, VoiceCharacter[]> = {
   "te-IN": [
     // Sravani keeps her name; her voice is a clear, gentle and sweet Telugu female voice.
     { id: "dd6199ce73f04bf18b10e1687c8472ed", name: "Sravani", gender: "female", role: "main" },
-    { id: "8248a0215aa341e9978e37f0565b6eac", name: "Anvitha", gender: "female", role: "extra" },
+    // Fish Official Telugu female voice: bright and expressive.
+    { id: "171122b90809487fa626406f8337e994", name: "Anvitha", gender: "female", role: "extra" },
     { id: "3fa40f9596bb4f0c8cd1d796eac43fa5", name: "Karthik", gender: "male", role: "extra" },
   ],
   "ta-IN": [
@@ -44,8 +45,8 @@ export const voiceCatalog: Record<string, VoiceCharacter[]> = {
   "kn-IN": [
     // Chaitra, Fish Official: clear, friendly and professional Kannada female voice.
     { id: "86e2003b9e864c40992f941139e63f4c", name: "Chaitra", gender: "female", role: "main" },
-    // Anita, Fish Official: friendly, professional and clear Kannada female voice.
-    { id: "ea1c0736d4c74e47b8b55307fa604299", name: "Anita", gender: "female", role: "extra" },
+    // Calm, clear and storytelling Kannada female voice (clean source audio).
+    { id: "92dbed0026104689bc0bca1e516e2061", name: "Anita", gender: "female", role: "extra" },
     { id: "56e03b67752c41b19b894777ee9006c0", name: "Prajwal", gender: "male", role: "extra" },
   ],
   "ml-IN": [
@@ -72,28 +73,30 @@ export const voiceCatalog: Record<string, VoiceCharacter[]> = {
   "gu-IN": [
     // Madhur Gujarati voice: sweet, clear, crisp, friendly and warm.
     { id: "0d59cab4a53e49e385bd19d981fc7f77", name: "Hetal", gender: "female", role: "main" },
-    // Warm, smooth, friendly and gentle Gujarati female voice.
-    { id: "9a779c598b3243a5afc3849f89329802", name: "Janki", gender: "female", role: "extra" },
+    // Fish Official Gujarati female voice: clear and professional.
+    { id: "65df8ca39f644eb0b603b68ad6822167", name: "Janki", gender: "female", role: "extra" },
     // Fish Official Gujarati male voice: clear and confident.
     { id: "e4349954438b4cc08d4b64185decb020", name: "Hardik", gender: "male", role: "extra" },
   ],
   "pa-IN": [
-    // Mitthi Punjabi voice: sweet, warm, clear and calm.
-    { id: "9645671fd6b34bf7a1b1d334b7176d83", name: "Simran", gender: "female", role: "main" },
-    // Warm, friendly, clear, smooth and gentle Punjabi female voice.
-    { id: "5e848e44e9bd47028baabb30a0dac68f", name: "Harleen", gender: "female", role: "extra" },
-    { id: "4353f2ba29614cadbcd76e94538bbfcc", name: "Gurpreet", gender: "male", role: "extra" },
+    // Clear, smooth and calm Punjabi female voice (clean source audio).
+    { id: "d45d7419aca445eb9a4787331d050030", name: "Simran", gender: "female", role: "main" },
+    // Calm and pleasant Punjabi female voice (clean source audio).
+    { id: "3e9cca3ba8ea4ed58eb8b34e3d83e27a", name: "Harleen", gender: "female", role: "extra" },
+    // Fish Official Punjabi male voice: clear and friendly.
+    { id: "25c2cfd3d6194a3aa34850dfde4b20b5", name: "Gurpreet", gender: "male", role: "extra" },
   ],
   "or-IN": [
-    // Young, soft, warm, calm and clear native Odia female voice.
-    { id: "3292492298164a75849451621ab6b9dd", name: "Ipsita", gender: "female", role: "main" },
-    // Young, soft, warm and gentle Odia female voice.
-    { id: "06e58bc6ec8a4bc8a33408cd7f980a68", name: "Farhin", gender: "female", role: "extra" },
-    { id: "52a32230eab74ccd8678df902add3dfb", name: "Bikash", gender: "male", role: "extra" },
+    // Clear, crisp and energetic Odia female voice (clean source audio).
+    { id: "80dd00eab940422f8228f6a8700f1b78", name: "Ipsita", gender: "female", role: "main" },
+    // Clear, calm and friendly Odia female voice (clean source audio).
+    { id: "8a3d1a299efe47bcb05f5ec7d061e3f1", name: "Farhin", gender: "female", role: "extra" },
+    // Clear, crisp and measured Odia male voice (clean source audio).
+    { id: "8b8cbda758514dc5b6494b7238269784", name: "Bikash", gender: "male", role: "extra" },
   ],
   "as-IN": [
-    // Assamese Calm Speaker: clear, calm, warm and expressive.
-    { id: "ef37ee0e336e486cb14829ef79f4904c", name: "Rupali", gender: "female", role: "main" },
+    // Soft, calm and gentle Assamese female voice (clean source audio).
+    { id: "756940ba2b39448fb663a8a723090cf6", name: "Rupali", gender: "female", role: "main" },
     // Assamese Young Female: clear, calm and friendly.
     { id: "2dcb20f319694c6eb077a4113cac2740", name: "Junali", gender: "female", role: "extra" },
     // Clear and confident Assamese male voice.
