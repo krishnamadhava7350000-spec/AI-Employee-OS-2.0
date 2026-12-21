@@ -23,22 +23,22 @@ export const voiceCatalog: Record<string, VoiceCharacter[]> = {
   "en-US": englishVoices,
   "hi-IN": [
     // Friendly Hindi Voice: clear, crisp, friendly and cheerful.
-    { id: "94fc4065e6e04b9baf1aea2107e91d66", name: "Ananya", gender: "female", role: "main" },
+    { id: "94fc4065e6e04b9baf1aea2107e91d66", name: "Ishani", gender: "female", role: "main" },
     // anika: soft, warm, gentle and calm.
-    { id: "1021386b765a4c25bd3e167c1a552875", name: "Priya", gender: "female", role: "extra" },
-    { id: "6366ea69a97d41ada9eb855a64e56fba", name: "Bunty", gender: "male", role: "extra" },
+    { id: "1021386b765a4c25bd3e167c1a552875", name: "Aryan", gender: "female", role: "extra" },
+    { id: "6366ea69a97d41ada9eb855a64e56fba", name: "Sanjay", gender: "male", role: "extra" },
   ],
   "te-IN": [
     // Sravani keeps her name; her voice is a clear, gentle and sweet Telugu female voice.
     { id: "dd6199ce73f04bf18b10e1687c8472ed", name: "Sravani", gender: "female", role: "main" },
-    { id: "8248a0215aa341e9978e37f0565b6eac", name: "Lakshmi", gender: "female", role: "extra" },
-    { id: "3fa40f9596bb4f0c8cd1d796eac43fa5", name: "Vikram", gender: "male", role: "extra" },
+    { id: "8248a0215aa341e9978e37f0565b6eac", name: "Anvitha", gender: "female", role: "extra" },
+    { id: "3fa40f9596bb4f0c8cd1d796eac43fa5", name: "Karthik", gender: "male", role: "extra" },
   ],
   "ta-IN": [
     // Young, clear, warm and friendly native Tamil female voice.
-    { id: "0df3ec0735ae44a5a27c7b0009239210", name: "Nila", gender: "female", role: "main" },
-    { id: "31792949c082466bab25d6f3327ac216", name: "Sneha", gender: "female", role: "extra" },
-    { id: "d8f32f60ec1f42f789b831f449cf43c0", name: "Arjun", gender: "male", role: "extra" },
+    { id: "0df3ec0735ae44a5a27c7b0009239210", name: "Kavya", gender: "female", role: "main" },
+    { id: "31792949c082466bab25d6f3327ac216", name: "Pavithra", gender: "female", role: "extra" },
+    { id: "d8f32f60ec1f42f789b831f449cf43c0", name: "Kathir", gender: "male", role: "extra" },
   ],
   "kn-IN": [
     // Warm, relaxed and clear native Kannada female voice.
