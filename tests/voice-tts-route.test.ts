@@ -21,29 +21,21 @@ function ttsRequest(body: unknown) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("POST /api/voice/tts", () => {
-  it("uses the female Fish Audio voice and falls back to HeyGen when Fish Audio rejects the language", async () => {
+  it("speaks with the HeyGen nadine voice and returns audio", async () => {
     const pcm = new Uint8Array([1, 2, 3, 4]);
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({
-        error: { message: "The selected speech model does not support the detected language (te)" },
-      }), { status: 400 }))
       .mockResolvedValueOnce(new Response(pcm, { status: 200, headers: { "Content-Type": "audio/pcm;rate=44100;channels=1" } }));
     vi.stubGlobal("fetch", fetchMock);
 
-    const response = await POST(ttsRequest({ input: "నమస్కారం", response_format: "pcm" }));
+    const response = await POST(ttsRequest({ input: "வணக்கம்", response_format: "pcm" }));
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("audio/pcm");
-    expect(response.headers.get("x-voice-source")).toBe("openrouter-fallback");
+    expect(response.headers.get("x-voice-source")).toBe("openrouter");
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(pcm);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const first = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
-    const second = JSON.parse(fetchMock.mock.calls[1]![1].body as string);
-    expect(first).toMatchObject({
-      model: "fish-audio/s2.1-pro-free:free",
-      voice: "933563129e564b19a115bedd57b7406a",
-    });
-    expect(second).toMatchObject({ model: "heygen/heygen-voice-1-turbo:free", voice: "nadine" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
+    expect(body).toMatchObject({ model: "heygen/heygen-voice-1-turbo:free", voice: "nadine" });
   });
 
   it("returns 429 with tts_rate_limited when OpenRouter rate limits", async () => {
@@ -59,19 +51,16 @@ describe("POST /api/voice/tts", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("returns 422 when neither model supports the language", async () => {
-    const languageError = JSON.stringify({
-      error: { message: "The selected speech model does not support the detected language (as)" },
-    });
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(languageError, { status: 400 }))
-      .mockResolvedValueOnce(new Response(languageError, { status: 400 }));
+  it("returns 422 when HeyGen rejects the language", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({
+      error: { message: "The selected speech model does not support the detected language (te)" },
+    }), { status: 400 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    const response = await POST(ttsRequest({ input: "নমস্কাৰ", response_format: "pcm" }));
+    const response = await POST(ttsRequest({ input: "నమస్కారం", response_format: "pcm" }));
 
     expect(response.status).toBe(422);
     expect(await response.json()).toEqual({ error: "tts_language_unsupported" });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

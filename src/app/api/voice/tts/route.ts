@@ -7,13 +7,8 @@ export const dynamic = "force-dynamic";
 const TTS_TIMEOUT_MS = 20_000;
 const MAX_BODY_BYTES = 64 * 1024;
 const TTS_URL = "https://openrouter.ai/api/v1/audio/speech";
-const DEFAULT_MODEL = "fish-audio/s2.1-pro-free:free";
-// Fish Audio uses a male voice by default. The "Sarah" voice is a female
-// conversational voice, and Fish Audio can speak every offered language.
-const DEFAULT_VOICE = "933563129e564b19a115bedd57b7406a";
-// HeyGen speaks English, Hindi and Tamil if Fish Audio rejects a language.
-const FALLBACK_MODEL = "heygen/heygen-voice-1-turbo:free";
-const FALLBACK_VOICE = "nadine";
+const DEFAULT_MODEL = "heygen/heygen-voice-1-turbo:free";
+const DEFAULT_VOICE = "nadine";
 const ALLOWED_ORIGINS = new Set([
   "http://localhost:3001",
   "http://127.0.0.1:3001",
@@ -82,11 +77,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "tts_not_configured" }, { status: 503 });
   }
 
-    const attempts = [{ model, voice, source: "openrouter" }];
-  if (model === DEFAULT_MODEL) {
-    attempts.push({ model: FALLBACK_MODEL, voice: FALLBACK_VOICE, source: "openrouter-fallback" });
-  }
-
   const mediaType =
     responseFormat === "mp3"
       ? "audio/mpeg"
@@ -94,56 +84,48 @@ export async function POST(request: Request) {
         ? "audio/wav"
         : "audio/pcm";
 
-  for (const attempt of attempts) {
-    const ttsBody: Record<string, unknown> = { model: attempt.model, input, response_format: responseFormat };
-    if (attempt.voice) ttsBody.voice = attempt.voice;
-    if (typeof speed === "number" && isFinite(speed)) ttsBody.speed = speed;
+  const ttsBody: Record<string, unknown> = { model, input, response_format: responseFormat };
+  if (voice) ttsBody.voice = voice;
+  if (typeof speed === "number" && isFinite(speed)) ttsBody.speed = speed;
 
-    let upstream: Response;
-    try {
-      upstream = await fetch(TTS_URL, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(ttsBody),
-        signal: AbortSignal.timeout(TTS_TIMEOUT_MS),
-      });
-    } catch (error) {
-      logger.error("voice.tts_call_failed", { error });
-      return NextResponse.json({ error: "tts_unavailable" }, { status: 502 });
-    }
-
-    if (upstream.ok) {
-      return new NextResponse(upstream.body, {
-        status: 200,
-        headers: {
-          "Content-Type": mediaType,
-          "Cache-Control": "private, no-store",
-          "X-Voice-Source": attempt.source,
-        },
-      });
-    }
-
-    const detail = await upstream.text().catch(() => "");
-    logger.error("voice.tts_upstream_error", { model: attempt.model, status: upstream.status, detail: detail.slice(0, 300) });
-
-    if (isRateLimited(upstream.status, detail)) {
-      return NextResponse.json({ error: "tts_rate_limited" }, { status: 429 });
-    }
-    if (isLanguageUnsupported(upstream.status, detail)) {
-      if (attempt === attempts[attempts.length - 1]) {
-        return NextResponse.json({ error: "tts_language_unsupported" }, { status: 422 });
-      }
-      continue;
-    }
-    if (upstream.status === 401 || upstream.status === 402 || upstream.status === 403) {
-      return NextResponse.json({ error: "tts_not_configured" }, { status: 503 });
-    }
-    if (attempt !== attempts[attempts.length - 1]) continue;
+  let upstream: Response;
+  try {
+    upstream = await fetch(TTS_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(ttsBody),
+      signal: AbortSignal.timeout(TTS_TIMEOUT_MS),
+    });
+  } catch (error) {
+    logger.error("voice.tts_call_failed", { error });
     return NextResponse.json({ error: "tts_unavailable" }, { status: 502 });
   }
 
+  if (upstream.ok) {
+    return new NextResponse(upstream.body, {
+      status: 200,
+      headers: {
+        "Content-Type": mediaType,
+        "Cache-Control": "private, no-store",
+        "X-Voice-Source": "openrouter",
+      },
+    });
+  }
+
+  const detail = await upstream.text().catch(() => "");
+  logger.error("voice.tts_upstream_error", { model, status: upstream.status, detail: detail.slice(0, 300) });
+
+  if (isRateLimited(upstream.status, detail)) {
+    return NextResponse.json({ error: "tts_rate_limited" }, { status: 429 });
+  }
+  if (isLanguageUnsupported(upstream.status, detail)) {
+    return NextResponse.json({ error: "tts_language_unsupported" }, { status: 422 });
+  }
+  if (upstream.status === 401 || upstream.status === 402 || upstream.status === 403) {
+    return NextResponse.json({ error: "tts_not_configured" }, { status: 503 });
+  }
   return NextResponse.json({ error: "tts_unavailable" }, { status: 502 });
 }
