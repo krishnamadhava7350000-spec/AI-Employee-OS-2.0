@@ -16,9 +16,9 @@ type OpenRouterTtsFailure = "rate_limited" | "language_unsupported" | "unavailab
 type OpenRouterTtsResult = { blob: Blob } | { error: OpenRouterTtsFailure };
 
 function openRouterTtsErrorMessage(error: OpenRouterTtsFailure) {
-  if (error === "rate_limited") return "OpenRouter free TTS limit reached. Wait a minute and try again, or try again after the daily reset.";
-  if (error === "language_unsupported") return "OpenRouter TTS does not support this language yet.";
-  return "OpenRouter TTS unavailable. You can still read the reply.";
+  if (error === "rate_limited") return "Fish Audio TTS is busy. Wait a minute and try again.";
+  if (error === "language_unsupported") return "Fish Audio TTS does not support this language yet.";
+  return "Fish Audio TTS unavailable. You can still read the reply.";
 }
 
 // HeyGen returns 16-bit mono PCM. Wrap it in a WAV header so an <audio> element can play it.
@@ -315,7 +315,7 @@ export function PlaygroundVoice({
         .then((result) => {
           if ("error" in result || !window.URL) {
             stopOpenRouterPlayback();
-            setStatus("error" in result ? openRouterTtsErrorMessage(result.error) : "OpenRouter TTS unavailable. You can still read the reply.");
+            setStatus("error" in result ? openRouterTtsErrorMessage(result.error) : "Fish Audio TTS unavailable. You can still read the reply.");
             return;
           }
           const objectUrl = window.URL.createObjectURL(result.blob);
@@ -337,16 +337,16 @@ export function PlaygroundVoice({
             setPlayingId(null);
             onPlaybackChange(null);
             onPlaybackPosition(null);
-            setStatus("OpenRouter TTS playback failed. You can still read the reply.");
+            setStatus("Fish Audio TTS playback failed. You can still read the reply.");
           };
           audio.play().catch(() => {
             stopOpenRouterPlayback();
-            setStatus("OpenRouter TTS playback blocked. You can still read the reply.");
+            setStatus("Fish Audio TTS playback blocked. You can still read the reply.");
           });
         })
         .catch(() => {
           stopOpenRouterPlayback();
-          setStatus("OpenRouter TTS unavailable. You can still read the reply.");
+          setStatus("Fish Audio TTS unavailable. You can still read the reply.");
         });
       return;
     }
@@ -422,7 +422,7 @@ export function PlaygroundVoice({
       openRouterTtsAudio(sampleText, lang)
         .then((result) => {
           if ("error" in result || !window.URL) {
-            setStatus("error" in result ? openRouterTtsErrorMessage(result.error) : "OpenRouter TTS unavailable for the test voice.");
+            setStatus("error" in result ? openRouterTtsErrorMessage(result.error) : "Fish Audio TTS unavailable for the test voice.");
             return;
           }
           const objectUrl = window.URL.createObjectURL(result.blob);
@@ -445,7 +445,7 @@ export function PlaygroundVoice({
           });
         })
         .catch(() => {
-          setStatus("OpenRouter TTS unavailable for the test voice.");
+          setStatus("Fish Audio TTS unavailable for the test voice.");
         });
       return;
     }
@@ -562,7 +562,7 @@ export function PlaygroundVoice({
           </label>
           {canPlay && (
             <button type="button" className="btn btn-ghost btn-sm" disabled={listening} onClick={testVoice}>
-              {openRouterEnabled ? "Test OpenRouter voice" : "Test voice"}
+              {openRouterEnabled ? "Test Fish Audio voice" : "Test voice"}
             </button>
           )}
         </div>
@@ -574,7 +574,7 @@ export function PlaygroundVoice({
       )}
       {language && openRouterEnabled && (
         <p>
-          Using OpenRouter TTS for {languageName(language)} replies. Turn it off to use only the device voices you have installed.
+          Using Fish Audio TTS for {languageName(language)} replies. Turn it off to use only the device voices you have installed.
         </p>
       )}
       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -591,12 +591,12 @@ export function PlaygroundVoice({
               }
             }}
           />
-          OpenRouter TTS
-          <span className="text-muted">(uses your OpenRouter key)</span>
+          Fish Audio TTS
+          <span className="text-muted">(uses your Fish Audio key)</span>
         </label>
         {openRouterEnabled && (
           <p className="text-xs text-muted">
-            OpenRouter TTS enabled. Replies will use the OpenRouter voice for the selected language.
+            Fish Audio TTS enabled. Replies will use the Fish Audio voice for the selected language.
           </p>
         )}
       </div>
