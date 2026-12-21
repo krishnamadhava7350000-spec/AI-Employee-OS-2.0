@@ -285,6 +285,10 @@ export function PlaygroundVoice({
           return { error: "unavailable" };
         }
         const buffer = await r.arrayBuffer();
+        const type = r.headers.get("content-type") ?? "";
+        if (type.includes("mpeg") || type.includes("mp3")) {
+          return { blob: new Blob([buffer], { type: "audio/mpeg" }) };
+        }
         return { blob: pcmToWavBlob(buffer) };
       })
       .catch((): OpenRouterTtsResult => ({ error: "unavailable" }));

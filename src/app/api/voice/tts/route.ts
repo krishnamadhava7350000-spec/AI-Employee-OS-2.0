@@ -9,6 +9,9 @@ const MAX_BODY_BYTES = 64 * 1024;
 const TTS_URL = "https://openrouter.ai/api/v1/audio/speech";
 const DEFAULT_MODEL = "heygen/heygen-voice-1-turbo:free";
 const DEFAULT_VOICE = "nadine";
+const FISH_URL = "https://api.fish.audio/v1/tts";
+const FISH_MODEL = "s1";
+const FISH_VOICE = "933563129e564b19a115bedd57b7406a"; // Sarah, female voice that speaks all languages
 const ALLOWED_ORIGINS = new Set([
   "http://localhost:3001",
   "http://127.0.0.1:3001",
@@ -30,6 +33,46 @@ function isAllowedOrigin(origin: string | null) {
   } catch {
     return false;
   }
+}
+
+async function speakWithFish(apiKey: string, input: string): Promise<Response | null> {
+  let upstream: Response;
+  try {
+    upstream = await fetch(FISH_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        model: FISH_MODEL,
+      },
+      body: JSON.stringify({
+        text: input,
+        reference_id: FISH_VOICE,
+        format: "mp3",
+        mp3_bitrate: 128,
+        latency: "normal",
+      }),
+      signal: AbortSignal.timeout(TTS_TIMEOUT_MS),
+    });
+  } catch (error) {
+    logger.error("voice.tts_fish_call_failed", { error });
+    return null;
+  }
+
+  if (!upstream.ok) {
+    const detail = await upstream.text().catch(() => "");
+    logger.error("voice.tts_fish_error", { status: upstream.status, detail: detail.slice(0, 300) });
+    return null;
+  }
+
+  return new NextResponse(upstream.body, {
+    status: 200,
+    headers: {
+      "Content-Type": "audio/mpeg",
+      "Cache-Control": "private, no-store",
+      "X-Voice-Source": "fish-audio",
+    },
+  });
 }
 
 export async function POST(request: Request) {
@@ -122,6 +165,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "tts_rate_limited" }, { status: 429 });
   }
   if (isLanguageUnsupported(upstream.status, detail)) {
+    const fishKey = env.FISH_AUDIO_API_KEY?.trim();
+    if (fishKey) {
+      const fishResponse = await speakWithFish(fishKey, input);
+      if (fishResponse) return fishResponse;
+      return NextResponse.json({ error: "tts_unavailable" }, { status: 502 });
+    }
     return NextResponse.json({ error: "tts_language_unsupported" }, { status: 422 });
   }
   if (upstream.status === 401 || upstream.status === 402 || upstream.status === 403) {
