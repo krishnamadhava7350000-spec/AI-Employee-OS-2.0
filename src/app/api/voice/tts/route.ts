@@ -11,6 +11,9 @@ const DEFAULT_MODEL = "heygen/heygen-voice-1-turbo:free";
 const DEFAULT_VOICE = "nadine";
 // HeyGen rejects some Indian languages. Fish Audio accepts most of them.
 const FALLBACK_MODEL = "fish-audio/s2.1-pro-free:free";
+// Fish Audio uses a male voice by default. The "Sarah" voice is a female
+// conversational voice. Fish Audio can speak any of the fallback languages.
+const FALLBACK_VOICE = "933563129e564b19a115bedd57b7406a";
 const ALLOWED_ORIGINS = new Set([
   "http://localhost:3001",
   "http://127.0.0.1:3001",
@@ -81,7 +84,7 @@ export async function POST(request: Request) {
 
     const attempts = [{ model, voice, source: "openrouter" }];
   if (model === DEFAULT_MODEL) {
-    attempts.push({ model: FALLBACK_MODEL, voice: undefined as string | undefined, source: "openrouter-fallback" });
+    attempts.push({ model: FALLBACK_MODEL, voice: FALLBACK_VOICE, source: "openrouter-fallback" });
   }
 
   const mediaType =

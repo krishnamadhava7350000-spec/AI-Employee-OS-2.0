@@ -40,8 +40,10 @@ describe("POST /api/voice/tts", () => {
     const first = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
     const second = JSON.parse(fetchMock.mock.calls[1]![1].body as string);
     expect(first).toMatchObject({ model: "heygen/heygen-voice-1-turbo:free", voice: "nadine" });
-    expect(second).toMatchObject({ model: "fish-audio/s2.1-pro-free:free" });
-    expect(second.voice).toBeUndefined();
+    expect(second).toMatchObject({
+      model: "fish-audio/s2.1-pro-free:free",
+      voice: "933563129e564b19a115bedd57b7406a",
+    });
   });
 
   it("returns 429 with tts_rate_limited when OpenRouter rate limits", async () => {
