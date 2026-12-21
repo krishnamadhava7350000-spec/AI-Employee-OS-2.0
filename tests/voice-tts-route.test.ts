@@ -43,7 +43,7 @@ describe("POST /api/voice/tts", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0]![0])).toBe("https://api.fish.audio/v1/tts");
     expect(fetchMock.mock.calls[0]![1].headers.Authorization).toBe("Bearer fish-fixture-key-123");
-    expect(fetchMock.mock.calls[0]![1].headers.model).toBe("s2.1-pro");
+    expect(fetchMock.mock.calls[0]![1].headers.model).toBe("s3-pro");
     expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toMatchObject({
       text: "Hello.",
       reference_id: "e3cd384158934cc9a01029cd7d278634",

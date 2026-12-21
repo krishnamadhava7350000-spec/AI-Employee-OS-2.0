@@ -24,8 +24,9 @@ export const voiceCatalog: Record<string, VoiceCharacter[]> = {
   "hi-IN": [
     // Friendly Hindi Voice: clear, crisp, friendly and cheerful.
     { id: "94fc4065e6e04b9baf1aea2107e91d66", name: "Ishani", gender: "female", role: "main" },
-    // anika: soft, warm, gentle and calm.
-    { id: "1021386b765a4c25bd3e167c1a552875", name: "Aryan", gender: "female", role: "extra" },
+    // Aryan, Fish Official: clear, friendly and bright young Hindi male voice.
+    { id: "4ebf5f78ef984caba1fbf70c8803f12b", name: "Aryan", gender: "male", role: "extra" },
+    // Bunty: warm, friendly and confident Hindi male voice.
     { id: "6366ea69a97d41ada9eb855a64e56fba", name: "Sanjay", gender: "male", role: "extra" },
   ],
   "te-IN": [
@@ -41,9 +42,10 @@ export const voiceCatalog: Record<string, VoiceCharacter[]> = {
     { id: "d8f32f60ec1f42f789b831f449cf43c0", name: "Kathir", gender: "male", role: "extra" },
   ],
   "kn-IN": [
-    // Warm, relaxed and clear native Kannada female voice.
-    { id: "73e349f449fa41a58f754994ce55ef00", name: "Chaitra", gender: "female", role: "main" },
-    { id: "74ee7f2eacf64a44bb29ac31fb83e885", name: "Nandita", gender: "female", role: "extra" },
+    // Chaitra, Fish Official: clear, friendly and professional Kannada female voice.
+    { id: "86e2003b9e864c40992f941139e63f4c", name: "Chaitra", gender: "female", role: "main" },
+    // Anita, Fish Official: friendly, professional and clear Kannada female voice.
+    { id: "ea1c0736d4c74e47b8b55307fa604299", name: "Anita", gender: "female", role: "extra" },
     { id: "56e03b67752c41b19b894777ee9006c0", name: "Prajwal", gender: "male", role: "extra" },
   ],
   "ml-IN": [

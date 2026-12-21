@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 const TTS_TIMEOUT_MS = 20_000;
 const MAX_BODY_BYTES = 64 * 1024;
 const FISH_URL = "https://api.fish.audio/v1/tts";
-const FISH_MODEL = "s2.1-pro";
+const FISH_MODEL = "s3-pro";
 const ALLOWED_ORIGINS = new Set([
   "http://localhost:3001",
   "http://127.0.0.1:3001",
