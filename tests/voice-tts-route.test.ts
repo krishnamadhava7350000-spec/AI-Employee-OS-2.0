@@ -51,7 +51,7 @@ describe("POST /api/voice/tts", () => {
     });
   });
 
-  it("uses the warm native Telugu voice for Telugu", async () => {
+  it("uses Sravani, the clear and sweet native Telugu voice, for Telugu", async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(new Response(new Uint8Array([1]), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
@@ -59,7 +59,7 @@ describe("POST /api/voice/tts", () => {
 
     expect(response.status).toBe(200);
     expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toMatchObject({
-      reference_id: "8248a0215aa341e9978e37f0565b6eac",
+      reference_id: "dd6199ce73f04bf18b10e1687c8472ed",
     });
   });
 
@@ -83,7 +83,7 @@ describe("POST /api/voice/tts", () => {
 
     expect(response.status).toBe(200);
     expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toMatchObject({
-      reference_id: "8248a0215aa341e9978e37f0565b6eac",
+      reference_id: "dd6199ce73f04bf18b10e1687c8472ed",
     });
   });
 

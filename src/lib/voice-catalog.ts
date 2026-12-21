@@ -27,9 +27,10 @@ export const voiceCatalog: Record<string, VoiceCharacter[]> = {
     { id: "6366ea69a97d41ada9eb855a64e56fba", name: "Bunty", gender: "male", role: "extra" },
   ],
   "te-IN": [
-    { id: "8248a0215aa341e9978e37f0565b6eac", name: "Amma", gender: "female", role: "main" },
-    { id: "dd6199ce73f04bf18b10e1687c8472ed", name: "Soft Telugu Voice", gender: "female", role: "extra" },
-    { id: "3fa40f9596bb4f0c8cd1d796eac43fa5", name: "Male Telugu", gender: "male", role: "extra" },
+    // Sravani keeps her name; her voice is a clear, gentle and sweet Telugu female voice.
+    { id: "dd6199ce73f04bf18b10e1687c8472ed", name: "Sravani", gender: "female", role: "main" },
+    { id: "8248a0215aa341e9978e37f0565b6eac", name: "Lakshmi", gender: "female", role: "extra" },
+    { id: "3fa40f9596bb4f0c8cd1d796eac43fa5", name: "Vikram", gender: "male", role: "extra" },
   ],
   "ta-IN": [
     { id: "0df3ec0735ae44a5a27c7b0009239210", name: "Ilampen Kural", gender: "female", role: "main" },
