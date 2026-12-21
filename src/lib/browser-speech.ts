@@ -35,8 +35,10 @@ export const voiceLanguages = [
   "ml-IN",
   "mr-IN",
   "bn-IN",
+  "gu-IN",
   "pa-IN",
   "or-IN",
+  "as-IN",
 ];
 
 export function getDictationLanguages(): string[] {
@@ -54,8 +56,10 @@ export const voiceSamples: Record<string, string> = {
   "ml-IN": "നമസ്കാരം. ഞാൻ നിങ്ങളെ എങ്ങനെ സഹായിക്കാം?",
   "mr-IN": "नमस्कार. मी तुम्हाला कशी मदत करू शकतो?",
   "bn-IN": "নমস্কার। আমি আপনাকে কীভাবে সাহায্য করতে পারি?",
+  "gu-IN": "નમસ્તે. હું તમને કેવી રીતે મદદ કરી શકું?",
   "pa-IN": "ਸਤ ਸ੍ਰੀ ਅਕਾਲ। ਮੈਂ ਤੁਹਾਡੀ ਕਿਵੇਂ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ?",
   "or-IN": "ନମସ୍କାର। ମୁଁ ଆପଣଙ୍କୁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି?",
+  "as-IN": "নমস্কাৰ। মই আপোনাক কেনেকৈ সহায় কৰিব পাৰোঁ?",
 };
 
 // Pick an installed browser voice for a language code. Exact region match first,
