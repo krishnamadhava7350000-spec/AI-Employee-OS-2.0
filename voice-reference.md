@@ -36,7 +36,7 @@ hi-IN | Aryan | male | extra | आर्यन Aryan | clear friendly Hindi male
 hi-IN | Sanjay | male | extra | Bunty | warm confident Hindi male voice | 6366ea69a97d41ada9eb855a64e56fba
 te-IN | Sravani | female | main | మృదువైన తెలుగు వాయిస్ | clear gentle sweet Telugu female voice | dd6199ce73f04bf18b10e1687c8472ed
 te-IN | Anvitha | female | extra | లత Lata | bright expressive Telugu female voice | 171122b90809487fa626406f8337e994
-te-IN | Karthik | male | extra | కార్తీక్ Karthik | clear professional Telugu male voice | 3fa40f9596bb4f0c8cd1d796eac43fa5
+te-IN | Karthik | male | extra | Male Telugu | clear professional Telugu male voice | 3fa40f9596bb4f0c8cd1d796eac43fa5
 ta-IN | Kavya | female | main | இளம்பெண் குரல் | clear warm Tamil female voice | 0df3ec0735ae44a5a27c7b0009239210
 ta-IN | Pavithra | female | extra | tamil sneha | clear friendly Tamil female voice | 31792949c082466bab25d6f3327ac216
 ta-IN | Kathir | male | extra | தெளிவான தமிழ் உரையாளர் | deep clear Tamil male voice | d8f32f60ec1f42f789b831f449cf43c0
@@ -80,7 +80,7 @@ Use the character name when you know it.
 Use the Fish Audio title when you do not remember the character name.
 
 - "Change the voice to Friendly Hindi Voice."
-- "Change the voice to Bharatiya Sneha voice."
+- "Change the voice to Bengali Melody voice."
 - "Change the voice to DK Voice."
 
 Use the label when you remember the sound.

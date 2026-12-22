@@ -507,8 +507,8 @@ export function PlaygroundVoice({
                       {voiceSession && playing && (
               <p role="status" className="mt-2">
                 {openRouterEnabled
-                  ? "Aria is speaking from OpenRouter…"
-                  : "Aria is speaking…"}
+                  ? "Speaking the reply with Fish Audio…"
+                  : "Speaking the reply…"}
               </p>
             )}
           {voiceSession && liveTranscript && (
