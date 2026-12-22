@@ -21,7 +21,6 @@ const englishVoices: VoiceCharacter[] = [
 
 export const voiceCatalog: Record<string, VoiceCharacter[]> = {
   "en-IN": englishVoices,
-  "en-US": englishVoices,
   "hi-IN": [
     // Friendly Hindi Voice: clear, crisp, friendly and cheerful.
     { id: "94fc4065e6e04b9baf1aea2107e91d66", name: "Ishani", gender: "female", role: "main", note: "clear friendly Hindi female voice" },

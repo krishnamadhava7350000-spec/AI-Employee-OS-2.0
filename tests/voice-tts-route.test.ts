@@ -14,10 +14,13 @@ vi.mock("@/lib/logging/logger", () => ({
 
 import { POST } from "@/app/api/voice/tts/route";
 
-function ttsRequest(body: unknown) {
-  return new Request("http://localhost:3001/api/voice/tts", {
+function ttsRequest(
+  body: unknown,
+  { origin = "http://localhost:3001", url = "http://localhost:3001/api/voice/tts" } = {},
+) {
+  return new Request(url, {
     method: "POST",
-    headers: { Origin: "http://localhost:3001", "Content-Type": "application/json" },
+    headers: { Origin: origin, "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
 }
@@ -85,6 +88,28 @@ describe("POST /api/voice/tts", () => {
     expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toMatchObject({
       reference_id: "dd6199ce73f04bf18b10e1687c8472ed",
     });
+  });
+
+  it("accepts a same-origin request on another local port", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(new Uint8Array([1]), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await POST(ttsRequest(
+      { input: "Hello.", language: "en-IN" },
+      { origin: "http://localhost:61194", url: "http://localhost:61194/api/voice/tts" },
+    ));
+
+    expect(response.status).toBe(200);
+  });
+
+  it("rejects a request from a different origin", async () => {
+    const response = await POST(ttsRequest(
+      { input: "Hello.", language: "en-IN" },
+      { origin: "https://example.org" },
+    ));
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "origin_not_allowed" });
   });
 
   it("returns 503 when the Fish Audio key is missing", async () => {

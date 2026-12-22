@@ -9,19 +9,22 @@ const TTS_TIMEOUT_MS = 20_000;
 const MAX_BODY_BYTES = 64 * 1024;
 const FISH_URL = "https://api.fish.audio/v1/tts";
 const FISH_MODEL = "s3-pro";
-const ALLOWED_ORIGINS = new Set([
-  "http://localhost:3001",
-  "http://127.0.0.1:3001",
-]);
 
 // Voice IDs live in src/lib/voice-catalog.ts: 3 choices per offered language,
 // with a main female voice and two optional voices.
 
-function isAllowedOrigin(origin: string | null) {
+// Accept only same-origin requests on the current host, so local ports and the
+// deployed site work without a fixed allowlist.
+function isAllowedOrigin(request: Request) {
+  const origin = request.headers.get("origin");
   if (!origin) return false;
   try {
-    const url = new URL(origin);
-    return ALLOWED_ORIGINS.has(url.origin);
+    const requestUrl = new URL(request.url);
+    const host = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim()
+      || request.headers.get("host") || requestUrl.host;
+    const protocol = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim()
+      || requestUrl.protocol.replace(":", "");
+    return new URL(origin).origin === `${protocol}://${host}`;
   } catch {
     return false;
   }
@@ -30,8 +33,7 @@ function isAllowedOrigin(origin: string | null) {
 export async function POST(request: Request) {
   const env = getServerEnv();
 
-  const origin = request.headers.get("origin");
-  if (!isAllowedOrigin(origin)) {
+  if (!isAllowedOrigin(request)) {
     return NextResponse.json({ error: "origin_not_allowed" }, { status: 403 });
   }
 

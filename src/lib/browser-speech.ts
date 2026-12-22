@@ -27,7 +27,6 @@ export function getSpeechRecognition(): RecognitionConstructor | undefined {
 // recognize or speak a language when the device has support for it.
 export const voiceLanguages = [
   "en-IN",
-  "en-US",
   "hi-IN",
   "te-IN",
   "ta-IN",
@@ -42,13 +41,12 @@ export const voiceLanguages = [
 ];
 
 export function getDictationLanguages(): string[] {
-  return [...new Set([...voiceLanguages, ...navigator.languages])];
+  return [...voiceLanguages];
 }
 
 // Short sample sentence per language for the "Test voice" button.
 export const voiceSamples: Record<string, string> = {
   "en-IN": "Hello. This is how I sound. How can I help you today?",
-  "en-US": "Hello. This is how I sound. How can I help you today?",
   "hi-IN": "नमस्ते। मैं आपकी कैसे मदद कर सकता हूँ?",
   "te-IN": "నమస్కారం. నేను మీకు ఎలా సహాయం చేయగలను?",
   "ta-IN": "வணக்கம். நான் உங்களுக்கு எப்படி உதவ முடியும்?",

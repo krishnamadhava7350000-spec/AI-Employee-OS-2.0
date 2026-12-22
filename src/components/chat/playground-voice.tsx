@@ -95,7 +95,7 @@ export function PlaygroundVoice({
 }) {
   const [recognitionType, setRecognitionType] = useState<RecognitionConstructor>();
   const [languages, setLanguages] = useState<string[]>([]);
-  const [language, setLanguage] = useState("");
+  const [language, setLanguage] = useState("en-IN");
   const [browserLanguage, setBrowserLanguage] = useState("");
   const [voiceId, setVoiceId] = useState("");
   const [canPlay, setCanPlay] = useState(false);
@@ -560,7 +560,6 @@ export function PlaygroundVoice({
                 setVoiceId("");
               }}
             >
-              <option value="">Browser default</option>
               {languages.map((code) => (
                 <option key={code} value={code}>
                   {languageName(code)}
