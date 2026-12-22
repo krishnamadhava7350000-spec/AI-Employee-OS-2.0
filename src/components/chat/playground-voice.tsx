@@ -15,12 +15,6 @@ const OPENROUTER_PCM_SAMPLE_RATE = 44_100;
 type OpenRouterTtsFailure = "rate_limited" | "language_unsupported" | "unavailable";
 type OpenRouterTtsResult = { blob: Blob } | { error: OpenRouterTtsFailure };
 
-function openRouterTtsErrorMessage(error: OpenRouterTtsFailure) {
-  if (error === "rate_limited") return "Fish Audio TTS is busy. Wait a minute and try again.";
-  if (error === "language_unsupported") return "Fish Audio TTS does not support this language yet.";
-  return "Fish Audio TTS unavailable. You can still read the reply.";
-}
-
 // HeyGen returns 16-bit mono PCM. Wrap it in a WAV header so an <audio> element can play it.
 function pcmToWavBlob(pcm: ArrayBuffer): Blob {
   const header = new ArrayBuffer(44);
@@ -307,57 +301,8 @@ export function PlaygroundVoice({
     onPlaybackPosition(null);
   }, [onPlaybackChange, onPlaybackPosition]);
 
-  const playReply = useCallback((id: string, text: string, resumeListening = false) => {
-    if (!text.trim() || recognition.current) return;
-    stopPlayback();
-
+  const playBrowserReply = useCallback((id: string, text: string, resumeListening: boolean) => {
     const lang = language || navigator.language;
-
-    if (openRouterEnabled) {
-      setStatus("");
-      setPlayingId(id);
-      onPlaybackChange(id);
-      onPlaybackPosition(null);
-      openRouterTtsAudio(text, lang, voiceId)
-        .then((result) => {
-          if ("error" in result || !window.URL) {
-            stopOpenRouterPlayback();
-            setStatus("error" in result ? openRouterTtsErrorMessage(result.error) : "Fish Audio TTS unavailable. You can still read the reply.");
-            return;
-          }
-          const objectUrl = window.URL.createObjectURL(result.blob);
-          const audio = new Audio(objectUrl);
-          playback.current = { kind: "openrouter", audio, objectUrl };
-          audio.onended = () => {
-            if (!playback.current || !("kind" in playback.current) || playback.current.kind !== "openrouter") return;
-            window.URL.revokeObjectURL(objectUrl);
-            playback.current = null;
-            setPlayingId(null);
-            onPlaybackChange(null);
-            onPlaybackPosition(null);
-            if (resumeListening) listenForTurn.current();
-          };
-          audio.onerror = () => {
-            if (!playback.current || !("kind" in playback.current) || playback.current.kind !== "openrouter") return;
-            window.URL.revokeObjectURL(objectUrl);
-            playback.current = null;
-            setPlayingId(null);
-            onPlaybackChange(null);
-            onPlaybackPosition(null);
-            setStatus("Fish Audio TTS playback failed. You can still read the reply.");
-          };
-          audio.play().catch(() => {
-            stopOpenRouterPlayback();
-            setStatus("Fish Audio TTS playback blocked. You can still read the reply.");
-          });
-        })
-        .catch(() => {
-          stopOpenRouterPlayback();
-          setStatus("Fish Audio TTS unavailable. You can still read the reply.");
-        });
-      return;
-    }
-
     const utterance = new SpeechSynthesisUtterance(text);
     applyVoice(utterance, lang);
     playback.current = utterance;
@@ -396,7 +341,64 @@ export function PlaygroundVoice({
         },
       );
     }
-  }, [applyVoice, language, onPlaybackChange, onPlaybackPosition, openRouterEnabled, stopOpenRouterPlayback, stopPlayback, voiceId]);
+  }, [applyVoice, language, onPlaybackChange, onPlaybackPosition]);
+
+  const playReply = useCallback((id: string, text: string, resumeListening = false) => {
+    if (!text.trim() || recognition.current) return;
+    stopPlayback();
+
+    const lang = language || navigator.language;
+
+    if (openRouterEnabled) {
+      setStatus("");
+      setPlayingId(id);
+      onPlaybackChange(id);
+      onPlaybackPosition(null);
+      const fallback = (message: string) => {
+        stopOpenRouterPlayback();
+        playBrowserReply(id, text, resumeListening);
+        setStatus(message);
+      };
+      openRouterTtsAudio(text, lang, voiceId)
+        .then((result) => {
+          if ("error" in result || !window.URL) {
+            fallback("Fish Audio voice is unavailable. Using the browser voice.");
+            return;
+          }
+          const objectUrl = window.URL.createObjectURL(result.blob);
+          const audio = new Audio(objectUrl);
+          playback.current = { kind: "openrouter", audio, objectUrl };
+          audio.onended = () => {
+            if (!playback.current || !("kind" in playback.current) || playback.current.kind !== "openrouter") return;
+            window.URL.revokeObjectURL(objectUrl);
+            playback.current = null;
+            setPlayingId(null);
+            onPlaybackChange(null);
+            onPlaybackPosition(null);
+            if (resumeListening) listenForTurn.current();
+          };
+          audio.onerror = () => {
+            if (!playback.current || !("kind" in playback.current) || playback.current.kind !== "openrouter") return;
+            window.URL.revokeObjectURL(objectUrl);
+            playback.current = null;
+            fallback("Fish Audio playback failed. Using the browser voice.");
+          };
+          audio.play().catch(() => {
+            if (playback.current && "kind" in playback.current && playback.current.kind === "openrouter") {
+              window.URL.revokeObjectURL(objectUrl);
+              playback.current = null;
+            }
+            fallback("Fish Audio playback is blocked. Using the browser voice.");
+          });
+        })
+        .catch(() => {
+          fallback("Fish Audio voice is unavailable. Using the browser voice.");
+        });
+      return;
+    }
+
+    playBrowserReply(id, text, resumeListening);
+  }, [language, onPlaybackChange, onPlaybackPosition, openRouterEnabled, playBrowserReply, stopOpenRouterPlayback, stopPlayback, voiceId]);
 
   useEffect(() => {
     if (lastReplyId.current === replyId) return;
@@ -423,13 +425,20 @@ export function PlaygroundVoice({
 
     const lang = language || navigator.language;
     const sampleText: string = voiceSamples[lang] ?? voiceSamples["en-IN"] ?? "Hello. This is a test.";
+    const playBrowserSample = (message: string) => {
+      window.speechSynthesis.cancel();
+      const sample = new SpeechSynthesisUtterance(sampleText);
+      applyVoice(sample, lang);
+      window.speechSynthesis.speak(sample);
+      setStatus(message);
+    };
 
     if (openRouterEnabled) {
       setStatus("");
       openRouterTtsAudio(sampleText, lang, voiceId)
         .then((result) => {
           if ("error" in result || !window.URL) {
-            setStatus("error" in result ? openRouterTtsErrorMessage(result.error) : "Fish Audio TTS unavailable for the test voice.");
+            playBrowserSample("Fish Audio voice is unavailable. Using the browser voice for the test.");
             return;
           }
           const objectUrl = window.URL.createObjectURL(result.blob);
@@ -445,22 +454,23 @@ export function PlaygroundVoice({
             if (!playback.current || !("kind" in playback.current) || playback.current.kind !== "openrouter") return;
             window.URL.revokeObjectURL(objectUrl);
             playback.current = null;
-            setStatus("Test voice failed.");
+            playBrowserSample("Fish Audio test failed. Using the browser voice.");
           };
           audio.play().catch(() => {
-            setStatus("Test voice playback blocked.");
+            if (playback.current && "kind" in playback.current && playback.current.kind === "openrouter") {
+              window.URL.revokeObjectURL(objectUrl);
+              playback.current = null;
+            }
+            playBrowserSample("Fish Audio test is blocked. Using the browser voice.");
           });
         })
         .catch(() => {
-          setStatus("Fish Audio TTS unavailable for the test voice.");
+          playBrowserSample("Fish Audio voice is unavailable. Using the browser voice for the test.");
         });
       return;
     }
 
-    window.speechSynthesis.cancel();
-    const sample = new SpeechSynthesisUtterance(sampleText);
-    applyVoice(sample, lang);
-    window.speechSynthesis.speak(sample);
+    playBrowserSample("");
   }
 
   function toggleVoiceSession() {
