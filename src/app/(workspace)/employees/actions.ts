@@ -9,6 +9,8 @@ import {
   deleteEmployee,
   setEmployeeStatus,
 } from "@/lib/data/employees";
+import { profileSchema } from "@/lib/data/revisions";
+import { evaluatePromotionPolicyGate } from "@/lib/employee-policy-gate";
 import { isAppError } from "@/lib/errors";
 import { logger } from "@/lib/logging/logger";
 import {
@@ -274,6 +276,39 @@ export async function releaseEmployeeProfile(form: FormData) {
     fail("/employees", "Check your workspace and manager permissions.");
   }
   const path = "/employees/" + id;
+
+  // A09: Require the deterministic 20-case policy gate and profile safety checks before promotion.
+  const { data: revRow, error: revError } = await context.supabase
+    .from("employee_revisions")
+    .select("profile")
+    .eq("organization_id", context.activeOrganization.id)
+    .eq("employee_id", id)
+    .eq("revision", revision)
+    .maybeSingle();
+
+  if (revError || !revRow?.profile) {
+    fail(path, "The selected revision could not be verified.");
+  }
+
+  const parsedProfile = profileSchema.safeParse(revRow.profile);
+  if (!parsedProfile.success) {
+    fail(path, "The staged profile does not match the current schema.");
+  }
+
+  const gate = evaluatePromotionPolicyGate(parsedProfile.data);
+  if (!gate.passed) {
+    const reason = [...gate.profileIssues, ...gate.failedCases][0] ?? "Policy gate failed.";
+    logger.warn("employee.promotion_policy_blocked", {
+      organizationId: context.activeOrganization.id,
+      employeeId: id,
+      revision,
+      passedCases: gate.passedCases,
+      totalCases: gate.totalCases,
+      profileIssues: gate.profileIssues,
+    });
+    fail(path, `Promotion blocked by policy gate (${gate.passedCases}/${gate.totalCases}): ${reason}`);
+  }
+
   const { error } = await context.supabase.rpc("release_employee_profile", {
     p_org: context.activeOrganization.id, p_employee: id,
     p_revision: revision, p_stamp: field(form, "updatedAt"),

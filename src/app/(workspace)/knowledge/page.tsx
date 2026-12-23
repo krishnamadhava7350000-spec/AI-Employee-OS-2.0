@@ -141,7 +141,12 @@ export default async function KnowledgePage({
                 </p>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
                   TXT, Markdown, CSV, JSON or text-based PDF. Binary files and
-                  scanned image PDFs are rejected.
+                  scanned image PDFs are rejected. Want to approve or reject
+                  individual PDF facts first? Use{" "}
+                  <Link href="/knowledge/facts" className="underline hover:text-ink">
+                    PDF fact review
+                  </Link>
+                  .
                 </p>
               </div>
               <SubmitButton

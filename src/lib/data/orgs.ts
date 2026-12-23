@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHash, randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "@/lib/errors";
 import { isOrgRole, type OrgRole } from "@/lib/auth/roles";
@@ -175,5 +176,157 @@ export async function updateOrganizationName(
       "forbidden",
       "Update affected no rows (RLS denied or organization missing)",
     );
+  }
+}
+
+export type OrgInvitation = {
+  id: string;
+  email: string;
+  role: "admin" | "member";
+  status: "pending" | "accepted" | "revoked" | "expired";
+  expires_at: string;
+  created_at: string;
+};
+
+export function hashInvitationToken(rawToken: string): string {
+  return createHash("sha256").update(rawToken.trim()).digest("hex");
+}
+
+function mapTeamRpcError(error: { code?: string; message?: string } | null, fallback: string): AppError {
+  if (!error) return new AppError("internal", fallback);
+  if (error.code === "28000") return new AppError("unauthenticated", "Sign in required", { cause: error });
+  if (error.code === "42501") {
+    return new AppError("forbidden", fallback, {
+      cause: error,
+      publicMessage: error.message || "Only workspace owners can manage invitations and roles.",
+    });
+  }
+  if (error.code === "23505") {
+    return new AppError("conflict", fallback, {
+      cause: error,
+      publicMessage: "An active invitation or membership already exists for this email.",
+    });
+  }
+  if (error.code === "23514" || error.code === "22023") {
+    return new AppError("validation", fallback, {
+      cause: error,
+      publicMessage: error.message || fallback,
+    });
+  }
+  if (error.code === "40001") {
+    return new AppError("conflict", fallback, {
+      cause: error,
+      publicMessage: error.message || "The record changed or is no longer pending.",
+    });
+  }
+  return new AppError("internal", fallback, { cause: error });
+}
+
+export async function listOrganizationInvitations(
+  supabase: SupabaseClient,
+  organizationId: string,
+): Promise<{ invitations: OrgInvitation[]; migrationPending: boolean }> {
+  const { data, error } = await supabase
+    .from("organization_invitations")
+    .select("id, email, role, status, expires_at, created_at")
+    .eq("organization_id", organizationId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error) {
+    if (error.code === "42P01" || error.code === "PGRST205") {
+      return { invitations: [], migrationPending: true };
+    }
+    throw dbError("Failed to load invitations", error);
+  }
+
+  return {
+    invitations: (data ?? []) as OrgInvitation[],
+    migrationPending: false,
+  };
+}
+
+export async function createOrganizationInvitation(
+  supabase: SupabaseClient,
+  organizationId: string,
+  input: { email: string; role: "admin" | "member"; expiresInHours?: number },
+): Promise<{ invitationId: string; rawToken: string }> {
+  const rawToken = randomBytes(24).toString("hex");
+  const tokenHash = hashInvitationToken(rawToken);
+  const { data, error } = await supabase.rpc("create_organization_invitation", {
+    p_org: organizationId,
+    p_email: input.email,
+    p_role: input.role,
+    p_token_hash: tokenHash,
+    p_expires_in_hours: input.expiresInHours ?? 168,
+  });
+
+  if (error || typeof data !== "string") {
+    throw mapTeamRpcError(error, "Could not create workspace invitation.");
+  }
+
+  return { invitationId: data, rawToken };
+}
+
+export async function revokeOrganizationInvitation(
+  supabase: SupabaseClient,
+  organizationId: string,
+  invitationId: string,
+): Promise<void> {
+  const { error } = await supabase.rpc("revoke_organization_invitation", {
+    p_org: organizationId,
+    p_invite: invitationId,
+  });
+
+  if (error) {
+    throw mapTeamRpcError(error, "Could not revoke invitation.");
+  }
+}
+
+export async function acceptOrganizationInvitation(
+  supabase: SupabaseClient,
+  rawToken: string,
+): Promise<string> {
+  const tokenHash = hashInvitationToken(rawToken);
+  const { data, error } = await supabase.rpc("accept_organization_invitation", {
+    p_token_hash: tokenHash,
+  });
+
+  if (error || typeof data !== "string") {
+    throw mapTeamRpcError(error, "Could not accept invitation.");
+  }
+
+  return data;
+}
+
+export async function updateOrganizationMemberRole(
+  supabase: SupabaseClient,
+  organizationId: string,
+  userId: string,
+  role: OrgRole,
+): Promise<void> {
+  const { error } = await supabase.rpc("update_organization_member_role", {
+    p_org: organizationId,
+    p_user: userId,
+    p_role: role,
+  });
+
+  if (error) {
+    throw mapTeamRpcError(error, "Could not update member role.");
+  }
+}
+
+export async function removeOrganizationMember(
+  supabase: SupabaseClient,
+  organizationId: string,
+  userId: string,
+): Promise<void> {
+  const { error } = await supabase.rpc("remove_organization_member", {
+    p_org: organizationId,
+    p_user: userId,
+  });
+
+  if (error) {
+    throw mapTeamRpcError(error, "Could not remove member.");
   }
 }

@@ -42,7 +42,7 @@ async function changeFacts(form: FormData) {
     const digest = form.get("digest");
     if (
       source !== "text" &&
-      (!["image", "voice", "website"].includes(String(source)) ||
+      (!["image", "voice", "website", "pdf"].includes(String(source)) ||
         typeof digest !== "string" ||
         !/^[0-9a-f]{64}$/.test(digest))
     )
@@ -130,7 +130,7 @@ export default async function Facts({
           <form action={changeFacts} className="space-y-3">
             <input type="hidden" name="org" value={id} />
             <input type="hidden" name="decision" value="submit" />
-            <Source key={data.length} />
+            <Source key={data.length} organizationId={id} />
             <p className="text-xs text-muted">
               Up to 1,000 characters per fact. Pending facts count toward the limits. Omit personal data and
               secrets.

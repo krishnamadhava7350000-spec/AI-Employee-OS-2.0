@@ -72,7 +72,8 @@ with checks (migration, marker_present) as (
   ('20261214030000_operations_trials.sql',to_regclass('public.operations_trials') is not null and to_regprocedure('public.launch_readiness_operations()') is not null),
   ('20261214031000_fact_sources.sql',to_regprocedure('public.propose_source_facts(uuid,text[],text,text)') is not null and to_regprocedure('public.launch_readiness_sources()') is not null),
   ('20261214032000_callback_suppression.sql',to_regprocedure('public.screen_requested_callback(uuid,uuid,uuid,uuid,text,text)') is not null and to_regprocedure('public.launch_readiness_callbacks()') is not null),
-  ('20261214033000_callback_progress.sql',to_regprocedure('public.record_callback_progress(uuid,uuid,uuid,text,text,text,timestamptz)') is not null and to_regprocedure('public.launch_readiness_progress()') is not null)
+  ('20261214033000_callback_progress.sql',to_regprocedure('public.record_callback_progress(uuid,uuid,uuid,text,text,text,timestamptz)') is not null and to_regprocedure('public.launch_readiness_progress()') is not null),
+  ('20261223100000_team_management_and_cleanup.sql',to_regclass('public.organization_invitations') is not null and to_regclass('public.knowledge_chunks_document_idx') is null and to_regprocedure('public.launch_readiness_team_review()') is not null)
 )
 select case when marker_present then 'PRESENT' else 'REVIEW' end as result,
        migration,

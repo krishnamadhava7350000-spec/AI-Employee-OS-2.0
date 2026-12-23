@@ -49,15 +49,21 @@ owner for the values; never commit them.
 ## 1. Orientation
 
 Multi-tenant "AI Employee" SaaS on Next.js 15 (App Router) + Supabase (Postgres, Auth, RLS)
-with a server-side chat pipeline ("Brain") that can call a provider gateway or fall back to a
-deterministic demo provider. Phases 1-6 are implemented; Phase 7+ is planned, not built.
+with a server-side chat pipeline ("Brain"), knowledge ingestion & fact review, browser voice,
+phone bridge, WhatsApp/calendar pilots, leads/campaigns, billing drafts, and spatial workspace UI.
+
+Check \`README.md\`, \`docs/IMPLEMENTATION_STATUS.md\`, \`docs/mvp-verification.md\`, and
+\`docs/continuation/START-HERE.md\` for the exact current checkpoint and frozen acceptance register
+(\`docs/continuation/requirements.json\`: 61/72 with 11 open items requiring external speech,
+hardware timing, legal review, or carrier sandbox verification).
 
 Ground rules for anyone editing this code:
-- \`AGENTS.md\` and \`README.md\` define the honesty rules: a phase is only "implemented" when the
-  code, the tests and the README say so. Do not mark planned phases as done.
-- Never reset, drop or re-seed the live Supabase database. Migrations are additive and already applied.
+- \`AGENTS.md\` and \`README.md\` define the honesty rules: never mark external/carrier/speech items
+  done from simulations alone, and keep the 72 acceptance criteria wording and fingerprint intact.
+- Never reset, drop or re-seed the live Supabase database. Apply only pending migrations in order.
 - Never commit secrets. \`.env.local\` is git-ignored.
-- Verification commands: \`npm run typecheck\`, \`npm run lint\`, \`npm run test\`, \`npm run build\`.
+- Verification commands: \`node scripts/check-roadmap.mjs\`, \`npm run typecheck\`, \`npm run lint\`,
+  \`npm run test\`, \`npm run build\`.
 
 ---
 

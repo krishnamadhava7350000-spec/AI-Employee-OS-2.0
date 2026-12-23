@@ -20,7 +20,19 @@ See the [screenshots and results](AIOS-Telugu.pdf) and [setup and verification g
 4. Read uploaded references as design material. Original functionality and visual assets take priority. Avoid copying vendor copy, branding, layouts or proprietary assets.
 5. Continue locally. Keep the production database, credentials, linked projects and paid services untouched. Use invented identities and isolated test services. Ask for explicit approval before publishing, uploading, pushing, migrating a hosted project, sending external messages or using paid or live provider accounts.
 
-## Current checkpoint · 14 December 2026 · 342b095
+## Current checkpoint · 23 December 2026 · working tree on `437f399`
+
+- **Frozen acceptance register:** Remains **61 of 72 (84.72%)** with **11 open** (`OP-002`, `OP-009`, `OP-010`, `OP-011`, `OP-014`, `OP-016`, `OP-020`, `OP-042`, `OP-043`, `EX-09`, `EX-24`). Those 11 require real consenting human speech/mic captures, physical timing, legal notice review, or an authorized carrier sandbox and cannot be marked done from local simulations.
+- **Unblocked local audit fixes implemented & verified:**
+  - `A30` (`20261223100000_team_management_and_cleanup.sql`, `src/app/(workspace)/team/`, `src/app/onboarding/`): Owner-only workspace invitations, email-bound token acceptance, revocation, expiry, role updates, removal, and last-owner protection.
+  - `A38` (`20261223100000_team_management_and_cleanup.sql`): Dropped redundant `knowledge_chunks_document_idx` while keeping unique `(document_id, chunk_index)`.
+  - `A09` (`src/lib/employee-policy-gate.ts`, `src/app/(workspace)/employees/actions.ts`): Enforced the 20-case deterministic policy gate and profile safety screening in `releaseEmployeeProfile()` before profile promotion.
+  - `A31` (`src/lib/knowledge/fact-candidates.ts`, `src/app/api/knowledge/facts/extract-pdf/route.ts`, `src/app/(workspace)/knowledge/facts/`): Added PDF candidate fact extraction and `'pdf'` provenance for per-fact review.
+  - Refreshed `scripts/export-handover.sh` orientation text so Codex/handover bundles reflect current Phases 1–14 accurately.
+- **Pending SQL:** Migration #39 (`20261223100000_team_management_and_cleanup.sql` / `pending-migrations-20261223.sql`) has been verified in local PGlite PostgreSQL; hosted Supabase has **not** been modified.
+- **Local verification passed:** `check-roadmap.mjs`, `generate-supabase-bundle.mjs --check`, `tsc --noEmit`, `eslint .`, **61 test files / 424 tests** in Vitest (including all PGlite database tests), `scripts/check-policy-gate.mjs`, and `next build`.
+
+## Previous checkpoint · 14 December 2026 · 342b095
 
 The frozen register has **61 of 72 tests with scoped evidence (84.72%)** and **11 open**. At `61caa58`, 60 passed. Only OP-048 gained a point since then. Project-controlled temporary HTTPS staging passed restart, durable state, TLS and network policy checks. The table compares against the earlier 23-pass checkpoint. See [verification](../mvp-verification.md), [Operations studio](../operations-studio.md) and `git diff --name-only ef41cd0 342b095`. All 38 hosted migration markers were present after the approved upgrade. Never replay the fresh-install bundle on an existing project. Production remains on hold.
 

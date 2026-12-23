@@ -1,5 +1,12 @@
 # MVP verification through Phase 14
 
+## Local audit improvements (A30, A38, A09, A31) · 23 December 2026
+
+Working tree on `dev/project-login-verification` (`437f399` base) adds migration #39 (`supabase/migrations/20261223100000_team_management_and_cleanup.sql`, staged for optional remote apply in `pending-migrations-20261223.sql`), team invitation & role management controls (`src/app/(workspace)/team/`), 20-case deterministic profile promotion policy gate (`src/lib/employee-policy-gate.ts`), PDF fact candidate extraction & `'pdf'` provenance (`src/app/api/knowledge/facts/extract-pdf/route.ts`), and refreshed `scripts/export-handover.sh` orientation text.
+
+- Passed `node scripts/check-roadmap.mjs` (61/72 = 84.72%; 11 external speech/carrier/legal items remain open), `node scripts/generate-supabase-bundle.mjs --check` (39 ordered migrations), `tsc --noEmit`, `eslint .`, **61 test files / 424 tests** (including PGlite tests in `tests/team-and-cleanup.test.ts` and unit tests in `tests/policy-gate-and-facts.test.ts`), `node scripts/check-policy-gate.mjs`, and `next build`.
+- Hosted Supabase was **not** modified; Playwright browser journeys and live carrier/speech hardware checks remain separate.
+
 ## Local speech and editable Telugu briefs · 14 December 2026
 
 `342b095` on `dev/project-login-verification` adds an opt-in manager recorder. Compare `git diff --name-only 4950257 342b095`. [GitHub checks](https://github.com/krishnamadhava7350000-spec/AI-Employee-OS-2.0/actions/runs/49306002310) cover the default configuration. See the [local test procedure and limitations](local-speech-checks.md) and [screenshots](continuation/AIOS-Telugu.pdf).

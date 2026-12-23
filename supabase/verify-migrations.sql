@@ -6,7 +6,7 @@
 --
 -- Paste into Supabase -> SQL Editor -> New query, press Ctrl+Enter.
 -- Presence checks alone cannot detect an outdated function body.
--- Expected result: 38 rows, every status = ok.
+-- Expected result: 39 rows, every status = ok.
 -- Then press Ctrl+S to save it, and it appears in the Private list on the left.
 
 with expected(version, name, tables, functions) as (values
@@ -47,7 +47,8 @@ with expected(version, name, tables, functions) as (values
     ('20261214030000', 'operations_trials', '{operations_trials}', '{operations_read,operations_commit,launch_readiness_operations}'),
     ('20261214031000', 'fact_sources', '{}', '{propose_source_facts,launch_readiness_sources}'),
     ('20261214032000', 'callback_suppression', '{}', '{screen_requested_callback,launch_readiness_callbacks}'),
-    ('20261214033000', 'callback_progress', '{}', '{record_callback_progress,launch_readiness_progress}')
+    ('20261214033000', 'callback_progress', '{}', '{record_callback_progress,launch_readiness_progress}'),
+    ('20261223100000', 'team_management_and_cleanup', '{organization_invitations}', '{assert_organization_keeps_owner,create_organization_invitation,revoke_organization_invitation,accept_organization_invitation,update_organization_member_role,remove_organization_member,propose_source_facts,launch_readiness_team_review}')
 ),
 tbl as (
   select e.version, count(i.table_name) as found, cardinality(e.tables::text[]) as expected

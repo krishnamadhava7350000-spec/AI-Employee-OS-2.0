@@ -1,11 +1,12 @@
 "use client";
 
 import { useRef, useState, useEffect } from "react";
-type Kind = "image" | "voice" | "website" | "text";
+type Kind = "image" | "voice" | "website" | "pdf" | "text";
 const formats: Record<Kind, string[]> = {
   image: ["image/png", "image/jpeg"],
   voice: ["audio/wav", "audio/x-wav", "audio/mpeg", "audio/webm"],
   website: ["text/html"],
+  pdf: ["application/pdf"],
   text: [],
 };
 
@@ -24,7 +25,7 @@ function pageText(html: string) {
     .filter(Boolean)
     .join("\n");
 }
-export function Source() {
+export function Source({ organizationId }: { organizationId?: string }) {
   const [kind, setKind] = useState<Kind>("text");
   const [text, setText] = useState("");
   const [digest, setDigest] = useState("");
@@ -48,11 +49,41 @@ export function Source() {
     clear();
     if (!file) return;
     const request = epoch.current;
-    if (!formats[kind].includes(file.type) || !file.size || file.size > 5242880) {
+    const isPdf = kind === "pdf" && (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
+    if ((!isPdf && !formats[kind].includes(file.type)) || !file.size || file.size > 5242880) {
       setNotice("Choose a supported file up to 5 MB.");
       return;
     }
     try {
+      if (kind === "pdf") {
+        setNotice("Extracting reviewable facts from PDF…");
+        const body = new FormData();
+        body.append("file", file);
+        const res = await fetch("/api/knowledge/facts/extract-pdf", {
+          method: "POST",
+          headers: organizationId ? { "x-workspace-id": organizationId } : {},
+          body,
+        });
+        const payload = (await res.json()) as {
+          facts?: string[];
+          digest?: string;
+          truncated?: boolean;
+          error?: string;
+        };
+        if (request !== epoch.current) return;
+        if (!res.ok || !Array.isArray(payload.facts) || !payload.digest) {
+          setNotice(payload.error || "Could not extract facts from this PDF.");
+          return;
+        }
+        setText(payload.facts.join("\n"));
+        setDigest(payload.digest);
+        setNotice(
+          payload.truncated
+            ? "Loaded the first 500 facts / 30,000 characters. Edit and remove anything unnecessary before submitting."
+            : "Review and edit the extracted PDF facts before submitting.",
+        );
+        return;
+      }
       const bytes = await file.arrayBuffer();
       const hash = await crypto.subtle.digest("SHA-256", bytes);
       if (request !== epoch.current) return;
@@ -82,6 +113,7 @@ export function Source() {
           }}
         >
           <option value="text">Text</option>
+          <option value="pdf">PDF document</option>
           <option value="image">Image</option>
           <option value="voice">Voice note</option>
           <option value="website">Saved webpage</option>
@@ -91,12 +123,18 @@ export function Source() {
         <>
           <p className="text-xs text-muted">
             Choose an authorized{" "}
-            {kind === "image" ? "PNG or JPEG" : kind === "voice" ? "WAV, MP3 or WebM recording" : "HTML file"}{" "}
+            {kind === "image"
+              ? "PNG or JPEG"
+              : kind === "voice"
+                ? "WAV, MP3 or WebM recording"
+                : kind === "pdf"
+                  ? "text-based PDF"
+                  : "HTML file"}{" "}
             up to 5 MB.{" "}
-            {kind === "website"
-              ? "Edit extracted page text and remove irrelevant content."
+            {kind === "website" || kind === "pdf"
+              ? "Edit extracted text and remove irrelevant content before submitting."
               : "Review the source and transcribe only the facts needed below."}{" "}
-            The file stays on this device. The workspace receives the facts and a source fingerprint.
+            The original file is discarded; the workspace receives only the reviewed facts and a source fingerprint.
           </p>
           <input
             key={kind}

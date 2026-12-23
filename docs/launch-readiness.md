@@ -18,7 +18,7 @@ documents, also require `knowledgeIndexing: available`. Free-only chat keeps
 indexing disabled. These values report configuration. Index a test document and
 get a cited answer to verify the provider end to end.
 
-After outcome reviews, apply the pending operations trials, fact sources, callback suppression and callback progress migrations in order. Verify both read-only reports in `supabase/verify-migrations.sql` and `docs/continuation/check-supabase.sql`. Expect 38 matching entries for this revision. Confirm old clients still read pre-existing data, and check that HTTP dial acceptance alone cannot create a ringing record on the new client. See the [studio and voice verification guide](operations-studio.md).
+After outcome reviews, apply the pending operations trials, fact sources, callback suppression and callback progress migrations in order. Verify both read-only reports in `supabase/verify-migrations.sql` and `docs/continuation/check-supabase.sql`. Expect 38 matching entries through callback progress, and 39 once `20261223100000_team_management_and_cleanup.sql` (`pending-migrations-20261223.sql` for A30 team invitations, A38 index cleanup, and A31 PDF fact review) is applied. Confirm old clients still read pre-existing data, and check that HTTP dial acceptance alone cannot create a ringing record on the new client. See the [studio and voice verification guide](operations-studio.md).
 
 The employee brief migration preserves existing profiles by defaulting to the
 device voice and an empty list of requested fields. Apply it before rolling

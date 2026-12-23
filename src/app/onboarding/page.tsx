@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { acceptInvitationAction } from "@/app/(workspace)/team/actions";
 import { createOrganizationAction } from "@/app/onboarding/actions";
 import { cookies } from "next/headers";
 import { WorkspaceObject } from "@/components/workspace/module-object";
@@ -40,7 +41,7 @@ export default async function OnboardingPage({
   const params = await searchParams;
   const error = typeof params.error === "string" ? params.error : undefined;
   const errorMessage = error
-    ? (ERROR_MESSAGES[error] ?? "The workspace could not be created.")
+    ? (ERROR_MESSAGES[error] ?? error)
     : undefined;
 
   const theme = (await cookies()).get("aios-workspace-theme")?.value === "light" ? "light" : "dark";
@@ -98,6 +99,28 @@ export default async function OnboardingPage({
             <SubmitButton pendingLabel="Creating workspace…">
               Create workspace
             </SubmitButton>
+          </form>
+
+          <div className="divider my-6" />
+
+          <form action={acceptInvitationAction} className="space-y-3">
+            <input type="hidden" name="returnTo" value="onboarding" />
+            <label className="field-label" htmlFor="onboarding-invite-token">
+              Have an invitation token?
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <input
+                id="onboarding-invite-token"
+                name="token"
+                type="text"
+                className="input min-w-[200px] flex-1 font-mono text-xs"
+                placeholder="Paste invitation token"
+                required
+              />
+              <SubmitButton className="btn btn-ghost btn-sm" pendingLabel="Joining…">
+                Join workspace
+              </SubmitButton>
+            </div>
           </form>
 
           <div className="divider my-6" />
