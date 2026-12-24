@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { canManageOrganization, roleLabel } from "@/lib/auth/roles";
+import { canManageBilling, canManageOrganization, roleLabel } from "@/lib/auth/roles";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import { CONVERSATION_CHANNELS, CONVERSATION_STATUSES, formatConversationTime } from "@/lib/conversation-filters";
 import { listConversations } from "@/lib/data/conversations";
@@ -27,6 +27,7 @@ export default async function DashboardPage() {
   const provider = getProviderStatus();
   const serviceRole = isServiceRoleConfigured();
   const canManage = canManageOrganization(context.role);
+  const canBill = canManageBilling(context.role);
 
   const metrics = [
     { label: "Active employees", value: stats.activeEmployees, detail: `of ${counts.format(stats.employees)} employees`, href: "/employees" },
@@ -52,6 +53,7 @@ export default async function DashboardPage() {
           <div className="overview-actions">
             {canManage && <Link href="/employees/new" className="overview-primary">New employee <span aria-hidden="true">↗</span></Link>}
             <Link href="/conversations" className="overview-secondary">Open conversations</Link>
+            {canBill && <Link href="/billing" className="overview-secondary">Billing &amp; plans</Link>}
           </div>
         </div>
         <WorkspaceObject shortcuts />

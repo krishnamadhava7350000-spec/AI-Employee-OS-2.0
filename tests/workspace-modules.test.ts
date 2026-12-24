@@ -1,7 +1,13 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { dashboardKeys, moduleFromPath, moduleNames } from "@/components/workspace/modules";
+import {
+  dashboardKeys,
+  moduleFromPath,
+  moduleNames,
+  visibleWorkspaceModules,
+  workspaceMapDestinationModules,
+} from "@/components/workspace/modules";
 
 describe("workspace artwork", () => {
   it("keeps the destination identity on nested routes and shortcut targets", () => {
@@ -22,5 +28,22 @@ describe("workspace artwork", () => {
       });
       expect(new Set(hashes).size).toBe(hashes.length);
     }
+  });
+
+  it("exposes billing navigation only to billing-authorized roles without duplicating routes", () => {
+    const memberHrefs = workspaceMapDestinationModules(false, false).map(d => d.href);
+    const adminHrefs = workspaceMapDestinationModules(true, false).map(d => d.href);
+    const ownerHrefs = workspaceMapDestinationModules(true, true).map(d => d.href);
+    const ownerSidebarHrefs = visibleWorkspaceModules(true, true).map(d => d.href);
+    const adminSidebarHrefs = visibleWorkspaceModules(true, false).map(d => d.href);
+
+    expect(memberHrefs).not.toContain("/billing");
+    expect(memberHrefs).not.toContain("/analytics");
+    expect(adminHrefs).toContain("/analytics");
+    expect(adminHrefs).not.toContain("/billing");
+    expect(ownerHrefs).toContain("/billing");
+    expect(ownerSidebarHrefs).toContain("/billing");
+    expect(adminSidebarHrefs).not.toContain("/billing");
+    expect(new Set(ownerHrefs).size).toBe(ownerHrefs.length);
   });
 });

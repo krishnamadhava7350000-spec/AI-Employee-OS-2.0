@@ -1,9 +1,10 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { updateOrganizationAction } from "@/app/(workspace)/actions";
 import { PageHeader } from "@/components/workspace/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { emailDiffers, signInMethods } from "@/lib/auth/methods";
-import { canManageOrganization, roleLabel } from "@/lib/auth/roles";
+import { canManageBilling, canManageOrganization, roleLabel } from "@/lib/auth/roles";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import { getProviderStatus, publicChatLabel } from "@/lib/providers";
 import { isServiceRoleConfigured } from "@/lib/supabase/service";
@@ -37,6 +38,7 @@ export default async function SettingsPage({
   const error = typeof params.error === "string" ? params.error : undefined;
   const saved = params.saved === "1";
   const canManage = canManageOrganization(context.role);
+  const canBill = canManageBilling(context.role);
   const provider = getProviderStatus();
   const serviceRole = isServiceRoleConfigured();
   const publicChat = publicChatLabel(serviceRole, provider.mode);
@@ -194,6 +196,19 @@ export default async function SettingsPage({
           <p className="border-t border-line px-5 py-3.5 text-[10.5px] leading-relaxed text-faint">
             {provider.detail}
           </p>
+          {canBill && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3.5">
+              <Link href="/billing" className="btn btn-ghost btn-sm">
+                Billing &amp; usage
+              </Link>
+              <Link href="/billing/pricing" className="btn btn-ghost btn-sm">
+                Plans &amp; customer pricing
+              </Link>
+              <Link href="/calls/studio?tab=plan" className="btn btn-ghost btn-sm">
+                Sandbox credits
+              </Link>
+            </div>
+          )}
         </section>
 
         <section className="panel">

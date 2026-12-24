@@ -72,6 +72,13 @@ export async function signInAction(formData: FormData): Promise<void> {
 }
 
 export async function signUpAction(formData: FormData): Promise<void> {
+  const next = safeInternalPath(
+    typeof formData.get("next") === "string" ? String(formData.get("next")) : null,
+    "/onboarding",
+  );
+  const signupError = (code: string) =>
+    `/signup?error=${code}&next=${encodeURIComponent(next)}`;
+
   const parsed = signUpSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
@@ -83,7 +90,7 @@ export async function signUpAction(formData: FormData): Promise<void> {
       parsed.error.issues[0]?.path[0] === "confirmPassword"
         ? "password_mismatch"
         : "invalid_input";
-    redirect(`/signup?error=${code}`);
+    redirect(signupError(code));
   }
 
   if (!getSupabaseEnvStatus().configured) redirect("/setup");
@@ -94,7 +101,7 @@ export async function signUpAction(formData: FormData): Promise<void> {
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
-      emailRedirectTo: `${origin}/auth/callback?next=/onboarding`,
+      emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`,
     },
   });
 
@@ -103,7 +110,7 @@ export async function signUpAction(formData: FormData): Promise<void> {
       code: error.code ?? "unknown",
       status: error.status,
     });
-    redirect(`/signup?error=${signUpErrorCode(error)}`);
+    redirect(signupError(signUpErrorCode(error)));
   }
 
   logger.info("auth.signed_up", { hasSession: Boolean(data.session) });
@@ -112,10 +119,10 @@ export async function signUpAction(formData: FormData): Promise<void> {
     // Email confirmation is enabled on the Supabase project. Supabase sends
     // nothing when the address is already registered, so the notice does not
     // promise that a new email went out.
-    redirect("/login?notice=confirm_email");
+    redirect(`/login?notice=confirm_email&next=${encodeURIComponent(next)}`);
   }
 
-  redirect("/onboarding");
+  redirect(next);
 }
 
 export async function resendConfirmationAction(

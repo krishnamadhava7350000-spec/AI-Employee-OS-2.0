@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BillingNav } from "@/components/workspace/billing-nav";
 import { PageHeader } from "@/components/workspace/page-header";
 import { canManageBilling } from "@/lib/auth/roles";
 import { requireOrganizationContext } from "@/lib/auth/session";
@@ -28,12 +29,9 @@ export default async function BillingReviewPage({ searchParams }: { searchParams
 
   return (
     <>
-      <PageHeader title="Billing review" description="Review settled Experiential Labs credit charges matched to this workspace’s recorded usage."
-        actions={<div className="flex flex-wrap gap-2">
-          <Link href="/analytics" className="btn btn-sm btn-ghost">Back to Analytics</Link>
-          <Link href="/billing/pricing" className="btn btn-sm btn-ghost">Customer pricing draft</Link>
-          <Link href="/billing/invoices" className="btn btn-sm btn-ghost">Invoice preparation</Link>
-        </div>} />
+      <PageHeader title="Billing review" description="Review monthly settled Experiential Labs charges, configure customer pricing drafts, or open sandbox channel plans."
+        actions={<Link href="/analytics" className="btn btn-sm btn-ghost">Back to Analytics</Link>} />
+      <BillingNav />
       <nav className="mb-4 flex flex-wrap gap-1" aria-label="Billing month">
         {months.map((month) => <Link key={month.period} href={`/billing?month=${month.period}`} prefetch={false}
           aria-current={period === month.period ? "page" : undefined}

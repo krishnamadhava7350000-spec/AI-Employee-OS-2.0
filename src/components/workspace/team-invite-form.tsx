@@ -6,6 +6,17 @@ import { SubmitButton } from "@/components/submit-button";
 
 const initialState: InviteActionState = {};
 
+const EMAIL_STATUS_MESSAGES: Record<NonNullable<InviteActionState["emailStatus"]>, string> = {
+  sent: "Invitation email sent through the workspace email service. You can still copy the link below.",
+  not_configured:
+    "Email delivery is not configured on this server. Share this link privately instead.",
+  already_registered:
+    "This email already has an account, so no invite email was sent. Share this link privately instead.",
+  rate_limited:
+    "Email sending is rate limited right now. Share this link privately instead.",
+  failed: "The invitation email could not be sent. Share this link privately instead.",
+};
+
 export function TeamInviteForm({ organizationId }: { organizationId: string }) {
   const [state, action] = useActionState(inviteMemberAction, initialState);
 
@@ -18,7 +29,8 @@ export function TeamInviteForm({ organizationId }: { organizationId: string }) {
       <div className="space-y-4 p-5">
         <p className="text-xs leading-relaxed text-muted">
           Create a single-use invitation token bound to the invited email address. Tokens expire after 7 days
-          and only the signed-in recipient email can accept them.
+          and only the signed-in recipient email can accept them. If email delivery is configured, the invite
+          is sent automatically; a copyable link is always shown once.
         </p>
 
         {state.error && (
@@ -28,16 +40,30 @@ export function TeamInviteForm({ organizationId }: { organizationId: string }) {
         )}
 
         {state.token && (
-          <div className="notice notice-success flex-col items-start gap-2" role="status">
+          <div
+            className={`notice flex-col items-start gap-2 ${state.emailStatus === "sent" ? "notice-success" : ""}`}
+            role="status"
+          >
             <span className="font-medium">
               Invitation created for {state.invitedEmail} ({state.invitedRole}).
             </span>
             <span className="text-xs text-muted">
-              Copy this token once and share it privately — only its SHA-256 hash is stored:
+              {EMAIL_STATUS_MESSAGES[state.emailStatus ?? "failed"]}
             </span>
-            <code className="w-full break-all rounded-lg border border-line bg-field px-3 py-2 font-mono text-[11px] select-all">
-              {state.token}
-            </code>
+            {state.inviteUrl && (
+              <>
+                <span className="text-xs text-muted">Invitation link:</span>
+                <code className="w-full break-all rounded-lg border border-line bg-field px-3 py-2 font-mono text-[11px] select-all">
+                  {state.inviteUrl}
+                </code>
+              </>
+            )}
+            <details className="w-full text-xs text-muted">
+              <summary className="cursor-pointer select-none">Show invitation token</summary>
+              <code className="mt-2 block w-full break-all rounded-lg border border-line bg-field px-3 py-2 font-mono text-[11px] select-all">
+                {state.token}
+              </code>
+            </details>
           </div>
         )}
 
@@ -66,8 +92,8 @@ export function TeamInviteForm({ organizationId }: { organizationId: string }) {
               <option value="admin">Admin</option>
             </select>
           </div>
-          <SubmitButton className="btn btn-primary btn-sm" pendingLabel="Creating…">
-            Create invite
+          <SubmitButton className="btn btn-primary btn-sm" pendingLabel="Sending…">
+            Send invite
           </SubmitButton>
         </form>
       </div>

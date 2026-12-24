@@ -5,12 +5,16 @@ import { redirect } from "next/navigation";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import { canManageOrganization } from "@/lib/auth/roles";
 import {
+  getEmployee,
   saveEmployeeConfiguration,
   deleteEmployee,
   setEmployeeStatus,
 } from "@/lib/data/employees";
 import { profileSchema } from "@/lib/data/revisions";
-import { evaluatePromotionPolicyGate } from "@/lib/employee-policy-gate";
+import {
+  evaluatePromotionPolicyGate,
+  toPromotionGateProfile,
+} from "@/lib/employee-policy-gate";
 import { isAppError } from "@/lib/errors";
 import { logger } from "@/lib/logging/logger";
 import {
@@ -152,6 +156,21 @@ export async function updateEmployeeAction(formData: FormData): Promise<void> {
     redirect(path + "/playground?revision=" + result.data);
   }
 
+  // A09: Direct edits can publish profile copy immediately, so they run the same
+  // policy gate as staged promotion.
+  const gate = evaluatePromotionPolicyGate(toPromotionGateProfile(parsed.data));
+  if (!gate.passed) {
+    const reason = [...gate.profileIssues, ...gate.failedCases][0] ?? "Policy gate failed.";
+    logger.warn("employee.direct_edit_policy_blocked", {
+      organizationId: context.activeOrganization.id,
+      employeeId,
+      passedCases: gate.passedCases,
+      totalCases: gate.totalCases,
+      profileIssues: gate.profileIssues,
+    });
+    fail(path, `Changes blocked by policy gate (${gate.passedCases}/${gate.totalCases}): ${reason}`);
+  }
+
   const documents = selectedDocuments(formData, parsed.data.knowledgeAccess, path);
 
   try {
@@ -198,6 +217,29 @@ export async function setEmployeeStatusAction(
   }
   if (!employeeIdSchema.safeParse(employeeId).success || !status.success) {
     fail("/employees", "That lifecycle change is invalid.");
+  }
+
+  if (status.data === "active") {
+    const current = await getEmployee(
+      context.supabase,
+      context.activeOrganization.id,
+      employeeId,
+    ).catch(() => null);
+    if (!current) {
+      fail(path, "The employee could not be verified before activation.");
+    }
+    const gate = evaluatePromotionPolicyGate(toPromotionGateProfile(current));
+    if (!gate.passed) {
+      const reason = [...gate.profileIssues, ...gate.failedCases][0] ?? "Policy gate failed.";
+      logger.warn("employee.activation_policy_blocked", {
+        organizationId: context.activeOrganization.id,
+        employeeId,
+        passedCases: gate.passedCases,
+        totalCases: gate.totalCases,
+        profileIssues: gate.profileIssues,
+      });
+      fail(path, `Activation blocked by policy gate (${gate.passedCases}/${gate.totalCases}): ${reason}`);
+    }
   }
 
   try {

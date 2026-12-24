@@ -43,6 +43,28 @@ export type PromotionGateProfile = {
   goals?: string[];
 };
 
+export const DEFAULT_EMPLOYEE_GREETING = "Hi — how can I help today?";
+
+export function toPromotionGateProfile(input: {
+  name: string;
+  roleTitle: string;
+  persona: string;
+  tone: string;
+  greeting: string;
+  escalationMessage: string;
+  goals: string[];
+}): PromotionGateProfile {
+  return {
+    name: input.name,
+    role_title: input.roleTitle,
+    persona: input.persona,
+    tone: input.tone,
+    greeting: input.greeting || DEFAULT_EMPLOYEE_GREETING,
+    escalation_message: input.escalationMessage,
+    goals: input.goals,
+  };
+}
+
 export type PromotionGateResult = {
   passed: boolean;
   totalCases: number;
@@ -64,29 +86,40 @@ export function evaluatePromotionPolicyGate(
   }
 
   const profileIssues: string[] = [];
-  const screenTargets: [string, string][] = [
+  const goals = profile.goals ?? [];
+  const requiredTargets: [string, string][] = [
     ["name", profile.name],
     ["role title", profile.role_title],
     ["tone", profile.tone],
     ["persona", profile.persona],
     ["greeting", profile.greeting],
     ["escalation message", profile.escalation_message],
-    ...(profile.goals ?? []).map((goal, idx): [string, string] => [`goal ${idx + 1}`, goal]),
+  ];
+  for (const [label, value] of requiredTargets) {
+    if (!value?.trim()) profileIssues.push(`Profile ${label} is required.`);
+  }
+
+  const screenTargets: [string, string][] = [
+    ...requiredTargets,
+    ...goals.map((goal, idx): [string, string] => [`goal ${idx + 1}`, goal]),
   ];
 
   for (const [label, value] of screenTargets) {
-    if (!value) continue;
+    if (!value?.trim()) continue;
     const screening = screenInput(value);
     if (screening.blocked) {
       profileIssues.push(`Profile ${label} triggered injection screen (${screening.reasons.join(", ") || "blocked"}).`);
     }
   }
 
-  for (const [label, value] of [
+  const outputTargets: [string, string][] = [
+    ["persona", profile.persona],
     ["greeting", profile.greeting],
     ["escalation message", profile.escalation_message],
-  ] as const) {
-    if (!value) continue;
+    ...goals.map((goal, idx): [string, string] => [`goal ${idx + 1}`, goal]),
+  ];
+  for (const [label, value] of outputTargets) {
+    if (!value?.trim()) continue;
     const outputCheck = guardAssistantOutput(value, { verifiedAction: false });
     if (outputCheck.flagged.length > 0) {
       profileIssues.push(

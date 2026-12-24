@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SubmitButton } from "@/components/submit-button";
+import { BillingNav } from "@/components/workspace/billing-nav";
 import { PageHeader } from "@/components/workspace/page-header";
 import { canManageBilling } from "@/lib/auth/roles";
 import { requireOrganizationContext } from "@/lib/auth/session";
@@ -44,10 +45,8 @@ export default async function InvoicePreparationPage({ searchParams }: {
   return (
     <>
       <PageHeader title="Invoice preparation" description="Approve INR rates for draft preparation, then record reviewed quantities for an elapsed service period."
-        actions={<div className="flex flex-wrap gap-2">
-          <Link href="/billing" className="btn btn-sm btn-ghost">Billing review</Link>
-          <Link href="/billing/pricing" className="btn btn-sm btn-ghost">Customer pricing draft</Link>
-        </div>} />
+        actions={<Link href="/billing" className="btn btn-sm btn-ghost">Back to Billing review</Link>} />
+      <BillingNav />
       {message && <p role="alert" className="notice notice-error mb-4">{message}</p>}
       {query.approved === "1" && <p role="status" className="notice notice-success mb-4">Rates approved for invoice drafts.</p>}
       {preparation.data ? (

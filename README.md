@@ -164,6 +164,11 @@ local development, turning off **Confirm email** under Authentication → Provid
 the mail round trip entirely. Sign-up and resend report these causes directly instead of asking
 you to retry.
 
+Team invitation emails use the same Supabase Auth email delivery as signup and recovery. They need
+`SUPABASE_SERVICE_ROLE_KEY`. The built-in email limits above apply, and an address that already
+has an auth account does not receive a new invite email. In those cases, or when sending fails, the
+invitation is still created and the Team page shows a copyable link to share privately.
+
 ## What the product does
 
 ### Workspace
@@ -172,7 +177,9 @@ you to retry.
   If remote revocation fails, sign-out clears local session cookies and reports the limitation.
 - First-workspace onboarding; multiple memberships with an organization switcher.
 - Dashboard with employee, knowledge, conversation, handoff and audit summaries.
-- Team directory read from a membership-scoped RPC.
+- Team directory read from a membership-scoped RPC, with owner-only invitations, role changes,
+  revocation and last-owner protection. Invitation links open `/invite`; Supabase Auth sends the
+  invite email when the address has no auth account yet.
 - Organization settings, gated by role and enforced again by policy.
 
 ### AI employees
@@ -323,7 +330,7 @@ remain unverified on a live deployment.
 - Browser voice is available in the private employee Playground. Live phone, WhatsApp and Google Calendar pilots still need provider verification. Scheduled reminders are pending.
 - Live campaign dialing, tax invoice issuance, and payments are pending.
 - No file/object storage: uploads are converted to text and discarded.
-- Member invitations, role changes and organization deletion are not implemented.
+- Organization deletion is not implemented.
 - Public widget is iframe-based; there is no hosted CDN bundle or versioned widget release.
 - Employee chat and knowledge indexing require Experiential Labs. Auto-switch requires at least one approved chat model.
 - Production origin, reverse proxy, and live provider setup are environment-specific.

@@ -22,7 +22,9 @@ async function landingPath(
 ): Promise<string> {
   try {
     const memberships = await listMemberships(supabase, userId);
-    if (memberships.length === 0) return "/onboarding";
+    if (memberships.length === 0) {
+      return next.startsWith("/invite") ? next : "/onboarding";
+    }
     if (next !== "/onboarding") return next;
 
     const active = memberships[0]?.organization;

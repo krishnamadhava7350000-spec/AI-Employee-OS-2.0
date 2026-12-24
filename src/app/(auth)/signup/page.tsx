@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { signUpAction } from "@/app/(auth)/actions";
 import { SubmitButton } from "@/components/submit-button";
+import { safeInternalPath } from "@/lib/validation/org";
 
 export const metadata: Metadata = { title: "Create account" };
 
@@ -33,6 +34,11 @@ export default async function SignupPage({
   const errorMessage = error
     ? (ERROR_MESSAGES[error] ?? "Could not create the account.")
     : undefined;
+  const next = safeInternalPath(
+    typeof params.next === "string" ? params.next : null,
+    "/onboarding",
+  );
+  const encodedNext = encodeURIComponent(next);
 
   return (
     <div className="auth-card">
@@ -55,7 +61,7 @@ export default async function SignupPage({
         </div>
       )}
 
-      <a href="/auth/google" className="btn btn-ghost mt-7 w-full">
+      <a href={`/auth/google?next=${encodedNext}`} className="btn btn-ghost mt-7 w-full">
         Continue with Google
       </a>
 
@@ -69,6 +75,7 @@ export default async function SignupPage({
       </p>
 
       <form action={signUpAction} className="space-y-4">
+        <input type="hidden" name="next" value={next} />
         <div>
           <label className="field-label" htmlFor="email">
             Work email
@@ -122,7 +129,7 @@ export default async function SignupPage({
 
       <div className="mt-6 flex items-center justify-between text-[12px] text-muted">
         <span>Already have an account?</span>
-        <Link href="/login" className="text-ink underline-offset-4 hover:underline">
+        <Link href={`/login?next=${encodedNext}`} className="text-ink underline-offset-4 hover:underline">
           Sign in
         </Link>
       </div>

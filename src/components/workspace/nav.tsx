@@ -4,13 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, type ComponentType, type ReactNode } from "react";
 import { ModuleIcon } from "./module-object";
-import { moduleFromPath, moduleNames } from "./modules";
+import {
+  moduleFromPath,
+  moduleNames,
+  visibleWorkspaceModules,
+  workspaceMapDestinationModules,
+  type WorkspaceModule,
+} from "./modules";
 
 type NavItem = {
   href: string;
   label: string;
   icon: ComponentType;
-  managersOnly?: boolean;
 };
 
 function OverviewIcon() {
@@ -117,39 +122,48 @@ function BillingIcon() {
   return <NavGlyph><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M3 9h18M6 15h4"/></NavGlyph>;
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { href: "/dashboard", label: moduleNames["dashboard"], icon: OverviewIcon },
-  { href: "/workspace-map", label: moduleNames["workspace-map"], icon: MapIcon },
-  { href: "/employees", label: moduleNames["employees"], icon: EmployeesIcon },
-  { href: "/knowledge", label: moduleNames["knowledge"], icon: KnowledgeIcon },
-  { href: "/conversations", label: moduleNames["conversations"], icon: ConversationsIcon },
-  { href: "/calls", label: moduleNames["calls"], icon: CallsIcon },
-  { href: "/follow-ups", label: moduleNames["follow-ups"], icon: FollowUpsIcon },
-  { href: "/leads", label: moduleNames["leads"], icon: LeadsIcon, managersOnly: true },
-  { href: "/campaigns", label: moduleNames["campaigns"], icon: CampaignsIcon, managersOnly: true },
-  { href: "/analytics", label: moduleNames["analytics"], icon: AnalyticsIcon, managersOnly: true },
-  { href: "/team", label: moduleNames["team"], icon: TeamIcon },
-  { href: "/settings", label: moduleNames["settings"], icon: SettingsIcon },
-];
+const MODULE_ICONS: Record<WorkspaceModule, ComponentType> = {
+  dashboard: OverviewIcon,
+  "workspace-map": MapIcon,
+  employees: EmployeesIcon,
+  knowledge: KnowledgeIcon,
+  conversations: ConversationsIcon,
+  calls: CallsIcon,
+  "follow-ups": FollowUpsIcon,
+  leads: LeadsIcon,
+  campaigns: CampaignsIcon,
+  analytics: AnalyticsIcon,
+  billing: BillingIcon,
+  team: TeamIcon,
+  settings: SettingsIcon,
+};
 
-export function workspaceMapDestinations(canManage: boolean, canBill: boolean) {
-  const destinations = NAV_ITEMS.filter(({ href, managersOnly }) =>
-    href !== "/workspace-map" && (!managersOnly || canManage),
-  );
-  if (canBill) destinations.push({ href: "/billing", label: moduleNames["billing"], icon: BillingIcon });
-  return destinations;
+export function workspaceMapDestinations(canManage: boolean, canBill: boolean): NavItem[] {
+  return workspaceMapDestinationModules(canManage, canBill).map((item) => ({
+    href: item.href,
+    label: item.label,
+    icon: MODULE_ICONS[item.id],
+  }));
+}
+
+function visibleNavItems(canManage: boolean, canBill: boolean): NavItem[] {
+  return visibleWorkspaceModules(canManage, canBill).map((item) => ({
+    href: item.href,
+    label: item.label,
+    icon: MODULE_ICONS[item.id],
+  }));
 }
 
 function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function SidebarNav({ canManage }: { canManage: boolean }) {
+export function SidebarNav({ canManage, canBill = false }: { canManage: boolean; canBill?: boolean }) {
   const pathname = usePathname();
 
   return (
     <nav aria-label="Workspace" className="space-y-0.5">
-      {NAV_ITEMS.filter((item) => canManage || !item.managersOnly).map(({ href, label, icon: Icon }) => {
+      {visibleNavItems(canManage, canBill).map(({ href, label, icon: Icon }) => {
         const active = isActive(pathname, href);
         return (
           <Link
@@ -168,7 +182,7 @@ export function SidebarNav({ canManage }: { canManage: boolean }) {
   );
 }
 
-export function MobileNav({ canManage }: { canManage: boolean }) {
+export function MobileNav({ canManage, canBill = false }: { canManage: boolean; canBill?: boolean }) {
   const pathname = usePathname();
 
   const menu = useRef<HTMLDetailsElement>(null);
@@ -187,7 +201,7 @@ export function MobileNav({ canManage }: { canManage: boolean }) {
         <span className="mobile-switch-label">Switch section <span aria-hidden="true">⌄</span></span>
       </summary>
       <nav aria-label="Workspace">
-        {NAV_ITEMS.filter(item => canManage || !item.managersOnly).map(({ href, label, icon: Icon }) => (
+        {visibleNavItems(canManage, canBill).map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href} aria-current={isActive(pathname, href) ? "page" : undefined}
             onClick={() => { if (menu.current) menu.current.open = false; }}>
             <ModuleIcon href={href}><Icon /></ModuleIcon>{label}

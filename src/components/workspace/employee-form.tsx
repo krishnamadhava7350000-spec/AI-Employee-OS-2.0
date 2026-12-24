@@ -364,7 +364,7 @@ export function EmployeeForm({
 
       {canManage && (
         <div className="flex flex-wrap justify-between gap-3">
-          {employeeId && <p className="w-full text-xs text-muted">Staging saves a private copy of the profile and script only. Unsaved access and widget edits are discarded. Save changes applies edits immediately.</p>}
+          {employeeId && <p className="w-full text-xs text-muted">Staging saves a private copy of the profile and script only. Unsaved access and widget edits are discarded. Save changes applies edits immediately after the policy gate passes.</p>}
           <EmployeeExport />
           {employeeId && <button type="submit" name="intent" value="trial" className="btn btn-ghost btn-sm">
             Stage profile for testing

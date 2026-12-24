@@ -42,7 +42,7 @@ export async function ProfileHistory({
       <div className="space-y-3 p-4 text-sm">
         <p className="text-xs text-muted">
           New chats use the current profile. Existing chats keep their version. Permissions always follow the
-          latest settings. Promoting runs the 20-case deterministic policy gate before publishing.
+          latest settings. Promoting and direct edits run the 20-case deterministic policy gate before publishing.
         </p>
         {versions.map((row) => {
           const { revision, profile, trial } = revisionSchema.parse(row);

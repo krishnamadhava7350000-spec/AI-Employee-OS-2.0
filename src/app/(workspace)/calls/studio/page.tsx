@@ -141,9 +141,14 @@ export default async function StudioPage({
         title="Operations studio"
         description="Rehearse call workflows with fictional contacts, a virtual clock and mock providers. No spending or external delivery. Use invented information only."
         actions={
-          <Link href="/calls" className="btn btn-ghost btn-sm">
-            Back to calls
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/billing" className="btn btn-ghost btn-sm">
+              Billing &amp; plans
+            </Link>
+            <Link href="/calls" className="btn btn-ghost btn-sm">
+              Back to calls
+            </Link>
+          </div>
         }
       />
       <div className="grid min-w-0 gap-5" key={revision}>

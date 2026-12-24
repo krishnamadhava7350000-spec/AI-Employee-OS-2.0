@@ -4,7 +4,7 @@ import { Logo } from "@/components/logo";
 import { MobileNav, SidebarNav } from "@/components/workspace/nav";
 import { ThemeSwitch } from "@/components/workspace/theme-switch";
 import { requireOrganizationContext } from "@/lib/auth/session";
-import { canManageOrganization, roleLabel } from "@/lib/auth/roles";
+import { canManageBilling, canManageOrganization, roleLabel } from "@/lib/auth/roles";
 
 import "./workspace.css";
 
@@ -16,6 +16,7 @@ export default async function WorkspaceLayout({
   const [context, cookieStore] = await Promise.all([requireOrganizationContext(), cookies()]);
   const { user, role, memberships, activeOrganization } = context;
   const canManage = canManageOrganization(role);
+  const canBill = canManageBilling(role);
   const theme = cookieStore.get("aios-workspace-theme")?.value === "light" ? "light" : "dark";
 
   const organizationSwitcher = memberships.length > 1 && (
@@ -60,7 +61,7 @@ export default async function WorkspaceLayout({
 
         <div className="mt-6">
           <p className="eyebrow mb-2 px-2 text-[8.5px]">Workspace</p>
-          <SidebarNav canManage={canManage} />
+          <SidebarNav canManage={canManage} canBill={canBill} />
         </div>
 
         <div className="mt-auto border-t border-line pt-3">
@@ -92,7 +93,7 @@ export default async function WorkspaceLayout({
           </div>
           <div className="col-span-2 min-w-0">
             {organizationSwitcher && <div className="mb-2">{organizationSwitcher}</div>}
-            <MobileNav canManage={canManage} />
+            <MobileNav canManage={canManage} canBill={canBill} />
           </div>
         </header>
 

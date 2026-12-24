@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { BillingNav } from "@/components/workspace/billing-nav";
 import { PageHeader } from "@/components/workspace/page-header";
 import { canManageBilling } from "@/lib/auth/roles";
 import { requireOrganizationContext } from "@/lib/auth/session";
@@ -28,6 +29,7 @@ export default async function InvoiceDraftPage({ params }: { params: Promise<{ i
           <Link href="/billing/invoices" className="btn btn-sm btn-ghost">Invoice preparation</Link>
           <a href={`/billing/invoices/${draft.id}/download`} className="btn btn-sm btn-primary">Download draft</a>
         </div>} />
+      <BillingNav />
       <section className="panel min-w-0 p-5" aria-labelledby="invoice-details">
         <h2 id="invoice-details" className="font-medium">Draft details</h2>
         <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">

@@ -17,6 +17,39 @@ const CONTROL = [
   { name: "Audit trail", detail: "Calls, handoffs and record changes leave an auditable event with a timestamp you can read back." },
 ];
 
+const PLANS = [
+  {
+    badge: "Sandbox · No card required",
+    name: "Workspace & Playground",
+    summary: "Build employees, index approved knowledge, and test text, voice, and workflow rules inside your private workspace.",
+    details: [
+      "Trial credits & virtual clock in Operations studio",
+      "Policy checks before publishing changes",
+      "Zero automatic paid upgrades or card entry",
+    ],
+  },
+  {
+    badge: "Metered · Owner visible",
+    name: "Usage & Customer Pricing",
+    summary: "Track monthly token usage and draft custom INR customer rates per million tokens or call minute before preparing invoices.",
+    details: [
+      "Monthly settled usage ledger in Billing",
+      "Per-unit INR rate calculator & invoice drafts",
+      "Owner-only access protected by Postgres RLS",
+    ],
+  },
+  {
+    badge: "Gated · Explicit approval",
+    name: "Phone & WhatsApp Rollout",
+    summary: "Rehearse multi-channel calls with 649 trial credits per channel per month in sandbox before enabling any live carrier.",
+    details: [
+      "Carrier verification & opt-in gates enforced",
+      "Live provider spend locked until approved",
+      "Full call logs & outcome receipts kept per workspace",
+    ],
+  },
+];
+
 export default function LandingPage() {
   const { configured } = getSupabaseEnvStatus();
 
@@ -38,8 +71,10 @@ export default function LandingPage() {
             <a href="#how">How work moves</a>
             <a href="#channels">Channels</a>
             <a href="#control">Control</a>
+            <a href="#pricing">Plans &amp; pricing</a>
           </nav>
           <div className="site-header-actions">
+            <a href="#pricing" className="site-mobile-plans">Plans</a>
             <Link href="/login">Sign in</Link>
             <Link className="site-button" href="/signup">Create an employee <span aria-hidden="true">↗</span></Link>
           </div>
@@ -99,6 +134,32 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <section id="pricing" className="site-section site-section-tint" aria-labelledby="pricing-title">
+          <div className="site-shell">
+            <div className="site-section-header">
+              <h2 id="pricing-title">Clear plans, metered only after owner approval.</h2>
+              <p>Start in sandbox mode with no card required. Review settled usage and draft INR customer pricing inside Billing.</p>
+            </div>
+            <div className="site-pricing-grid">
+              {PLANS.map((plan) => (
+                <article key={plan.name}>
+                  <span className="site-plan-tag">{plan.badge}</span>
+                  <h3>{plan.name}</h3>
+                  <p>{plan.summary}</p>
+                  <ul>
+                    {plan.details.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </article>
+              ))}
+            </div>
+            <p className="site-fineprint">
+              Live public SaaS tiers are not billed automatically. Workspace owners manage INR pricing drafts and review metered provider charges inside the Billing section after sign-in.
+            </p>
+          </div>
+        </section>
+
         <section className="site-section site-section-cta" aria-labelledby="cta-title">
           <div className="site-shell site-cta">
             <div>
@@ -117,6 +178,7 @@ export default function LandingPage() {
         <div className="site-shell">
           <Logo />
           <div>
+            <a href="#pricing">Plans &amp; pricing</a>
             <Link href="/setup">Setup</Link>
             <Link href="/api/health">Health</Link>
             <Link href="/login">Sign in</Link>

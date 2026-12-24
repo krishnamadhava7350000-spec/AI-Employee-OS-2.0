@@ -133,7 +133,7 @@ export default async function LoginPage({
 
       <div className="mt-6 flex items-center justify-between text-[12px] text-muted">
         <span>New to AI Employee OS?</span>
-        <Link href="/signup" className="text-ink underline-offset-4 hover:underline">
+        <Link href={`/signup?next=${encodeURIComponent(next)}`} className="text-ink underline-offset-4 hover:underline">
           Create an account
         </Link>
       </div>

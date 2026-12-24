@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BillingNav } from "@/components/workspace/billing-nav";
 import { PageHeader } from "@/components/workspace/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { canManageBilling } from "@/lib/auth/roles";
@@ -38,8 +39,9 @@ export default async function PricingDraftPage({ searchParams }: { searchParams:
 
   return (
     <>
-      <PageHeader title="Customer pricing draft" description="Save proposed INR rates and try them with example quantities. The draft is inactive."
+      <PageHeader title="Customer pricing draft" description="Save proposed INR rates for usage plans and estimate charges with example quantities. Drafts are inactive until approved in invoices."
         actions={<Link href="/billing" className="btn btn-sm btn-ghost">Back to Billing review</Link>} />
+      <BillingNav />
       {message && <p role="alert" className="notice notice-error mb-4">{message}</p>}
       {query.saved === "1" && <p role="status" className="notice notice-success mb-4">Pricing draft saved.</p>}
       {error ? <p role="alert" className="notice notice-error">{error === "migration" ? "Apply the customer pricing migration to enable drafts." : "The pricing draft could not be loaded."}</p> : (
