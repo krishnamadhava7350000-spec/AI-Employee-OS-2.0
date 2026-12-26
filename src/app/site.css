@@ -471,9 +471,11 @@
   .site-pricing-grid { grid-template-columns: minmax(0, 1fr); }
   .workloom-stage { display: flex; flex-direction: column; align-items: stretch; min-height: 0; }
   .site-hero-copy { order: 0; width: auto; padding: 2rem 1.3rem 1.4rem; }
-  /* Small screens show the static scene preview; the WebGL scene and view controls stay off. */
-  .workloom-render { position: relative; order: 1; inset: auto; width: 100%; height: clamp(210px, 56vw, 300px); }
-  .workloom-view { display: none; }
+  .workloom-render { position: relative; order: 1; inset: auto; width: 100%; height: clamp(230px, 62vw, 340px); }
+  .workloom-motion-text { display: none; }
+  .workloom-motion-icon { display: inline; }
+  .workloom-mode { padding-inline: .3rem; }
+  .workloom-view { position: relative; order: 2; align-self: center; right: auto; bottom: auto; flex-wrap: wrap; justify-content: center; max-width: 100%; margin: 0 .2rem .8rem; }
   .workloom-details { grid-template-columns: minmax(0, 1fr); }
 }
 
