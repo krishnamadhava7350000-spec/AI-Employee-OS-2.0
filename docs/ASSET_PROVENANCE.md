@@ -2,7 +2,7 @@
 
 | Asset | Origin and use |
 | --- | --- |
-| `src/components/site/workloom-scene.tsx` | Historical procedural canvas curves from `6eb101f`. The current homepage uses WebGL and its rendered preview. The artwork uses code drawn within the repository. |
+| `src/components/site/workloom-scene.tsx` | Historical procedural canvas curves from `6eb101f`. The current homepage shows the rendered preview image and does not load the WebGL scene. The artwork uses code drawn within the repository. |
 | `src/app/site.css` | The Workloom palette and stylesheet shipped in `6eb101f`. The review refined text contrast, targets, and the non-canvas view. |
 | `src/components/site/workloom-demo.tsx` | Original synthetic examples from `6eb101f` and a local booking timeout fixture. The references use a `DEMO-` prefix. |
 | `public/art/employee-switchboard.webp` | Inherited asset introduced in `ff83c15`. The current landing page uses the WebGL Workloom or its rendered scene preview. The asset was retained in the repository. |
@@ -14,13 +14,13 @@ The initial V4 review added no external media, geometry, font, icon library or r
 
 | Asset | Origin and use |
 | --- | --- |
-| `src/components/site/workloom-spatial.tsx` | Pointer interaction, visibility and animation timing for the live model. |
-| `src/components/site/workloom-instrument.ts` | Original revolved gate profiles, motor spindle, five signal paths, iris leaves and status lens. The studio reflections are generated from a small light map in code. |
-| `public/art/workloom-orbit.mp4` and four stage close-ups | Rendered from the same repository geometry in Chromium. The silent loop contains 288 frames at 24 fps. |
+| `src/components/site/workloom-spatial.tsx` | Pointer interaction, visibility and animation timing for the live model. Retained in the repository; not loaded by the current homepage. |
+| `src/components/site/workloom-instrument.ts` | Original revolved gate profiles, motor spindle, five signal paths, iris leaves and status lens. The studio reflections are generated from a small light map in code. Retained in the repository; not loaded by the current homepage. |
+| `public/art/workloom-orbit.mp4` and four stage close-ups | Rendered from the same repository geometry in Chromium. The silent loop contains 288 frames at 24 fps. Retained assets; the homepage uses the still preview and icon cards. |
 | `src/components/workspace/nav.tsx` | Hand-drawn path geometry for Calls, Workspace map, Leads, Campaigns and Billing, alongside the existing workspace icons. |
 | `src/components/workspace/workspace-map-scene.tsx` | Original station geometry and layout generated from the workspace destinations available to the signed-in role. |
 | `src/components/spatial/materials.ts` | Shared procedural chamfered tile profile authored for these scenes. |
-| `public/art/workloom-preview.webp` | A raster capture of the actual Workloom scene rendered in Chromium. Used while WebGL loads and as the scene preview when WebGL is unavailable. |
+| `public/art/workloom-preview.webp` | A raster capture of the actual Workloom scene rendered in Chromium. Used as the still homepage hero image on all screen sizes. |
 | Three.js 0.187.0 | MIT-licensed WebGL renderer and geometry primitives. The workspace models use the Three.js rounded-box geometry helper and original shapes. [Three.js license](https://github.com/mrdoob/three.js/blob/dev/LICENSE) |
 
 ## Signed-in workspace

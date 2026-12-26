@@ -135,8 +135,7 @@ Prerequisites: Node.js 24 and npm for the release checks.
    npm run dev
    ```
 
-   The homepage starts with **Work in. Proof out.** The instrument turns automatically. Choose **Exploded view** to separate its gates, drag to turn it, or select a stage under **How work moves** to inspect the sample job. **Pause motion** freezes the instrument. Reduced-motion preferences start it still.
-   A browser without WebGL shows a 12-second rendered loop under **Scene preview**. A still frame and the sample receipt are available with JavaScript disabled.
+   The homepage starts with **Work in. Proof out.** and a still image of the Workloom instrument. The image does not rotate or play a loop. Use the sample job controls or select a stage under **How work moves** to step through the sample job. The sample receipt stays available with JavaScript disabled.
 
    After signing in, Overview’s four console keys open Employees, Knowledge, Conversations and Follow-ups. You can also open these destinations from the activity cards. Drag a section’s model or use its rotation buttons. On a phone, **Switch section** opens the labeled workspace menu.
 
