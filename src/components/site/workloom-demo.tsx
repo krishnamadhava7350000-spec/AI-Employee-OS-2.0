@@ -74,10 +74,34 @@ const SCENARIOS: readonly [Scenario, ...Scenario[]] = [
 ];
 
 const STAGES = [
-  { id: "intake", name: "Intake", angle: 1.66, detail: "A customer request enters through a configured channel and is scoped to one workspace." },
-  { id: "policy", name: "Policy gate", angle: 0.38, detail: "The employee checks permissions and the approval required for the requested action." },
-  { id: "tool", name: "Tool verification", angle: -0.22, detail: "The employee performs the action, then reads the result back. An unconfirmed result stays unconfirmed." },
-  { id: "receipt", name: "Receipt", angle: -0.68, detail: "The outcome is recorded with the checks that passed, the sources used and who approved it." },
+  {
+    id: "intake",
+    name: "Intake",
+    angle: 1.66,
+    detail: "A customer request enters through a configured channel and is scoped to one workspace.",
+    icon: <><path d="M12 4v10m0 0 4-4m-4 4-4-4" /><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></>,
+  },
+  {
+    id: "policy",
+    name: "Policy gate",
+    angle: 0.38,
+    detail: "The employee checks permissions and the approval required for the requested action.",
+    icon: <><path d="M12 3 5 6v5c0 4.4 2.9 7.9 7 10 4.1-2.1 7-5.6 7-10V6l-7-3Z" /><path d="m9 12 2 2 4-4" /></>,
+  },
+  {
+    id: "tool",
+    name: "Tool verification",
+    angle: -0.22,
+    detail: "The employee performs the action, then reads the result back. An unconfirmed result stays unconfirmed.",
+    icon: <><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6Z" /><path d="m8.5 12 2.3 2.3 4.7-4.7" /></>,
+  },
+  {
+    id: "receipt",
+    name: "Receipt",
+    angle: -0.68,
+    detail: "The outcome is recorded with the checks that passed, the sources used and who approved it.",
+    icon: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" /><path d="M9 8h6M9 12h6" /></>,
+  },
 ] as const;
 
 const WorkloomSpatial = dynamic(
@@ -97,7 +121,26 @@ export function WorkloomDemo({ children }: { children: ReactNode }) {
   const [angle, setAngle] = useState(0);
   const film = useRef<HTMLVideoElement>(null);
   const poster = useRef<HTMLImageElement>(null);
+  const posterReady = useRef(false);
   const [loadScene, setLoadScene] = useState(false);
+  const [wide, setWide] = useState(false);
+
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 721px)");
+    function sync() {
+      setWide(query.matches);
+      if (!query.matches) {
+        // Small screens use the light hero without the WebGL instrument.
+        setLoadScene(false);
+        setMode("poster");
+      } else if (posterReady.current) {
+        setLoadScene(true);
+      }
+    }
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     const image = poster.current;
@@ -106,6 +149,8 @@ export function WorkloomDemo({ children }: { children: ReactNode }) {
     let frame = 0;
     function afterPoster() {
       if (!mounted) return;
+      posterReady.current = true;
+      if (!window.matchMedia("(min-width: 721px)").matches) return;
       // Give the static hero a paint before allocating the WebGL scene.
       frame = requestAnimationFrame(() => {
         frame = requestAnimationFrame(() => setLoadScene(true));
@@ -227,7 +272,7 @@ export function WorkloomDemo({ children }: { children: ReactNode }) {
                   poster="/art/workloom-preview.webp" muted loop playsInline aria-hidden="true"
                   onError={() => setMode("poster")} />
               )}
-              {loadScene && <WorkloomSpatial
+              {loadScene && wide && <WorkloomSpatial
                 activeThread={scenario.thread} progress={progress}
                 outcome={completed ? scenario.receipt.status : null}
                 angle={angle} exploded={exploded} moving={moving}
@@ -332,29 +377,40 @@ export function WorkloomDemo({ children }: { children: ReactNode }) {
         <div className="site-shell">
           <div className="site-section-header">
             <h2 id="how-title">Every job takes the same four steps.</h2>
-            <p>Select a stage to inspect its place in the instrument and the sample job.</p>
+            <p>Each stage has a place in the governed flow and in the sample job.</p>
           </div>
           <ol className="site-stages">
-            {STAGES.map((stage, index) => (
-              <li key={stage.id}>
-                <a href="#demo-controls" onClick={(event) => {
-                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                  event.preventDefault();
-                  pause();
-                  setAngle(stage.angle);
-                  setExploded(true);
-                  setProgress(index === 3 ? 1 : index / scenario.steps.length);
-                  const target = document.getElementById(mode === "live" ? "workloom-inspection" : "demo-controls");
-                  target?.focus({ preventScroll: true });
-                  target?.scrollIntoView({ block: "center" });
-                }}>
-                  <Image src={`/art/workloom-${stage.id}.webp`} width={400} height={230}
-                    alt="" unoptimized className="stage-section-image" />
-                  <h3>{stage.name} <span aria-hidden="true">↗</span></h3>
-                </a>
-                <p>{stage.detail}</p>
-              </li>
-            ))}
+            {STAGES.map((stage, index) => {
+              const content = (
+                <>
+                  <span className="stage-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
+                      strokeLinecap="round" strokeLinejoin="round">{stage.icon}</svg>
+                  </span>
+                  <h3>{stage.name}{wide && <span aria-hidden="true">↗</span>}</h3>
+                  <p>{stage.detail}</p>
+                </>
+              );
+              return (
+                <li key={stage.id}>
+                  {wide ? (
+                    <button type="button" onClick={() => {
+                      pause();
+                      setAngle(stage.angle);
+                      setExploded(true);
+                      setProgress(index === 3 ? 1 : index / scenario.steps.length);
+                      const target = document.getElementById(mode === "live" ? "workloom-inspection" : "demo-controls");
+                      target?.focus({ preventScroll: true });
+                      target?.scrollIntoView({ block: "center" });
+                    }}>
+                      {content}
+                    </button>
+                  ) : (
+                    <div className="stage-static">{content}</div>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         </div>
       </section>

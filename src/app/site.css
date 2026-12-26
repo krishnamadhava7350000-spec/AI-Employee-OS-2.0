@@ -343,14 +343,33 @@
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(.8rem, 1.4vw, 1.4rem);
   margin: 2rem 0 0; padding: 0; list-style: none;
 }
-.site-stages li { min-width: 0; }
-.site-stages a { display: block; color: inherit; }
-.stage-section-image { width: 100%; height: auto; border-radius: .45rem; background: #101a1d; }
-.site-stages h3 { display: flex; justify-content: space-between; align-items: baseline; margin: .8rem 0 .35rem; font-size: 1.04rem; font-weight: 620; }
+.site-stages li {
+  min-width: 0;
+  border: 1px solid var(--site-line-strong);
+  border-radius: .5rem;
+  background: var(--site-surface);
+  padding: 1.05rem 1.1rem 1.2rem;
+}
+.site-stages button, .site-stages .stage-static { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.site-stages button { cursor: pointer; }
+.stage-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  margin-bottom: .85rem;
+  border: 1px solid #2c4040;
+  border-radius: .45rem;
+  background: #101a1d;
+  color: var(--site-jade);
+}
+.stage-icon svg { width: 22px; height: 22px; }
+.site-stages h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 .35rem; font-size: 1.02rem; font-weight: 620; }
 .site-stages h3 span { color: var(--site-teal); }
-.site-stages a:is(:hover, :focus-visible) h3 { text-decoration: underline; text-underline-offset: .25rem; }
-.workloom-film { mask-image: radial-gradient(ellipse, black 54%, transparent 84%); }
+.site-stages button:is(:hover, :focus-visible) h3 { text-decoration: underline; text-underline-offset: .25rem; }
 .site-stages p { margin: 0; color: var(--site-muted); font-size: .87rem; line-height: 1.55; }
+.workloom-film { mask-image: radial-gradient(ellipse, black 54%, transparent 84%); }
 
 .site-channel-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 2.1rem; }
 .site-channel-grid article {
@@ -451,12 +470,10 @@
   .site-control-grid { grid-template-columns: minmax(0, 1fr); }
   .site-pricing-grid { grid-template-columns: minmax(0, 1fr); }
   .workloom-stage { display: flex; flex-direction: column; align-items: stretch; min-height: 0; }
-  .workloom-render { position: relative; order: 1; inset: auto; width: 100%; height: clamp(230px, 62vw, 340px); }
-  .site-hero-copy { width: auto; padding: 2rem 1.3rem 0; }
-  .workloom-motion-text { display: none; }
-  .workloom-motion-icon { display: inline; }
-  .workloom-mode { padding-inline: .3rem; }
-  .workloom-view { position: relative; order: 2; align-self: center; right: auto; bottom: auto; flex-wrap: wrap; justify-content: center; max-width: 100%; margin: 0 .2rem .8rem; }
+  .site-hero-copy { order: 0; width: auto; padding: 2rem 1.3rem 1.4rem; }
+  /* Small screens show the static scene preview; the WebGL scene and view controls stay off. */
+  .workloom-render { position: relative; order: 1; inset: auto; width: 100%; height: clamp(210px, 56vw, 300px); }
+  .workloom-view { display: none; }
   .workloom-details { grid-template-columns: minmax(0, 1fr); }
 }
 
