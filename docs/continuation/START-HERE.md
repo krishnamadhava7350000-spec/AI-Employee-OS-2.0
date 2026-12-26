@@ -29,7 +29,7 @@ See the [screenshots and results](AIOS-Telugu.pdf) and [setup and verification g
   - `A09` (`src/lib/employee-policy-gate.ts`, `src/app/(workspace)/employees/actions.ts`): Enforced the 20-case deterministic policy gate and profile safety/screening on promotion, direct edits, and activation.
   - `A31` (`src/lib/knowledge/fact-candidates.ts`, `src/app/api/knowledge/facts/extract-pdf/route.ts`, `src/app/(workspace)/knowledge/facts/`): Added PDF candidate fact extraction and `'pdf'` provenance for per-fact review. Still partial; browser upload flow and multilingual extraction remain unverified.
   - Refreshed `scripts/export-handover.sh` orientation text so Codex/handover bundles reflect current Phases 1–14 accurately.
-- **Pending SQL:** Migration #39 (`20261223100000_team_management_and_cleanup.sql` / `pending-migrations-20261223.sql`) has been verified in local PGlite PostgreSQL; hosted Supabase has **not** been modified.
+- **Hosted SQL applied:** With owner approval, migration #39 (`20261223100000_team_management_and_cleanup.sql` / `pending-migrations-20261223.sql`) was applied once to the hosted Supabase project on 26 December 2026. `launch_readiness_team_review()` returned `true`, and the signed-in `/team` page showed no pending-migration notice.
 - **Local verification passed:** `check-roadmap.mjs`, `generate-supabase-bundle.mjs --check`, `tsc --noEmit`, `eslint .`, **61 test files / 424 tests** in Vitest (including all PGlite database tests), `scripts/check-policy-gate.mjs`, and `next build`.
 
 ## Previous checkpoint · 14 December 2026 · 342b095
