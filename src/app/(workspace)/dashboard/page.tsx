@@ -53,7 +53,7 @@ export default async function DashboardPage() {
           <div className="overview-actions">
             {canManage && <Link href="/employees/new" className="overview-primary">New employee <span aria-hidden="true">↗</span></Link>}
             <Link href="/conversations" className="overview-secondary">Open conversations</Link>
-            {canBill && <Link href="/billing" className="overview-secondary">Billing &amp; plans</Link>}
+            {canBill && <Link href="/billing/plans" className="overview-secondary">Plans &amp; billing</Link>}
           </div>
         </div>
         <WorkspaceObject shortcuts />
@@ -125,6 +125,22 @@ export default async function DashboardPage() {
           </ul>
         </section>
       </div>
+
+      <section className="overview-panel p-4 sm:p-5" aria-labelledby="overview-quick-tools">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="overview-quick-tools" className="text-[15px] font-semibold">Workspace tools &amp; shortcuts</h2>
+          <Link href="/workspace-map" className="text-xs text-muted hover:underline">Open 3D workspace map ↗</Link>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/team" className="btn btn-sm btn-ghost">Team &amp; invites</Link>
+          {canManage && <Link href="/employees/simulator" className="btn btn-sm btn-ghost">Workflow simulator</Link>}
+          {canManage && <Link href="/knowledge/facts" className="btn btn-sm btn-ghost">Review facts</Link>}
+          {canManage && <Link href="/leads/intake" className="btn btn-sm btn-ghost">Lead intake</Link>}
+          {canManage && <Link href="/analytics" className="btn btn-sm btn-ghost">Insights &amp; analytics</Link>}
+          {canBill && <Link href="/billing/plans" className="btn btn-sm btn-ghost">Plans &amp; tiers</Link>}
+          {canBill && <Link href="/calls/studio?tab=plan" className="btn btn-sm btn-ghost">Sandbox credits</Link>}
+        </div>
+      </section>
 
       <details className="overview-panel overview-provider">
         <summary>Model routing <span className={provider.mode === "experiential" ? "badge badge-accent" : "badge badge-warn"}>{provider.label}</span></summary>

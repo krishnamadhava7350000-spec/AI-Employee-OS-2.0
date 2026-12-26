@@ -8,6 +8,7 @@ import {
   visibleWorkspaceModules,
   workspaceMapDestinationModules,
 } from "@/components/workspace/modules";
+import { PLAN_COMPARISON_ROWS, PLATFORM_PLANS } from "@/lib/plans";
 
 describe("workspace artwork", () => {
   it("keeps the destination identity on nested routes and shortcut targets", () => {
@@ -45,5 +46,16 @@ describe("workspace artwork", () => {
     expect(ownerSidebarHrefs).toContain("/billing");
     expect(adminSidebarHrefs).not.toContain("/billing");
     expect(new Set(ownerHrefs).size).toBe(ownerHrefs.length);
+  });
+
+  it("keeps shared public and workspace plan tiers valid without duplicates", () => {
+    expect(PLATFORM_PLANS.length).toBe(3);
+    expect(new Set(PLATFORM_PLANS.map(p => p.id)).size).toBe(PLATFORM_PLANS.length);
+    for (const plan of PLATFORM_PLANS) {
+      expect(plan.publicCta.href.startsWith("/")).toBe(true);
+      expect(plan.workspaceCta.href.startsWith("/")).toBe(true);
+      expect(plan.details.length).toBeGreaterThan(0);
+    }
+    expect(PLAN_COMPARISON_ROWS.length).toBeGreaterThanOrEqual(5);
   });
 });

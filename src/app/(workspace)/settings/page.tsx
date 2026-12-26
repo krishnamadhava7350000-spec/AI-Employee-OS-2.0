@@ -198,11 +198,14 @@ export default async function SettingsPage({
           </p>
           {canBill && (
             <div className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3.5">
+              <Link href="/billing/plans" className="btn btn-ghost btn-sm">
+                Plans &amp; tiers
+              </Link>
               <Link href="/billing" className="btn btn-ghost btn-sm">
                 Billing &amp; usage
               </Link>
               <Link href="/billing/pricing" className="btn btn-ghost btn-sm">
-                Plans &amp; customer pricing
+                Customer pricing draft
               </Link>
               <Link href="/calls/studio?tab=plan" className="btn btn-ghost btn-sm">
                 Sandbox credits

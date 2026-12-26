@@ -2,7 +2,8 @@ import { OutcomeTotals } from "@/components/workspace/outcomes";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/workspace/page-header";
-import { canManageBilling, canManageOrganization } from "@/lib/auth/roles";
+import { canManageBilling, canManageOrganization, roleLabel } from "@/lib/auth/roles";
+import { listOrganizationMembers } from "@/lib/data/orgs";
 import { USAGE_KIND_LABELS } from "@/lib/data/provider-usage";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import {
@@ -130,9 +131,10 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   }
 
   const period = parseAnalyticsPeriod((await searchParams).days);
-  const [{ report, migrationMissing }, usage] = await Promise.all([
+  const [{ report, migrationMissing }, usage, members] = await Promise.all([
     getWorkspaceAnalytics(context.supabase, context.activeOrganization.id, period),
     getWorkspaceProviderUsage(context.supabase, context.activeOrganization.id, period),
+    listOrganizationMembers(context.supabase, context.activeOrganization.id),
   ]);
   const totals = report?.employees.reduce((sum, row) => ({
     customers: sum.customers + row.web + row.phone,
@@ -153,7 +155,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
               {days} days
             </Link>
           ))}
-        </nav>{canManageBilling(context.role) && <Link href="/billing" className="btn btn-sm btn-ghost">Billing review</Link>}</div>} />
+        </nav>{canManageBilling(context.role) && <Link href="/billing" className="btn btn-sm btn-ghost">Billing &amp; plans</Link>}<Link href="/team" className="btn btn-sm btn-ghost">Team &amp; users ({members.length})</Link></div>} />
       {report && totals ? (
         <div className="grid gap-5">
           <OutcomeTotals context={context} days={period} />
@@ -208,6 +210,31 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         </p>
       )}
       <div className="mt-5"><ProviderUsage {...usage} /></div>
+
+      <section className="panel mt-5 min-w-0 p-4 sm:p-5" aria-labelledby="analytics-users">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="analytics-users" className="font-medium">Workspace users &amp; access</h2>
+            <p className="text-xs text-muted">
+              {number.format(members.length)} active {members.length === 1 ? "member" : "members"} in {context.activeOrganization.name}. Conversation metrics are grouped by employee above.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/team" className="btn btn-sm btn-ghost">Manage users &amp; invites</Link>
+            {canManageBilling(context.role) && (
+              <Link href="/billing/plans" className="btn btn-sm btn-ghost">Plans &amp; billing</Link>
+            )}
+          </div>
+        </div>
+        <ul className="divide-y divide-line border-t border-line text-sm">
+          {members.slice(0, 6).map((member) => (
+            <li key={member.user_id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+              <span className="min-w-0 break-all font-medium">{member.email}</span>
+              <span className="badge">{roleLabel(member.role)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </>
   );
 }

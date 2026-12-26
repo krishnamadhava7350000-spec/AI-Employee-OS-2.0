@@ -6,15 +6,38 @@ import "./globals.css";
 // The production CSP nonce is supplied by middleware on each document request.
 export const dynamic = "force-dynamic";
 
+const allowIndexing = process.env.ALLOW_PUBLIC_INDEXING === "true";
+
 export const metadata: Metadata = {
   title: {
-    default: "AI Employee OS",
+    default: "AI Employee OS · AI Receptionist, Voice & Web Support",
     template: "%s · AI Employee OS",
   },
   description:
-    "A governed, multi-tenant platform for AI employees: grounded knowledge, approved actions, verified outcomes and tenant isolation.",
+    "Deploy governed 24/7 AI employees and AI voice receptionists for web chat, phone calls, WhatsApp follow-ups, and appointment booking — backed by approved knowledge, human confirmation, and Postgres RLS.",
+  keywords: [
+    "AI Employee OS",
+    "AI receptionist",
+    "AI voice agent",
+    "AI phone calling agent",
+    "WhatsApp AI employee",
+    "24/7 appointment booking AI",
+    "multi-tenant AI support platform",
+  ],
   applicationName: "AI Employee OS",
-  robots: { index: false, follow: false },
+  openGraph: {
+    title: "AI Employee OS · AI Receptionist, Voice & Web Support",
+    description:
+      "Give your AI employees approved knowledge, voice & phone workflows, human approval before actions, and verified outcome receipts.",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "AI Employee OS · AI Receptionist, Voice & Web Support",
+    description:
+      "24/7 AI receptionists and support employees for web chat, voice, phone, and WhatsApp with human approval and verified receipts.",
+  },
+  robots: { index: allowIndexing, follow: allowIndexing },
 };
 
 export const viewport: Viewport = {

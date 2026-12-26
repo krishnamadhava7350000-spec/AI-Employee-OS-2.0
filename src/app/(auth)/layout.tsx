@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Logo } from "@/components/logo";
 
 export default function AuthLayout({
@@ -8,7 +9,13 @@ export default function AuthLayout({
   return (
     <div className="auth-shell">
       <aside className="auth-aside aside">
-        <Logo />
+        <div className="flex items-center justify-between gap-4">
+          <Logo />
+          <nav className="flex items-center gap-4 text-[12px] text-muted" aria-label="Public navigation">
+            <Link href="/" className="hover:text-ink">Home</Link>
+            <Link href="/pricing" className="hover:text-ink">Plans &amp; pricing</Link>
+          </nav>
+        </div>
 
         <div className="my-auto max-w-[390px]">
           <p className="eyebrow">Governed by default</p>
@@ -40,7 +47,18 @@ export default function AuthLayout({
         </div>
       </aside>
 
-      <main className="auth-main">{children}</main>
+      <main className="auth-main">
+        <div className="auth-topbar">
+          <div className="lg:hidden">
+            <Logo />
+          </div>
+          <nav className="flex items-center gap-4 text-[12px] text-muted" aria-label="Quick links">
+            <Link href="/" className="hover:text-ink">← Home</Link>
+            <Link href="/pricing" className="text-accent hover:underline">Plans &amp; pricing</Link>
+          </nav>
+        </div>
+        {children}
+      </main>
     </div>
   );
 }

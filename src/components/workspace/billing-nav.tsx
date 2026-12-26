@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 
 const BILLING_TABS = [
   { href: "/billing", label: "Usage & spend", exact: true },
-  { href: "/billing/pricing", label: "Plans & customer pricing", exact: false },
+  { href: "/billing/plans", label: "Plans & tiers", exact: true },
+  { href: "/billing/pricing", label: "Customer pricing", exact: false },
   { href: "/billing/invoices", label: "Invoice drafts", exact: false },
   { href: "/calls/studio?tab=plan", label: "Sandbox plan & credits", exact: false },
 ] as const;
