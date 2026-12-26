@@ -192,7 +192,7 @@ export default async function KnowledgePage({
               <tbody>
                 {documents.map((document) => (
                   <tr key={document.id}>
-                    <td>
+                    <td data-label="Document">
                       <span className="block text-[12.5px] font-medium">
                         {document.title}
                       </span>
@@ -208,20 +208,20 @@ export default async function KnowledgePage({
                         </span>
                       )}
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <span className={statusClass(document.status)}>
                         {document.status}
                       </span>
                     </td>
-                    <td className="text-muted">{document.chunkCount}</td>
-                    <td className="max-w-[180px] truncate font-mono text-[10px] text-faint">
+                    <td data-label="Chunks" className="text-muted">{document.chunkCount}</td>
+                    <td data-label="Model" className="max-w-[180px] truncate font-mono text-[10px] text-faint">
                       {document.embeddingModel ?? "—"}
                     </td>
-                    <td className="whitespace-nowrap text-[11px] text-muted">
+                    <td data-label="Added" className="whitespace-nowrap text-[11px] text-muted">
                       {formatDate(document.createdAt)}
                     </td>
                     {canManage && (
-                      <td>
+                      <td data-label="Action">
                         <form action={deleteKnowledgeAction}>
                           <input
                             type="hidden"

@@ -147,20 +147,20 @@ export default async function CallsPage({ searchParams }: {
               const summary = rows[index]!;
               return (
                 <tr key={call.id}>
-                  <td><details>
+                  <td data-label="Employee"><details>
                     <summary className="cursor-pointer">{summary.employee}</summary>
                     <p className="mt-2 text-xs text-muted">Call ID {summary.id}</p>
                     <time className="text-xs" dateTime={summary.event}>{summary.event}</time>
                   </details></td>
-                  <td>{call.direction === "inbound" ? "Incoming" : "Outgoing"}</td>
-                  <td>
+                  <td data-label="Direction">{call.direction === "inbound" ? "Incoming" : "Outgoing"}</td>
+                  <td data-label="Status">
                     {String(call.status).replaceAll("_", " ")}
                     {summary.hangup && <small className="block text-muted">Hangup request · {summary.hangup}</small>}
                     {call.audio_start_state && <small className="block text-muted">{audioStates[call.audio_start_state]}</small>}
                   </td>
-                  <td>{formatDate(call.occurred_at)}</td>
-                  <td>{call.duration_seconds == null ? "—" : `${call.duration_seconds}s`}</td>
-                  <td>{call.conversation_id ? <Link href={`/conversations/${call.conversation_id}`}>View transcript</Link> : "—"}</td>
+                  <td data-label="Last event">{formatDate(call.occurred_at)}</td>
+                  <td data-label="Duration">{call.duration_seconds == null ? "—" : `${call.duration_seconds}s`}</td>
+                  <td data-label="Transcript">{call.conversation_id ? <Link href={`/conversations/${call.conversation_id}`}>View transcript</Link> : "—"}</td>
                 </tr>
               );
             })}</tbody>

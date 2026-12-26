@@ -455,6 +455,76 @@
     border-bottom: 0;
   }
 
+  /* On phones, rows become stacked cards so no column is cut off. */
+  @media (max-width: 640px) {
+    .member-table,
+    .member-table tbody,
+    .member-table tr,
+    .member-table td {
+      display: block;
+      width: 100%;
+    }
+
+    .member-table thead {
+      display: none;
+    }
+
+    .member-table tr {
+      padding: 12px 4px;
+      border-bottom: 1px solid var(--color-line);
+    }
+
+    .member-table tr:last-child {
+      border-bottom: 0;
+    }
+
+    .member-table td {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 4px 10px;
+      border-bottom: 0;
+      padding: 5px 14px;
+      min-width: 0;
+    }
+
+    .member-table td::before {
+      content: attr(data-label);
+      flex: 0 0 84px;
+      padding-top: 2px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--color-faint);
+    }
+
+    .member-table td:not([data-label])::before {
+      display: none;
+    }
+
+    .member-table td:first-child {
+      display: block;
+      padding-top: 2px;
+      font-weight: 600;
+    }
+
+    .member-table td:first-child::before {
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    .member-table td > * {
+      min-width: 0;
+    }
+
+    .member-table td details {
+      display: inline-block;
+      max-width: 100%;
+    }
+  }
+
   /* Auth */
   .auth-shell {
     display: grid;

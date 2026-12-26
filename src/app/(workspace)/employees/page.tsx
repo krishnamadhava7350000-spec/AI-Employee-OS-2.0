@@ -94,7 +94,7 @@ export default async function EmployeesPage({
               <tbody>
                 {employees.map((employee) => (
                   <tr key={employee.id}>
-                    <td>
+                    <td data-label="Employee">
                       <Link
                         href={`/employees/${employee.id}`}
                         className="block min-w-0 hover:text-accent"
@@ -107,24 +107,24 @@ export default async function EmployeesPage({
                         </span>
                       </Link>
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <span className={statusBadgeClass(employee.status)}>
                         {employee.status}
                       </span>
                     </td>
-                    <td className="text-muted">
+                    <td data-label="Knowledge" className="text-muted">
                       {employee.knowledgeAccess === "all"
                         ? "All"
                         : employee.knowledgeAccess === "selected"
                           ? "Selected"
                           : "None"}
                     </td>
-                    <td className="text-muted">
+                    <td data-label="Tools" className="text-muted">
                       {employee.allowedTools.length === 0
                         ? "None"
                         : employee.allowedTools.length}
                     </td>
-                    <td>
+                    <td data-label="Public">
                       {employee.status === "active" ? (
                         <Link
                           href={`/e/${employee.publicId}`}
@@ -140,7 +140,7 @@ export default async function EmployeesPage({
                         </span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap text-[11.5px] text-muted">
+                    <td data-label="Updated" className="whitespace-nowrap text-[11.5px] text-muted">
                       {formatDate(employee.updatedAt)}
                     </td>
                   </tr>

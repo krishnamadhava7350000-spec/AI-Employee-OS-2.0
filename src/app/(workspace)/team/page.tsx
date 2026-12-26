@@ -98,7 +98,7 @@ export default async function TeamPage({
                   const isSoleOwner = member.role === "owner" && ownerCount <= 1;
                   return (
                     <tr key={member.user_id}>
-                      <td>
+                      <td data-label="Member">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-ink">
                             {member.email || "Email unavailable"}
@@ -108,7 +108,7 @@ export default async function TeamPage({
                           )}
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Role">
                         <span
                           className={
                             member.role === "owner"
@@ -119,11 +119,11 @@ export default async function TeamPage({
                           {roleLabel(member.role)}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap text-muted">
+                      <td data-label="Joined" className="whitespace-nowrap text-muted">
                         {formatDate(member.joined_at)}
                       </td>
                       {isOwner && (
-                        <td>
+                        <td data-label="Manage">
                           {isSoleOwner ? (
                             <span className="text-xs text-faint">Protected last owner</span>
                           ) : (
@@ -197,17 +197,17 @@ export default async function TeamPage({
                     <tbody>
                       {inviteResult.invitations.map((invite) => (
                         <tr key={invite.id}>
-                          <td className="text-ink">{invite.email}</td>
-                          <td>
+                          <td data-label="Email" className="text-ink">{invite.email}</td>
+                          <td data-label="Role">
                             <span className="badge">{roleLabel(invite.role)}</span>
                           </td>
-                          <td>
+                          <td data-label="Status">
                             <span className="badge">{invite.status}</span>
                           </td>
-                          <td className="whitespace-nowrap text-muted">
+                          <td data-label="Expires" className="whitespace-nowrap text-muted">
                             {formatDate(invite.expires_at)}
                           </td>
-                          <td>
+                          <td data-label="Action">
                             {invite.status === "pending" ? (
                               <form action={revokeInvitationAction}>
                                 <input
