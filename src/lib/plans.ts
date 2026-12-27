@@ -10,6 +10,8 @@ export type PlatformPlan = {
   workspaceCta: { label: string; href: string };
 };
 
+export const CHANNEL_PLAN_TEST_CREDITS = 649;
+
 export const PLATFORM_PLANS: readonly PlatformPlan[] = [
   {
     id: "sandbox",
@@ -47,8 +49,8 @@ export const PLATFORM_PLANS: readonly PlatformPlan[] = [
     id: "voice-whatsapp",
     badge: "Gated · Explicit approval",
     name: "Phone & WhatsApp Rollout",
-    priceLabel: "649 test credits / ch / mo",
-    billingNote: "Sandbox rate; live carrier approval required",
+    priceLabel: `${CHANNEL_PLAN_TEST_CREDITS} test credits per channel per month`,
+    billingNote: "Sandbox test credits; live carrier approval required",
     summary:
       "Rehearse inbound/outbound Indian calls and WhatsApp follow-ups in sandbox mode before enabling a verified carrier or Meta Business sender.",
     details: [
