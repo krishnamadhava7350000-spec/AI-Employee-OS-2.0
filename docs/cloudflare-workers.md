@@ -3,6 +3,9 @@
 Status as of 27 December 2026: local build setup is in place and the production build passes.
 Nothing is deployed. No Cloudflare login was used. No R2 bucket, cache binding, queue or cron exists.
 
+This setup is only files in this repo and tools on this computer. It does not need a Cloudflare
+account. No Cloudflare account or Cloudflare service is connected to this project.
+
 ## What was added
 
 - `@opennextjs/cloudflare` 1.21.2 and `wrangler` 4.177.0 as dev dependencies.
@@ -60,6 +63,12 @@ The Worker needs the same runtime values as the Node server. Set secrets with
   The OpenNext CLI prints a warning that Windows is not fully supported.
 - Bundle sizes: server handler `handler.mjs` is 8.3 MB raw, about 2.1 MB gzipped.
   Static assets are 5.1 MB. Middleware output is about 800 KB.
-- Not checked: `cf:preview`, `wrangler dev`, deploy, Worker CPU and size on a real Cloudflare
+- Local preview on 27 December 2026: `wrangler dev --ip 127.0.0.1 --port 8787` with the built
+  `.open-next/` output and `.env.local` loaded as secrets. `GET /`, `GET /login` and
+  `GET /api/health` returned 200 (health: all checks ok). Static assets and images returned 200
+  with the cache header from `public/_headers`. The home page loaded in the browser with no
+  console errors. Wrangler logged local `SQLITE_CANTOPEN` tracing errors; responses were still
+  200. `cf:preview` (the wrapper that rebuilds first) was not run.
+- Not checked: deploy, Worker CPU and size on a real Cloudflare
   account. The Workers free plan allows 100,000 requests per day and 10 ms CPU per request, so a
   real deploy will likely need the paid plan (about $5 per month). Get owner approval first.
