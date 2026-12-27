@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { canManageOrganization } from "@/lib/auth/roles";
 import { requireOrganizationContext } from "@/lib/auth/session";
@@ -9,6 +10,8 @@ import { listEmployees } from "@/lib/data/employees";
 import { pageNumber, PAGE_SIZE } from "@/lib/data/pages";
 import { IntakeCredentials } from "./credentials";
 import { markReviewed } from "./actions";
+
+export const metadata: Metadata = { title: "Lead intake" };
 
 export default async function LeadIntake({
   searchParams,

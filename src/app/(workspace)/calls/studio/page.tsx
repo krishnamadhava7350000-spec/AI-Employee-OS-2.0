@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { PageHeader } from "@/components/workspace/page-header";
 import { SubmitButton } from "@/components/submit-button";
@@ -10,6 +11,8 @@ import { voiceCatalog, type VoiceCharacter } from "@/lib/voice-catalog";
 import { exampleRecording, measure } from "@/lib/operations/audio";
 import { operate } from "./actions";
 import { Broadcast, MediaPreview } from "./playback";
+
+export const metadata: Metadata = { title: "Operations studio" };
 
 const tabs = {
   plan: "Plan & voice",

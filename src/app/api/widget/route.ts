@@ -25,10 +25,10 @@ const WIDGET_SCRIPT = `(function () {
     "bottom:20px",
     "z-index:2147483000",
     "border:0",
-    "border-radius:999px",
+    "border-radius:10px",
     "padding:13px 20px",
-    "background:#c9f26b",
-    "color:#0a0e02",
+    "background:#a8e8cd",
+    "color:#122b23",
     "font:600 14px/1 system-ui,-apple-system,Segoe UI,sans-serif",
     "cursor:pointer",
     "box-shadow:0 12px 30px rgba(0,0,0,.35)"
@@ -49,7 +49,7 @@ const WIDGET_SCRIPT = `(function () {
     "height:min(620px,calc(100dvh - 120px))",
     "border:0",
     "border-radius:16px",
-    "background:#08090a",
+    "background:#101819",
     "box-shadow:0 24px 70px rgba(0,0,0,.55)"
   ].join(";");
 

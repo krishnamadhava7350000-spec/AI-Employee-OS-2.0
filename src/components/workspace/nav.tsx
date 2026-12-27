@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useRef, type ComponentType, type ReactNode } from "react";
 import { ModuleIcon } from "./module-object";
 import {
+  groupedWorkspaceModules,
   moduleFromPath,
   moduleNames,
   visibleWorkspaceModules,
@@ -146,11 +147,28 @@ export function workspaceMapDestinations(canManage: boolean, canBill: boolean): 
   }));
 }
 
+function navItem(item: WorkspaceModule): NavItem {
+  const def = visibleWorkspaceModules(true, true).find((entry) => entry.id === item);
+  return {
+    href: def?.href ?? "/dashboard",
+    label: def?.label ?? moduleNames[item],
+    icon: MODULE_ICONS[item],
+  };
+}
+
 function visibleNavItems(canManage: boolean, canBill: boolean): NavItem[] {
   return visibleWorkspaceModules(canManage, canBill).map((item) => ({
     href: item.href,
     label: item.label,
     icon: MODULE_ICONS[item.id],
+  }));
+}
+
+function visibleNavGroups(canManage: boolean, canBill: boolean) {
+  return groupedWorkspaceModules(canManage, canBill).map((group) => ({
+    id: group.id,
+    label: group.label,
+    items: group.items.map((item) => navItem(item.id)),
   }));
 }
 
@@ -163,21 +181,26 @@ export function SidebarNav({ canManage, canBill = false }: { canManage: boolean;
 
   return (
     <nav aria-label="Workspace" className="space-y-0.5">
-      {visibleNavItems(canManage, canBill).map(({ href, label, icon: Icon }) => {
-        const active = isActive(pathname, href);
-        return (
-          <Link
-            key={href}
-            href={href}
-            data-active={active}
-            aria-current={active ? "page" : undefined}
-            className="nav-link"
-          >
-            <ModuleIcon href={href}><Icon /></ModuleIcon>
-            {label}
-          </Link>
-        );
-      })}
+      {visibleNavGroups(canManage, canBill).map((group) => (
+        <div key={group.id}>
+          {group.label ? <p className="nav-group-label">{group.label}</p> : null}
+          {group.items.map(({ href, label, icon: Icon }) => {
+            const active = isActive(pathname, href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                data-active={active}
+                aria-current={active ? "page" : undefined}
+                className="nav-link"
+              >
+                <ModuleIcon href={href}><Icon /></ModuleIcon>
+                {label}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 }

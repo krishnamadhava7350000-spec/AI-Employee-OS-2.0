@@ -48,6 +48,24 @@ export function visibleWorkspaceModules(canManage: boolean, canBill: boolean) {
   );
 }
 
+export const WORKSPACE_NAV_GROUPS: { id: string; label?: string; modules: WorkspaceModule[] }[] = [
+  { id: "home", modules: ["dashboard", "workspace-map"] },
+  { id: "build", label: "Build", modules: ["employees", "knowledge"] },
+  { id: "run", label: "Run", modules: ["conversations", "calls", "follow-ups"] },
+  { id: "grow", label: "Grow", modules: ["leads", "campaigns"] },
+  { id: "money", label: "Money", modules: ["analytics", "billing"] },
+  { id: "admin", label: "Admin", modules: ["team", "settings"] },
+];
+
+export function groupedWorkspaceModules(canManage: boolean, canBill: boolean) {
+  const visible = visibleWorkspaceModules(canManage, canBill);
+  return WORKSPACE_NAV_GROUPS.map((group) => ({
+    id: group.id,
+    label: group.label,
+    items: visible.filter((item) => group.modules.includes(item.id)),
+  })).filter((group) => group.items.length > 0);
+}
+
 export function workspaceMapDestinationModules(canManage: boolean, canBill: boolean) {
   return visibleWorkspaceModules(canManage, canBill).filter((item) => item.id !== "workspace-map");
 }

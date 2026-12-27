@@ -60,6 +60,15 @@
 .module-icon img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .module-icon > svg { display: none; }
 .workspace .sidebar nav .nav-link { padding: .19rem .58rem; gap: .68rem; min-height: 2.36rem; }
+.workspace .sidebar .nav-group-label {
+  margin: 1.05rem .58rem .3rem;
+  font-family: var(--font-mono);
+  font-size: .58rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--color-faint);
+}
+.workspace .sidebar nav > div:first-child .nav-group-label { margin-top: .35rem; }
 .workspace .sidebar .nav-link[data-active="true"] {
   color: var(--color-ink); background: var(--color-raised-2);
   box-shadow: inset 2px 0 var(--color-accent), inset 0 1px var(--workbench-edge);

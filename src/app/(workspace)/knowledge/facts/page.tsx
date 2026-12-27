@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Source } from "./source";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -10,6 +11,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { pageNumber, PAGE_SIZE } from "@/lib/data/pages";
 import { uuidSchema } from "@/lib/validation/chat";
 import { screenInput } from "@/lib/security/screen";
+
+export const metadata: Metadata = { title: "Fact review" };
 
 const path = "/knowledge/facts";
 async function manager() {
