@@ -59,6 +59,8 @@ the latest cumulative checks and live configuration blockers.
 - **Supabase** Postgres, Auth, RLS, pgvector
 - **Experiential Labs** OpenAI-compatible gateway for chat and embeddings
 
+The locked [blueprint stack rules](docs/blueprint-stack.md) describe the Cloudflare and Supabase split and what exists today.
+
 ## Quick start
 
 Prerequisites: Node.js 24 and npm for the release checks.
