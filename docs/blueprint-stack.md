@@ -18,7 +18,7 @@ Do not create a new repository or a new Supabase project.
 
 ## What exists in this repo today (27 December 2026)
 
-- The Next.js app runs as a Node server. There is no Cloudflare build, no Wrangler config and no R2 code.
+- The Next.js app runs as a Node server. A local Workers build setup exists: Wrangler config, OpenNext adapter and `cf:*` scripts. Nothing is deployed, and no R2 bucket or R2 code exists. See [the Workers setup](cloudflare-workers.md).
 - Supabase holds the database, RLS, pgvector, SQL functions, sign-in, sessions, invites and auth email.
 - Knowledge uploads are extracted into database rows. No object storage is used.
 - The only Cloudflare tie-in is the optional `cf-connecting-ip` value for `CHAT_CLIENT_IP_HEADER` in rate limits.
@@ -35,4 +35,4 @@ Do not create a new repository or a new Supabase project.
 
 1. Cloudflare proxy (DNS, TLS, cache) in front of the Node server. Free and low risk. Set `CHAT_CLIENT_IP_HEADER=cf-connecting-ip` only behind a proxy you trust. See the [host plan](cloudflare-proxy.md).
 2. R2 only when files or recordings are stored as objects. Free tier: 10 GB-month, no data-transfer fee.
-3. Workers hosting with the OpenNext adapter only after the owner approves the plan. The free plan allows 100,000 requests per day but 10 ms CPU per request. The paid plan starts at about $5 per month. Check the Next.js version and adapter support first.
+3. Workers hosting with the OpenNext adapter: local setup and production build are in place (see [the Workers setup](cloudflare-workers.md)). Deploy only after the owner approves the plan and a Cloudflare login is available. The free plan allows 100,000 requests per day but 10 ms CPU per request. The paid plan starts at about $5 per month.

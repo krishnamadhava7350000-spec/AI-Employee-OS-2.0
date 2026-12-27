@@ -40,6 +40,12 @@ npm-debug.log*
 # Supabase CLI local project metadata
 supabase/.temp/
 
+# Cloudflare Workers (OpenNext + Wrangler)
+.open-next/
+.wrangler/
+.dev.vars
+.dev.vars.*
+
 # Local Python speech bridge
 __pycache__/
 .venv/
