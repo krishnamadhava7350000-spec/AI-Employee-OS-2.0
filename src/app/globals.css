@@ -170,7 +170,7 @@
 
   .btn-ghost:hover:not(:disabled) {
     background: var(--color-raised-2);
-    border-color: #4a545b;
+    border-color: var(--color-accent-dim);
   }
 
   .btn-sm {
@@ -281,21 +281,9 @@
     color: var(--color-ink);
   }
 
+  /* Base colour tokens for light mode live in (workspace)/workspace.css. */
   .workspace[data-theme="light"] {
     color-scheme: light;
-    --color-canvas: #f1f4ef;
-    --color-raised: #ffffff;
-    --color-raised-2: #e7eee5;
-    --color-line: #d1dacd;
-    --color-line-strong: #859587;
-    --color-ink: #18251e;
-    --color-muted: #45574c;
-    --color-faint: #516459;
-    --color-accent: #2c643d;
-    --color-accent-dim: #42764d;
-    --color-accent-ink: #ffffff;
-    --color-accent-hover: #245432;
-    --color-field: #f6f8f5;
     --color-warning: #784300;
     --color-success: #2a603a;
     --color-confirmation: #edf5e9;

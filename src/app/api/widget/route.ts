@@ -25,7 +25,7 @@ const WIDGET_SCRIPT = `(function () {
     "bottom:20px",
     "z-index:2147483000",
     "border:0",
-    "border-radius:10px",
+    "border-radius:0.55rem",
     "padding:13px 20px",
     "background:#a8e8cd",
     "color:#122b23",
