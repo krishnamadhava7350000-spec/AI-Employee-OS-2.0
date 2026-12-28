@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { switchOrganizationAction } from "@/app/(workspace)/actions";
 import { Logo } from "@/components/logo";
 import { MobileNav, SidebarNav } from "@/components/workspace/nav";
+import { ViewStage } from "@/components/workspace/view-stage";
 import { ThemeSwitch } from "@/components/workspace/theme-switch";
 import { requireOrganizationContext } from "@/lib/auth/session";
 import { canManageBilling, canManageOrganization, roleLabel } from "@/lib/auth/roles";
@@ -98,7 +99,7 @@ export default async function WorkspaceLayout({
         </header>
 
         <main className="workspace-content">
-          {children}
+          <ViewStage>{children}</ViewStage>
         </main>
       </div>
     </div>

@@ -199,6 +199,26 @@ nav[aria-label="Workspace destinations"] .module-icon { width: 1.12rem; height: 
   .station-heading > p:not(.eyebrow) { font-size: .8rem; }
   .overview .overview-metrics { gap: .55rem; grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+.view-stage { display: flex; flex-direction: column; min-width: 0; }
+@keyframes view-enter-laptop {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes view-enter-mobile {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mobile-menu-open {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .view-stage { animation: view-enter-laptop 280ms cubic-bezier(.22,.8,.28,1) both; }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 767px) {
+  .view-stage { animation: view-enter-mobile 220ms cubic-bezier(.32,.72,0,1) both; }
+  .mobile-sections[open] nav { animation: mobile-menu-open 160ms ease-out both; }
+}
 @media (forced-colors: active) {
   .module-icon:has(svg) img { display: none; }
   .module-icon > svg { display: block; }
