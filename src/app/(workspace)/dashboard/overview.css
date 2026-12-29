@@ -35,7 +35,10 @@
 .overview-activity-mark { display: grid; width: 2rem; height: 2rem; place-items: center; border: 1px solid var(--color-line); border-radius: .58rem; background: var(--color-raised-2); color: var(--color-accent); font-weight: 650; }
 .overview-activity time { font-size: .73rem; color: var(--color-muted); text-align: end; }
 
-.overview-progress { display: block; width: calc(100% - 2.3rem); height: .42rem; margin: 1rem 1.15rem .45rem; accent-color: var(--color-accent); }
+.overview-progress { display: block; width: calc(100% - 2.3rem); height: .42rem; margin: 1rem 1.15rem .45rem; border: 0; border-radius: 999px; background: var(--color-raised-2); box-shadow: inset 0 0 0 1px var(--color-line); overflow: hidden; appearance: none; -webkit-appearance: none; }
+.overview-progress::-webkit-progress-bar { background: transparent; }
+.overview-progress::-webkit-progress-value { background: var(--color-accent); border-radius: 999px; }
+.overview-progress::-moz-progress-bar { background: var(--color-accent); border-radius: 999px; }
 .overview-checklist { padding-bottom: .35rem; }
 .overview-checklist a { display: flex; align-items: center; gap: .6rem; padding: .63rem 1.15rem; font-size: .85rem; }
 .overview-checklist a > span { display: grid; place-items: center; width: 1.2rem; height: 1.2rem; flex: 0 0 auto; border: 1px solid var(--color-line-strong); border-radius: 50%; font-size: .72rem; }

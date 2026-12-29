@@ -56,13 +56,15 @@
 /* Overview in dark mode: deep-space glass with orbit rings and small stars. */
 .workspace[data-theme="dark"]:has(.overview) {
   background:
-    radial-gradient(1.4px 1.4px at 82% 12%, #e2fff6b3, transparent 100%),
-    radial-gradient(1px 1px at 30% 9%, #e2fff68c, transparent 100%),
-    radial-gradient(1.2px 1.2px at 64% 26%, #e2fff680, transparent 100%),
-    radial-gradient(1px 1px at 44% 70%, #e2fff673, transparent 100%),
-    radial-gradient(1.3px 1.3px at 12% 82%, #e2fff680, transparent 100%),
-    radial-gradient(1px 1px at 90% 72%, #e2fff680, transparent 100%),
-    radial-gradient(1px 1px at 70% 56%, #e2fff659, transparent 100%),
+    radial-gradient(1.8px 1.8px at 82% 12%, #e2fff6d9, transparent 100%),
+    radial-gradient(1.3px 1.3px at 30% 9%, #e2fff6b3, transparent 100%),
+    radial-gradient(1.6px 1.6px at 64% 26%, #e2fff6a6, transparent 100%),
+    radial-gradient(1.3px 1.3px at 44% 70%, #e2fff699, transparent 100%),
+    radial-gradient(1.7px 1.7px at 12% 82%, #e2fff6a6, transparent 100%),
+    radial-gradient(1.3px 1.3px at 90% 72%, #e2fff6a6, transparent 100%),
+    radial-gradient(1.3px 1.3px at 70% 56%, #e2fff68c, transparent 100%),
+    radial-gradient(1.1px 1.1px at 20% 36%, #e2fff680, transparent 100%),
+    radial-gradient(1.1px 1.1px at 56% 8%, #e2fff67a, transparent 100%),
     radial-gradient(40% 38% at 8% -6%, #78dcc838, transparent 70%),
     radial-gradient(34% 34% at 94% -2%, #b46d4233, transparent 70%),
     radial-gradient(52% 48% at 52% 112%, #4682a047, transparent 70%),
@@ -305,11 +307,11 @@ nav[aria-label="Workspace destinations"] .module-icon { width: 1.12rem; height: 
   }
   .workspace[data-theme="dark"]:has(.overview) {
     background:
-      radial-gradient(1.4px 1.4px at 82% 18%, #e2fff6b3, transparent 100%),
-      radial-gradient(1px 1px at 30% 12%, #e2fff68c, transparent 100%),
-      radial-gradient(1.2px 1.2px at 64% 34%, #e2fff680, transparent 100%),
-      radial-gradient(1px 1px at 16% 52%, #e2fff666, transparent 100%),
-      radial-gradient(1px 1px at 88% 76%, #e2fff666, transparent 100%),
+      radial-gradient(1.8px 1.8px at 82% 18%, #e2fff6d9, transparent 100%),
+      radial-gradient(1.3px 1.3px at 30% 12%, #e2fff6b3, transparent 100%),
+      radial-gradient(1.6px 1.6px at 64% 34%, #e2fff6a6, transparent 100%),
+      radial-gradient(1.3px 1.3px at 16% 52%, #e2fff699, transparent 100%),
+      radial-gradient(1.3px 1.3px at 88% 76%, #e2fff699, transparent 100%),
       radial-gradient(18rem 14rem at 6% 0%, #78dccc33, transparent 70%),
       radial-gradient(16rem 12rem at 100% 1%, #b46d422e, transparent 70%),
       radial-gradient(22rem 18rem at 50% 100%, #4682a024, transparent 70%),
