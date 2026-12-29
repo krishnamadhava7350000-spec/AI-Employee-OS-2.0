@@ -38,6 +38,72 @@
   --station-light: #c1d5c6;
   --station-ruling: #4a64521d;
 }
+/* Soft glow on work pages; readable panels stay solid. */
+.workspace[data-theme="dark"] {
+  background:
+    radial-gradient(46% 42% at 14% -4%, #a8e8cd1f, transparent 70%),
+    radial-gradient(38% 38% at 92% 6%, #b46d421c, transparent 70%),
+    radial-gradient(46% 46% at 54% 108%, #70be9e17, transparent 70%),
+    var(--color-canvas);
+}
+.workspace[data-theme="light"] {
+  background:
+    radial-gradient(44% 42% at 12% -2%, #28665312, transparent 70%),
+    radial-gradient(36% 36% at 94% 4%, #b46d420f, transparent 70%),
+    radial-gradient(44% 44% at 54% 108%, #4e806b0d, transparent 70%),
+    var(--color-canvas);
+}
+/* Overview in dark mode: deep-space glass with orbit rings and small stars. */
+.workspace[data-theme="dark"]:has(.overview) {
+  background:
+    radial-gradient(1.4px 1.4px at 82% 12%, #e2fff6b3, transparent 100%),
+    radial-gradient(1px 1px at 30% 9%, #e2fff68c, transparent 100%),
+    radial-gradient(1.2px 1.2px at 64% 26%, #e2fff680, transparent 100%),
+    radial-gradient(1px 1px at 44% 70%, #e2fff673, transparent 100%),
+    radial-gradient(1.3px 1.3px at 12% 82%, #e2fff680, transparent 100%),
+    radial-gradient(1px 1px at 90% 72%, #e2fff680, transparent 100%),
+    radial-gradient(1px 1px at 70% 56%, #e2fff659, transparent 100%),
+    radial-gradient(40% 38% at 8% -6%, #78dcc838, transparent 70%),
+    radial-gradient(34% 34% at 94% -2%, #b46d4233, transparent 70%),
+    radial-gradient(52% 48% at 52% 112%, #4682a047, transparent 70%),
+    #071110;
+}
+.workspace[data-theme="dark"]:has(.overview) .sidebar {
+  background: #081416a8;
+  backdrop-filter: blur(20px) saturate(1.2);
+  border-right-color: #a8e8cd29;
+}
+.workspace[data-theme="dark"] .overview .overview-hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(60% 90% at 82% 58%, #78dccc2e, transparent 62%),
+    linear-gradient(135deg, #1e3638b3, #0c181c9e);
+  backdrop-filter: blur(18px) saturate(1.2);
+  border-color: #a8e8cd47;
+  box-shadow: inset 0 1px #ffffff24, 0 30px 60px -30px #000000e6;
+}
+.workspace[data-theme="dark"] .overview .overview-hero::before {
+  content: "";
+  position: absolute;
+  right: 5%;
+  top: 50%;
+  width: 330px;
+  height: 330px;
+  margin-top: -165px;
+  border-radius: 50%;
+  border: 1px solid #a8e8cd3d;
+  box-shadow: 0 0 0 26px #a8e8cd0b, 0 0 0 58px #a8e8cd06, inset 0 0 70px #78dccc24;
+  pointer-events: none;
+}
+.workspace[data-theme="dark"] .overview .overview-metrics > li,
+.workspace[data-theme="dark"] .overview .overview-panel {
+  background: linear-gradient(145deg, #223a3e80, #0c181c75);
+  backdrop-filter: blur(18px) saturate(1.2);
+  border-color: #a8e8cd3d;
+  box-shadow: inset 0 1px #ffffff24, 0 24px 50px -30px #000000f2;
+}
+.workspace[data-theme="dark"] .overview .overview-panel-head { background: #20343866; }
 .workspace .sidebar { width: 246px; background: var(--color-field); }
 .workspace .organization-card { box-shadow: inset 0 1px var(--workbench-edge); }
 .workspace .workspace-content { max-width: 1248px; }
@@ -218,6 +284,51 @@ nav[aria-label="Workspace destinations"] .module-icon { width: 1.12rem; height: 
 @media (prefers-reduced-motion: no-preference) and (max-width: 767px) {
   .view-stage { animation: view-enter-mobile 220ms cubic-bezier(.32,.72,0,1) both; }
   .mobile-sections[open] nav { animation: mobile-menu-open 160ms ease-out both; }
+}
+@media (min-width: 761px) {
+  .workspace[data-theme="dark"],
+  .workspace[data-theme="light"] { background-attachment: fixed; }
+  .workspace[data-theme="dark"]:has(.overview) { background-attachment: fixed; }
+}
+@media (max-width: 760px) {
+  .workspace[data-theme="dark"] {
+    background:
+      radial-gradient(18rem 14rem at 8% 0%, #a8e8cd1c, transparent 70%),
+      radial-gradient(16rem 12rem at 100% 2%, #b46d4217, transparent 70%),
+      var(--color-canvas);
+  }
+  .workspace[data-theme="light"] {
+    background:
+      radial-gradient(18rem 14rem at 8% 0%, #28665310, transparent 70%),
+      radial-gradient(16rem 12rem at 100% 2%, #b46d420d, transparent 70%),
+      var(--color-canvas);
+  }
+  .workspace[data-theme="dark"]:has(.overview) {
+    background:
+      radial-gradient(1.4px 1.4px at 82% 18%, #e2fff6b3, transparent 100%),
+      radial-gradient(1px 1px at 30% 12%, #e2fff68c, transparent 100%),
+      radial-gradient(1.2px 1.2px at 64% 34%, #e2fff680, transparent 100%),
+      radial-gradient(1px 1px at 16% 52%, #e2fff666, transparent 100%),
+      radial-gradient(1px 1px at 88% 76%, #e2fff666, transparent 100%),
+      radial-gradient(18rem 14rem at 6% 0%, #78dccc33, transparent 70%),
+      radial-gradient(16rem 12rem at 100% 1%, #b46d422e, transparent 70%),
+      radial-gradient(22rem 18rem at 50% 100%, #4682a024, transparent 70%),
+      #071110;
+  }
+  /* Phones: no live blur; use solid glass colours instead. */
+  .workspace[data-theme="dark"] .overview .overview-hero,
+  .workspace[data-theme="dark"] .overview .overview-metrics > li,
+  .workspace[data-theme="dark"] .overview .overview-panel { backdrop-filter: none; }
+  .workspace[data-theme="dark"] .overview .overview-hero {
+    background:
+      radial-gradient(60% 90% at 82% 58%, #78dccc29, transparent 62%),
+      linear-gradient(135deg, #1d3335, #0d1a1c);
+  }
+  .workspace[data-theme="dark"] .overview .overview-metrics > li,
+  .workspace[data-theme="dark"] .overview .overview-panel {
+    background: linear-gradient(145deg, #1b2b2e, #101c1e);
+  }
+  .workspace[data-theme="dark"] .overview .overview-hero::before { display: none; }
 }
 @media (forced-colors: active) {
   .module-icon:has(svg) img { display: none; }

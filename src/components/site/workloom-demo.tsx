@@ -255,6 +255,7 @@ export function WorkloomDemo({ children }: { children: ReactNode }) {
         <figure className="workloom" id="demo" aria-labelledby="workloom-caption">
           <div className="workloom-stage" data-spatial={mode === "live"}>
             <div id="workloom-inspection" className="workloom-render" role="group" aria-label="Workloom instrument" tabIndex={-1}>
+              <div className="workloom-aura" aria-hidden="true" />
               <Image ref={poster} className="workloom-poster" src="/art/workloom-preview.webp" alt=""
                 width={800} height={500} priority unoptimized />
               {mode === "film" && !reducedMotion && (

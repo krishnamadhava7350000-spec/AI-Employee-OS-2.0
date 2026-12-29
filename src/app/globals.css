@@ -529,11 +529,52 @@
   }
 
   .auth-aside {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
     display: none;
     flex-direction: column;
     justify-content: space-between;
     border-right: 1px solid var(--color-line);
     padding: 40px;
+  }
+
+  .auth-aside::before,
+  .auth-aside::after {
+    content: "";
+    position: absolute;
+    inset: -20%;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  .auth-aside::before {
+    background:
+      radial-gradient(40% 42% at 26% 28%, color-mix(in srgb, var(--color-accent) 22%, transparent), transparent 70%),
+      radial-gradient(36% 40% at 78% 72%, rgba(180, 109, 66, 0.2), transparent 70%);
+  }
+
+  .auth-aside::after {
+    background:
+      radial-gradient(34% 38% at 68% 22%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 70%),
+      radial-gradient(30% 34% at 30% 82%, rgba(128, 214, 172, 0.16), transparent 70%);
+  }
+
+  @keyframes auth-drift-a {
+    0% { transform: translate3d(-4%, 2%, 0) scale(1); }
+    50% { transform: translate3d(3%, -3%, 0) scale(1.08); }
+    100% { transform: translate3d(-2%, 4%, 0) scale(1.02); }
+  }
+
+  @keyframes auth-drift-b {
+    0% { transform: translate3d(3%, -2%, 0) scale(1.04); }
+    50% { transform: translate3d(-3%, 3%, 0) scale(1); }
+    100% { transform: translate3d(2%, -3%, 0) scale(1.07); }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .auth-aside::before { animation: auth-drift-a 28s ease-in-out infinite alternate; will-change: transform; }
+    .auth-aside::after { animation: auth-drift-b 36s ease-in-out infinite alternate; will-change: transform; }
   }
 
   @media (min-width: 1024px) {

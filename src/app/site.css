@@ -170,6 +170,32 @@
   inset: 72% 16% 8%;
   background: radial-gradient(ellipse at center, #070f11b8, transparent 66%);
 }
+.workloom-aura {
+  position: absolute;
+  inset: -18%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 44% at 28% 34%, rgba(47, 138, 128, .5), transparent 72%),
+    radial-gradient(32% 40% at 74% 26%, rgba(180, 109, 66, .34), transparent 72%),
+    radial-gradient(42% 48% at 62% 82%, rgba(128, 214, 172, .26), transparent 72%);
+}
+@keyframes workloom-drift {
+  0% { transform: translate3d(-3%, 2%, 0) scale(1); }
+  50% { transform: translate3d(3%, -2%, 0) scale(1.06); }
+  100% { transform: translate3d(-1%, 3%, 0) scale(1.02); }
+}
+@keyframes workloom-drift-phone {
+  0% { transform: translate3d(0, -2%, 0) scale(1.02); }
+  50% { transform: translate3d(0, 2%, 0) scale(1.08); }
+  100% { transform: translate3d(0, -1%, 0) scale(1.03); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workloom-aura { animation: workloom-drift 26s ease-in-out infinite alternate; will-change: transform; }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 720px) {
+  .workloom-aura { animation: workloom-drift-phone 34s ease-in-out infinite alternate; }
+}
 .workloom-poster, .workloom-film, .workloom-webgl { position: absolute; inset: 0; width: 100%; height: 100%; }
 .workloom-poster, .workloom-film { object-fit: contain; }
 .workloom-webgl { visibility: hidden; }
