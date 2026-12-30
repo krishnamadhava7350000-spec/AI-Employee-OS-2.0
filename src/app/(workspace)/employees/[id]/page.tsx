@@ -204,7 +204,7 @@ export default async function EmployeeDetailPage({
               {employee.status === "active" ? (
                 <>
                   <div>
-                    <p className="eyebrow text-[8.5px]">Hosted chat</p>
+                    <p className="eyebrow text-[8.5px]">Chat link</p>
                     <Link
                       href={`/e/${employee.publicId}`}
                       target="_blank"
@@ -217,7 +217,7 @@ export default async function EmployeeDetailPage({
                   {employee.widgetEnabled && (
                     <>
                       <div>
-                        <p className="eyebrow text-[8.5px]">Embed</p>
+                        <p className="eyebrow text-[8.5px]">Embed link</p>
                         <Link
                           href={`/embed/${employee.publicId}`}
                           target="_blank"
@@ -242,7 +242,7 @@ export default async function EmployeeDetailPage({
                 </>
               ) : (
                 <p className="text-[12px] leading-relaxed text-muted">
-                  Activate this employee to open its hosted chat and generate a
+                  Activate this employee to open its chat link and generate a
                   widget snippet.
                 </p>
               )}

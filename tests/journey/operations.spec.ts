@@ -24,7 +24,7 @@ test("owner provisions mock channels, changes voice, plays a consented announcem
   page.setDefaultTimeout(15000);
   await owner(page);
   await page.goto("/calls");
-  await page.getByRole("link", { name: "Operations studio" }).click();
+  await page.getByRole("link", { name: "Test call studio" }).click();
   const { tab, click } = controls(page);
   await page.getByRole("button", { name: "Activate or renew" }).click();
   await expect(page.getByText("Carrier verification required.")).toBeVisible();

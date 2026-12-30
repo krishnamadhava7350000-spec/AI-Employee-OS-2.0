@@ -36,7 +36,7 @@ the latest cumulative checks and live configuration blockers.
 
 ## Local continuation features
 
-- **Calls → Operations studio** gives workspace owners a [guided rehearsal](docs/operations-studio.md) with fictional recipients, voice, credit and channel controls, consent, retries, routing, test recordings and mock connectors. Live billing, campaign calls and carrier KYC remain disabled in the studio.
+- **Calls → Test call studio** gives workspace owners a [guided rehearsal](docs/operations-studio.md) with fictional recipients, voice, credit and channel controls, consent, retries, routing, test recordings and mock connectors. Live billing, campaign calls and carrier KYC remain disabled in the studio.
 - Public chat now offers editable dictation and read-aloud where supported. Reviewed facts can link to local media and saved HTML. Manager-approved callbacks check current suppression before dialing and distinguish carrier acceptance from a confirmed ring.
 
 - **Employees → Workflow simulator** lets managers edit a fictional decision graph, test an offline CRM success, outage or timeout, and branch from a test turn. Save a v1 workflow file to keep the graph. The 20 most recent runs stay in the tab until navigation or refresh. Nothing publishes automatically.
@@ -538,8 +538,9 @@ Open **Campaigns** to choose an active employee, up to 50 eligible contacts,
 and the outbound opening script. Review the draft, approve it, then run the
 rehearsal. The rehearsal records eligibility at run time and skips a contact
 whose consent changed after approval or whose lead is closed. It places zero
-calls. Live bulk dialing awaits an approved carrier setup for the intended
-traffic, recipient preference checks, and a live pilot.
+calls. No automatic national registry check is implemented or verified. Live
+bulk dialing awaits an approved carrier contract, an independently verified
+screening workflow for the intended traffic, and a live pilot.
 
 #### India phone pilot
 

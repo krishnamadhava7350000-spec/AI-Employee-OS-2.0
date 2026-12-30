@@ -4,7 +4,7 @@
   --color-raised-2: #203031;
   --color-field: #111c1e;
   --color-line: #304142;
-  --color-line-strong: #526563;
+  --color-line-strong: #5d7573;
   --color-muted: #bac9c6;
   --color-faint: #a1b4b0;
   --color-ink: #f3f4e9;
@@ -120,6 +120,12 @@
 .workspace .btn-primary { box-shadow: inset 0 1px 0 #ffffff38, 0 2px 0 var(--color-line-strong); }
 .workspace .btn-primary:active { box-shadow: inset 0 1px 0 #0002; }
 .workspace .input { border-radius: .55rem; }
+.workspace .filter-bar .input,
+.workspace .filter-bar .btn { height: 2.75rem; }
+.workspace .filter-bar .input { margin-top: 0; }
+.workspace .filter-bar .btn { padding-top: 0; padding-bottom: 0; }
+.workspace .filter-head { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
+.workspace .filter-head .field-label { margin-bottom: 0; }
 
 .module-icon {
   position: relative; display: inline-grid; width: 2rem; height: 2rem;
@@ -224,6 +230,8 @@ nav[aria-label="Workspace destinations"] .module-icon { width: 1.12rem; height: 
 }
 .module-turn button { min-width: 30px; min-height: 28px; font-size: 1.22rem; line-height: 1; color: var(--color-ink); border-radius: 2rem; cursor: pointer; }
 .module-turn button:hover { background: var(--color-raised-2); }
+.station-header .module-display { padding-bottom: 2.15rem; }
+.station-header .module-face { width: min(100%, 8.25rem); }
 
 .overview .overview-hero { min-height: 232px; grid-template-columns: minmax(0,1fr) minmax(11rem, 34%); }
 .overview-hero .module-face { width: min(100%, 14.5rem); }

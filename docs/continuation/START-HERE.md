@@ -34,7 +34,7 @@ See the [screenshots and results](AIOS-Telugu.pdf) and [setup and verification g
 
 ## Previous checkpoint · 14 December 2026 · 342b095
 
-The frozen register has **61 of 72 tests with scoped evidence (84.72%)** and **11 open**. At `61caa58`, 60 passed. Only OP-048 gained a point since then. Project-controlled temporary HTTPS staging passed restart, durable state, TLS and network policy checks. The table compares against the earlier 23-pass checkpoint. See [verification](../mvp-verification.md), [Operations studio](../operations-studio.md) and `git diff --name-only ef41cd0 342b095`. All 38 hosted migration markers were present after the approved upgrade. Never replay the fresh-install bundle on an existing project. Production remains on hold.
+The frozen register has **61 of 72 tests with scoped evidence (84.72%)** and **11 open**. At `61caa58`, 60 passed. Only OP-048 gained a point since then. Project-controlled temporary HTTPS staging passed restart, durable state, TLS and network policy checks. The table compares against the earlier 23-pass checkpoint. See [verification](../mvp-verification.md), [Test call studio](../operations-studio.md) and `git diff --name-only ef41cd0 342b095`. All 38 hosted migration markers were present after the approved upgrade. Never replay the fresh-install bundle on an existing project. Production remains on hold.
 
 | Previous status | Count | Newly passed | Still open |
 | --- | ---: | ---: | --- |

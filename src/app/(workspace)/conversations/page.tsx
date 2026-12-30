@@ -26,7 +26,7 @@ export default async function ConversationsPage({ searchParams }: {
         description="Find a transcript, review a handoff, or see where an employee needed more knowledge." />
 
       <form key={conversationQuery(filters, 1)} method="get" action="/conversations" aria-label="Filter conversations"
-        className="workspace-feature mb-5 grid gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
+        className="workspace-feature filter-bar mb-5 grid gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
         <div className="min-w-0"><label className="field-label" htmlFor="conversation-channel">Channel</label>
           <select id="conversation-channel" name="channel" className="input" defaultValue={filters.channel ?? ""}>
             <option value="">All channels</option>

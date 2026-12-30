@@ -12,15 +12,15 @@ import { exampleRecording, measure } from "@/lib/operations/audio";
 import { operate } from "./actions";
 import { Broadcast, MediaPreview } from "./playback";
 
-export const metadata: Metadata = { title: "Operations studio" };
+export const metadata: Metadata = { title: "Test call studio" };
 
 const tabs = {
   plan: "Plan & voice",
   campaign: "Broadcasts",
   memory: "Caller memory",
   routing: "Routing",
-  connections: "Connectors",
-  recording: "Media",
+  connections: "Test connections",
+  recording: "Test recordings",
 };
 function Box({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -114,7 +114,7 @@ export default async function StudioPage({
   });
   if (!data)
     return (
-      <p role="alert">Operations studio needs the operations migration. Your existing calls are unchanged.</p>
+      <p role="alert">Test call studio needs the operations migration. Your existing calls are unchanged.</p>
     );
   const { s, auth, revision } = data;
   const stamp = (
@@ -141,7 +141,7 @@ export default async function StudioPage({
     <>
       <PageHeader
         eyebrow="Calls · Owner sandbox"
-        title="Operations studio"
+        title="Test call studio"
         description="Rehearse call workflows with fictional contacts, a virtual clock and mock providers. No spending or external delivery. Use invented information only."
         actions={
           <div className="flex flex-wrap gap-2">
@@ -168,7 +168,7 @@ export default async function StudioPage({
             </div>
           ))}
         </section>
-        <nav aria-label="Operations tools" className="flex flex-wrap gap-2">
+        <nav aria-label="Test call studio sections" className="flex flex-wrap gap-2">
           {Object.entries(tabs).map(([id, name]) => (
             <Link
               key={id}

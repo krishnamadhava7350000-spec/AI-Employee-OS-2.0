@@ -102,7 +102,7 @@ export default async function LeadsPage({ searchParams }: {
             <SubmitButton pendingLabel="Adding…">Add lead</SubmitButton>
           </form>
           <section className="min-w-0" aria-label="Lead list">
-            <form method="get" action="/leads" className="mb-4 flex flex-wrap items-end gap-2">
+            <form method="get" action="/leads" className="filter-bar mb-4 flex flex-wrap items-end gap-2">
               <label className="min-w-40 flex-1"><span className="field-label">Find a lead by name</span><input name="q" className="input mt-1" defaultValue={search} maxLength={80} /></label>
               <button className="btn btn-ghost" type="submit">Search</button>
               {search && <Link href="/leads" className="btn btn-ghost">Clear</Link>}

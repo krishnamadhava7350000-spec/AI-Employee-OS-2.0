@@ -22,12 +22,12 @@ export const PLATFORM_PLANS: readonly PlatformPlan[] = [
     summary:
       "Create AI employees, index approved knowledge, and test web chat, browser voice, and workflow rules inside your private workspace.",
     details: [
-      "Trial credits & virtual clock in Operations studio",
+      "Trial credits & virtual clock in Test call studio",
       "Policy gate checks before publishing changes",
       "Zero automatic paid upgrades or card entry",
     ],
     publicCta: { label: "Start free sandbox", href: "/signup" },
-    workspaceCta: { label: "Open Operations studio", href: "/calls/studio?tab=plan" },
+    workspaceCta: { label: "Open Test call studio", href: "/calls/studio?tab=plan" },
   },
   {
     id: "metered",

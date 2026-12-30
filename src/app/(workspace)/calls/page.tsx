@@ -76,18 +76,21 @@ export default async function CallsPage({ searchParams }: {
     <>
       <PageHeader title="Calls" description="Review call outcomes and transcripts, with 50 calls per page."
         actions={<>
-          {role === "owner" && <Link className="btn btn-primary btn-sm" href="/calls/studio">Operations studio</Link>}
+          {role === "owner" && <Link className="btn btn-primary btn-sm" href="/calls/studio">Test call studio</Link>}
           {canManageOrganization(role) && rows.length > 0 && <CallExport rows={rows} page={page} />}
         </>} />
-      <form method="get" action="/calls" className="mb-4 flex flex-wrap items-end gap-3">
-        <label className="field-label">Call status
-          <select name="status" className="input mt-1" key={status ?? ""} defaultValue={status ?? ""}>
+      <form method="get" action="/calls" className="filter-bar panel mb-4 grid gap-2 p-4">
+        <div className="filter-head">
+          <label className="field-label" htmlFor="call-status">Call status</label>
+          <span className="text-xs text-muted" role="status">{count ?? 0} matching calls</span>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <select id="call-status" name="status" className="input min-w-[12rem] flex-1" key={status ?? ""} defaultValue={status ?? ""}>
             <option value="">All statuses</option>
             {CALL_STATES.map((value) => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}
           </select>
-        </label>
-        <button className="btn btn-ghost" type="submit">Filter calls</button>
-        <span className="text-sm text-muted" role="status">{count ?? 0} matching calls</span>
+          <button className="btn btn-ghost" type="submit">Filter calls</button>
+        </div>
       </form>
       <PageLinks path="/calls" page={page} total={count ?? 0} query={status ? "&status=" + status : ""} />
       {canManageOrganization(role) && exotelConfig()?.organizationId === activeOrganization.id && !error && (
@@ -138,7 +141,21 @@ export default async function CallsPage({ searchParams }: {
           ? "Apply the phone calls migration to enable call history."
           : "Call history could not be loaded. Refresh to try again."}</p>
       ) : !data?.length ? (
-        <p className="panel p-6 text-muted">No calls match this view.</p>
+        <div className="panel p-6">
+          <p className="text-muted">No calls match this view.</p>
+          <p className="mt-2 text-sm text-muted">
+            Live calls appear here after you connect an approved carrier line
+            or import call details. To practise with a fake caller, open the
+            Test call studio. To practise an incoming call, open an
+            employee&rsquo;s Playground.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {role === "owner" && (
+              <Link className="btn btn-primary btn-sm" href="/calls/studio">Open Test call studio</Link>
+            )}
+            <Link className="btn btn-ghost btn-sm" href="/employees">Open employees</Link>
+          </div>
+        </div>
       ) : (
         <section className="panel overflow-x-auto">
           <table className="member-table">

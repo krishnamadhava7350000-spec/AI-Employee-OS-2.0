@@ -69,7 +69,7 @@ export default async function FollowUpsPage({
     <>
       <PageHeader title="Follow-ups" description="Review confirmed customer requests and see who’s handling them." />
 
-      <form action="/follow-ups" className="panel mb-5 flex flex-wrap items-end gap-3 p-4">
+      <form action="/follow-ups" className="filter-bar panel mb-5 flex flex-wrap items-end gap-3 p-4">
         <label className="block min-w-40 flex-1">
           <span className="field-label">Reference code</span>
           <input className="input mt-1" name="reference" defaultValue={reference} maxLength={8} />
@@ -83,8 +83,10 @@ export default async function FollowUpsPage({
             ))}
           </select>
         </label>
-        <button type="submit" className="btn btn-primary">Search</button>
-        <Link className="btn btn-ghost" href="/follow-ups">Clear</Link>
+        <div className="flex gap-2">
+          <button type="submit" className="btn btn-primary">Search</button>
+          <Link className="btn btn-ghost" href="/follow-ups">Clear</Link>
+        </div>
       </form>
 
       {params.saved === "1" && <p className="notice mb-4" role="status">Follow-up updated.</p>}
