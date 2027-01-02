@@ -61,7 +61,7 @@ test("owner provisions mock channels, changes voice, plays a consented announcem
   await click("Start next session");
   await click("Play offline sample");
   await expect(page.getByText("#2 · demo-2 · answered · 2 credits", { exact: true })).toBeVisible();
-  await tab("Connectors");
+  await tab("Test connections");
   await page.getByLabel("Permission for this test destination").check();
   await click("Send to mock receiver");
   await expect(page.locator("pre")).toContainText('"status":"delivered"');
@@ -87,7 +87,7 @@ test("owner provisions mock channels, changes voice, plays a consented announcem
   await click("Test transfer");
   await expect(page.getByText(/sales → support → staff · case-1/)).toBeVisible();
   await page.setViewportSize({ width: 360, height: 780 });
-  for (const name of ["Plan & voice", "Broadcasts", "Routing", "Connectors", "Media"]) {
+  for (const name of ["Plan & voice", "Broadcasts", "Routing", "Test connections", "Test recordings"]) {
     await tab(name);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), name).toBe(
       true,
