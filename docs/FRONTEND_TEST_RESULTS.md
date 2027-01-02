@@ -6,6 +6,9 @@ This page collects only checks that were run and recorded. A missing row means t
 
 | Date | Commit | Check | Result |
 | --- | --- | --- | --- |
+| 2 January 2027 | working tree on `dfe3714` | `bun run typecheck`, `bun run lint`, `bun run test -- --maxWorkers=3` (63 files, 434 tests), `bun run build` | Passed |
+| 2 January 2027 | working tree on `dfe3714` | `scripts/check-roadmap.mjs`, `scripts/generate-supabase-bundle.mjs --check`, `scripts/check-policy-gate.mjs` | Passed. Register: 61 of 72, 11 open. |
+| 2 January 2027 | working tree on `dfe3714` | `bun run test:browser`, Playwright Chromium on the production build | 5 passed in 51.3s |
 | 1 January 2027 | working tree on `57c235d` | `bun run typecheck`, `bun run lint` after the tab-name fixes | Passed |
 | 7 December 2026 | workspace update | Production build, lint, typecheck, 282 tests | Passed |
 | 7 December 2026 | workspace update | Chromium checks on a disposable local Supabase database: sign-in, workspace creation, four console shortcuts, 13 destinations, mobile menu, role selection, conversation replay, both themes, WebGL off, JavaScript off | Passed |
@@ -25,8 +28,8 @@ Earlier browser checks: `npm run test:browser` covers the public homepage, prici
 
 ## Not run on the latest commit
 
-- Typecheck, lint, full tests and production build were not rerun on `0d9eb2e`. That commit changes only a test file and two docs.
-- `tests/journey/operations.spec.ts` was updated to the new tab names but not run after the change. It needs Linux with Docker.
+- `tests/journey/` was not run on `dfe3714`. It needs Linux with local Docker and local Supabase. This includes `tests/journey/operations.spec.ts`, which was updated to the new tab names.
+- The 11 open register items were not tested here. They need consenting speakers, native reviewers, real devices, legal review or a carrier sandbox.
 
 ## Open checks from the blueprint addendum
 

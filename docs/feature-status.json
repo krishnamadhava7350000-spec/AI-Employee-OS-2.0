@@ -2,6 +2,7 @@
   "baseline_commit": "6eb101fa160c557916d00dd560019e8b90928c16",
   "scope": "V4 attached master blueprint and independent repository audit",
   "audited_on": "2026-11-29",
+  "snapshot_note": "Snapshot of 6eb101f. Current score is in docs/continuation/requirements.json: 61 of 72 verified locally, 11 open at 23 December 2026. Rows marked open here may be implemented since 14 December 2026.",
   "rows": [
     {
       "id": "OP-001",
