@@ -67,6 +67,43 @@ it.each(["request_human_handoff", "book_calendar_slot"])(
   },
 );
 
+it("lets exactly one of two simultaneous confirmations win the action lease", async () => {
+  const conversation = randomUUID(), action = randomUUID(), key = randomUUID();
+  const hash = "e".repeat(64);
+  const firstLease = randomUUID(), secondLease = randomUUID();
+  await asService(db, async () => {
+    await db.query("insert into public.conversations (id,organization_id,employee_id,channel) values ($1,$2,$3,'internal')", [conversation, org, employee]);
+    await db.query(`insert into public.brain_actions (id, organization_id, employee_id, conversation_id, tool_name,
+      arguments, status, confirmation_token_hash, confirmation_expires_at, idempotency_key)
+      values ($1,$2,$3,$4,'request_human_handoff',$5,'proposed',$6,now()+interval '10 minutes',$7)`,
+    [action, org, employee, conversation, JSON.stringify({ reason: "Customer asked" }), hash, key]);
+  });
+
+  // PGlite has one connection, so the two statements run one after the other.
+  // Both calls are still sent before either reply arrives: the RPC itself must
+  // pick one winner, not the test.
+  const results = await asService(db, () => Promise.all([
+    db.query<{ id: string; status: string; lease_owner: string; fencing_token: number }>(
+      "select * from public.confirm_and_claim_brain_action($1,$2,$3,30)", [action, hash, firstLease]),
+    db.query<{ id: string; status: string; lease_owner: string; fencing_token: number }>(
+      "select * from public.confirm_and_claim_brain_action($1,$2,$3,30)", [action, hash, secondLease]),
+  ]));
+  const winners = results.filter((result) => result.rows.length === 1);
+  const losers = results.filter((result) => result.rows.length === 0);
+  expect(winners).toHaveLength(1);
+  expect(losers).toHaveLength(1);
+  expect(winners[0]!.rows[0]).toMatchObject({ status: "executing", fencing_token: 1 });
+  expect([firstLease, secondLease]).toContain(winners[0]!.rows[0]!.lease_owner);
+
+  await asService(db, async () => {
+    const stored = await db.query<{ status: string; lease_owner: string; fencing_token: number; confirmed_at: string | null }>(
+      "select status,lease_owner,fencing_token,confirmed_at from public.brain_actions where id=$1", [action]);
+    expect(stored.rows).toHaveLength(1);
+    expect(stored.rows[0]).toMatchObject({ status: "executing", lease_owner: winners[0]!.rows[0]!.lease_owner, fencing_token: 1 });
+    expect(stored.rows[0]!.confirmed_at).toBeTruthy();
+  });
+});
+
 it("keeps the receipt trigger private", async () => {
   for (const role of ["authenticated","anon","service_role"]) {
     const result = await db.query("select has_function_privilege($1,'public.record_verified_brain_effect()','EXECUTE') as allowed",[role]);

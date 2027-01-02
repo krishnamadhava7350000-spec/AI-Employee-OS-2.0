@@ -31,6 +31,10 @@ Earlier browser checks: `npm run test:browser` covers the public homepage, prici
 - `tests/journey/` was not run on `dfe3714`. It needs Linux with local Docker and local Supabase. This includes `tests/journey/operations.spec.ts`, which was updated to the new tab names.
 - The 11 open register items were not tested here. They need consenting speakers, native reviewers, real devices, legal review or a carrier sandbox.
 
+## Open test gap: brain action concurrency
+
+- RFC-BRAIN-001 has SQL guards, and `tests/verified-effects.test.ts` checks that one of two confirmations sent together wins. PGlite has one connection, so the two statements run one after the other. A true parallel two-worker confirmation test on two database connections is still needed. Run it against a real local Postgres (for example with Docker), not against the hosted project. This gap does not block local backup pushes.
+
 ## Open checks from the blueprint addendum
 
 - Firefox and WebKit runs. Playwright is set to Chromium only.
